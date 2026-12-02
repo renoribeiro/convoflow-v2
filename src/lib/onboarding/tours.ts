@@ -134,7 +134,7 @@ export const TOURS: Tour[] = [
       {
         target: 'dados-fiscais',
         title: 'Dados para a nota fiscal',
-        body: 'Escolha CNPJ ou CPF, digite o documento, o nome e o CEP. O endereço se completa sozinho: complete o número e clique em Salvar dados.',
+        body: 'Escolha CNPJ ou CPF, digite o documento, o nome e o CEP. Use o endereço do cadastro na Receita; com CPF, marque a caixa da cidade. Clique em Salvar dados.',
       },
     ],
   },

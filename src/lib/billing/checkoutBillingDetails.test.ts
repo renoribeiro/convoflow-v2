@@ -30,6 +30,7 @@ const LINHA: BillingDetailsRow = {
   city_ibge_code: '2304400',
   state: 'CE',
   invoice_email: 'nota@exemplo.com.br',
+  cpf_cidade_confirmada_em: '2026-12-01T12:00:00Z',
 };
 
 describe('billingDetailsMissing (servidor)', () => {
@@ -57,6 +58,7 @@ describe('billingDetailsMissing (servidor)', () => {
     ['state', { state: '' }],
     ['invoice_email', { invoice_email: '' }],
     ['cep', { cep: '6000000' }],
+    ['cpf_cidade_confirmada_em', { cpf_cidade_confirmada_em: null }],
   ] as const)('falta %s', (campo, troca) => {
     expect(billingDetailsMissing({ ...LINHA, ...troca })).toContain(campo);
   });
@@ -69,6 +71,8 @@ describe('billingDetailsMissing (servidor)', () => {
       { ...LINHA, invoice_email: '' },
       { ...LINHA, cep: '' },
       { ...LINHA, person_type: 'cnpj', tax_id: '11222333000181', legal_name: 'Fulano Ltda' },
+      { ...LINHA, cpf_cidade_confirmada_em: null },
+      { ...LINHA, person_type: 'cnpj', tax_id: '11222333000181', legal_name: 'Fulano Ltda', cpf_cidade_confirmada_em: null },
     ];
     for (const c of casos) {
       expect(billingDetailsMissing(c).length === 0).toBe(dadosFiscaisCompletos(c as unknown as DadosFiscais));

@@ -27,6 +27,14 @@
 //      (leiaute_dps) e quando gastou a troca (leiaute_trocado_em); depois
 //      disso fica no leiaute dela e nunca troca de novo. Toda troca avisa o
 //      superadmin.
+//   8. Cidade do tomador (NT 009, E0244 e E0245): antes de mandar, o CNPJ tem
+//      de estar na mesma cidade na Receita (consulta de até 30 dias, senão
+//      consulta de novo; se a consulta falhar, segue) e o CPF tem de ter a
+//      cidade confirmada pela pessoa. Senão, e também na recusa do governo
+//      por E0244/E0245, a nota PARA (sem tentar de novo sozinha), o Gerente e
+//      o superadmin são avisados e a nota volta para a fila quando o Gerente
+//      salva os dados de novo (gatilho do banco, 20261202000002). "Emitir de
+//      novo" do superadmin manda sem a nossa conferência.
 // =============================================================================
 
 import {
@@ -55,6 +63,19 @@ import { dataBr, descricaoDoServico, ultimoDiaDoPeriodo, type ItensDaFatura } fr
 import type { ClienteNfse, ErroSefin, RespostaNfse } from './cliente-vercel.ts';
 import { valor } from './xml-leitura.ts';
 import { emailDaNota, reais, VALIDADE_LINK_S } from './email.ts';
+import {
+  avisoAoGerente,
+  avisoAoSuperadmin,
+  CIDADE_DIFERENTE,
+  conferirCidade,
+  ESPERA_DA_NOTA_PARADA_DIAS,
+  recusaPelaCidade,
+  type CodigoDaParada,
+  type EnderecoDaReceita,
+  type FonteDaReceita,
+  type NotaParadaPelaCidade,
+  type ResultadoDaReceita,
+} from './cidade-da-receita.ts';
 
 // -----------------------------------------------------------------------------
 // Linhas do banco
@@ -87,6 +108,15 @@ export interface DadosFiscais {
   city_ibge_code: string | null;
   state: string;
   invoice_email: string;
+  /** CPF: quando a pessoa confirmou que a cidade é a do cadastro dela na Receita. */
+  cpf_cidade_confirmada_em?: string | null;
+  /** CNPJ: a cidade na Receita, da última consulta (só o servidor grava). */
+  receita_city_ibge_code?: string | null;
+  receita_consultada_em?: string | null;
+  receita_fonte?: FonteDaReceita | null;
+  receita_endereco?: EnderecoDaReceita | null;
+  /** A nota parada pela cidade, para a tela do Gerente (só o servidor grava). */
+  nota_parada_pela_cidade?: NotaParadaPelaCidade | null;
 }
 
 export interface Nota {
@@ -143,6 +173,10 @@ export interface PortaBanco {
   candidatas(ambiente: Ambiente, limite: number): Promise<Array<{ cobranca: Cobranca; nota: Nota | null }>>;
   cobranca(id: string): Promise<Cobranca | null>;
   dadosFiscais(tenantId: string): Promise<DadosFiscais | null>;
+  /** Guarda a consulta do CNPJ na Receita (só se o documento ainda for o mesmo). */
+  gravarConsultaDaReceita(tenantId: string, taxId: string, r: Extract<ResultadoDaReceita, { ok: true }>): Promise<void>;
+  /** Marca (ou limpa, com null) a nota parada pela cidade na linha dos dados, para a tela do Gerente. */
+  marcarNotaParada(tenantId: string, valor: NotaParadaPelaCidade | null): Promise<void>;
   reservarNota(chargeId: string, ambiente: Ambiente): Promise<Nota>;
   nota(id: string): Promise<Nota | null>;
   /** UPDATE condicional: true se pegou a trava (livre ou vencida). */
@@ -180,6 +214,8 @@ export interface PortaEmail {
 export interface PortaAvisos {
   /** Sino + e-mail aos superadmins, uma vez por `chave`. Devolve true se avisou agora. `emails` são endereços a mais. */
   superadmin(chave: string, titulo: string, mensagem: string, opts?: { emails?: string[] }): Promise<boolean>;
+  /** Sino dos Gerentes ativos da Conta, uma vez por `chave`, com o link da Assinatura. */
+  gerente(tenantId: string, chave: string, titulo: string, mensagem: string): Promise<boolean>;
 }
 
 export interface Portas {
@@ -197,6 +233,8 @@ export interface Portas {
   gerarPdf: (xml: string, opts: { cancelada: boolean; municipioTomador: string | null }) => Promise<Uint8Array>;
   itensDaFatura: (invoiceId: string) => Promise<ItensDaFatura>;
   codigoIbge: (cidade: string, uf: string) => Promise<string | null>;
+  /** A cidade do CNPJ na Receita (BrasilAPI, depois Minha Receita). */
+  consultarCnpj: (cnpj: string) => Promise<ResultadoDaReceita>;
   log: (msg: string, ctx?: Record<string, unknown>) => void;
 }
 
@@ -382,6 +420,45 @@ async function pararSemTentar(p: Portas, cobranca: Cobranca, nota: Nota | null, 
   await p.avisos.superadmin(`dados:${cobranca.id}:${codigo}`, 'Nota fiscal parada por falta de dados', `${mensagem} Cobrança de ${dataBr(cobranca.paid_at)}.`);
 }
 
+/**
+ * Nota parada pela cidade do tomador (nossa conferência ou E0244/E0245 do
+ * governo). Não tenta de novo sozinha: espera o Gerente corrigir os dados (o
+ * gatilho do banco põe a nota de volta na fila quando ele salva). Avisa o
+ * Gerente (sino e Assinatura) e o superadmin, uma vez por nota e código.
+ */
+async function pararPelaCidade(
+  p: Portas,
+  nota: Nota,
+  cobranca: Cobranca,
+  dados: DadosFiscais,
+  codigo: CodigoDaParada,
+  mensagem: string,
+  extra: { cpfSemConfirmacao?: boolean; cidadeNaReceita?: string | null } = {},
+): Promise<void> {
+  const agora = p.agora();
+  await p.banco.atualizarNota(nota.id, {
+    status: 'erro',
+    ultimo_erro_codigo: codigo,
+    ultimo_erro_mensagem: mensagem.slice(0, 1000),
+    verificar_antes_de_reenviar: false,
+    proxima_tentativa_em: new Date(agora.getTime() + ESPERA_DA_NOTA_PARADA_DIAS * 86_400_000).toISOString(),
+    travada_ate: null,
+    updated_at: agora.toISOString(),
+  });
+  await p.banco.atualizarCobranca(cobranca.id, { nota_status: 'erro' });
+  await p.banco.marcarNotaParada(dados.tenant_id, {
+    codigo,
+    pagamento: diaEmFortaleza(new Date(cobranca.paid_at)),
+    em: agora.toISOString(),
+    ...(extra.cpfSemConfirmacao ? { motivo: 'cpf_sem_confirmacao' as const } : {}),
+  });
+  const dataPagamento = dataBr(cobranca.paid_at);
+  const g = avisoAoGerente({ tipo: dados.person_type, dataPagamento, cpfSemConfirmacao: extra.cpfSemConfirmacao });
+  await p.avisos.gerente(dados.tenant_id, `cidade:gerente:${nota.id}:${codigo}`, g.titulo, g.mensagem);
+  const s = avisoAoSuperadmin({ codigo, tipo: dados.person_type, dataPagamento, ...extra });
+  await p.avisos.superadmin(`cidade:${nota.id}:${codigo}`, s.titulo, s.mensagem);
+}
+
 /** Recupera a nota de uma DPS que já existe (timeout anterior ou E0014). */
 async function recuperar(p: Portas, nota: Nota, cobranca: Cobranca, dados: DadosFiscais | null, municipioTomador: string | null): Promise<Resultado | null> {
   const r = await p.nfse.chamar('consultar_dps', { numero: nota.numero_dps });
@@ -466,7 +543,7 @@ function municipioDoTomador(d: DadosFiscais | null): string | null {
  * Processa uma cobrança: reserva o número, consulta se preciso, emite e
  * conclui. Idempotente: chamar duas vezes nunca gera duas notas.
  */
-export async function processarCobranca(p: Portas, cobrancaId: string): Promise<Resultado> {
+export async function processarCobranca(p: Portas, cobrancaId: string, opts: { semConferirCidade?: boolean } = {}): Promise<Resultado> {
   const cobranca = await p.banco.cobranca(cobrancaId);
   if (!cobranca) return 'fora_do_escopo';
   if (!cobrancaNoEscopo(p.ambiente, cobranca.tenant_id, p.contasTeste) || cobranca.amount_paid_cents <= 0) return 'fora_do_escopo';
@@ -522,6 +599,30 @@ export async function processarCobranca(p: Portas, cobrancaId: string): Promise<
   if (!cMun) {
     await pararSemTentar(p, cobranca, nota, 'SEM_CODIGO_IBGE', `Não achei o código IBGE de ${dados.city} / ${dados.state}.`);
     return 'erro';
+  }
+
+  // A cidade do tomador tem de ser a do cadastro na Receita (regra 8).
+  if (!opts.semConferirCidade) {
+    const d = await conferirCidade(dados, cMun, agora, p.consultarCnpj);
+    const consulta = d.seguir ? d.consulta : d.motivo === 'cnpj_em_outra_cidade' ? d.consulta : undefined;
+    if (consulta) await p.banco.gravarConsultaDaReceita(dados.tenant_id, dados.tax_id, consulta);
+    if (d.seguir && d.semConferencia) p.log('nfse: Receita sem resposta, a nota segue sem conferir a cidade', { nota: nota.id });
+    if (!d.seguir) {
+      if (d.motivo === 'cpf_sem_confirmacao') {
+        await pararPelaCidade(p, nota, cobranca, dados, CIDADE_DIFERENTE, 'O CPF ainda não teve a cidade confirmada pelo cliente (cadastro na Receita). Nada foi mandado ao governo.', { cpfSemConfirmacao: true });
+      } else {
+        await pararPelaCidade(
+          p,
+          nota,
+          cobranca,
+          dados,
+          CIDADE_DIFERENTE,
+          `A cidade do endereço não é a do cadastro do CNPJ na Receita${d.cidadeNaReceita ? ` (${d.cidadeNaReceita})` : ''}. Nada foi mandado ao governo.`,
+          { cidadeNaReceita: d.cidadeNaReceita },
+        );
+      }
+      return 'erro';
+    }
   }
 
   let itens = cobranca.fatura_itens;
@@ -585,12 +686,19 @@ export async function processarCobranca(p: Portas, cobrancaId: string): Promise<
 
   if (r.resultado === 'emitida' && r.chaveAcesso && r.nfseXml) {
     await concluirEmissao(p, comId, cobranca, { chaveAcesso: r.chaveAcesso, nfseXml: r.nfseXml, alertas: r.alertas }, municipioTomador);
+    if (dados.nota_parada_pela_cidade) await p.banco.marcarNotaParada(dados.tenant_id, null);
     return 'emitida';
   }
   if (r.resultado === 'rejeitada') {
     if (dpsJaUsada(r.erros)) {
       const rec = await recuperar(p, comId, cobranca, dados, municipioTomador);
       return rec ?? 'erro';
+    }
+    const pelaCidade = recusaPelaCidade(r.erros);
+    if (pelaCidade) {
+      // Recusa certa: nenhuma nota saiu. Só sai quando o Gerente corrigir.
+      await pararPelaCidade(p, comId, cobranca, dados, pelaCidade, textoDosErros(r.erros).mensagem);
+      return 'erro';
     }
     const { codigo, mensagem } = textoDosErros(r.erros);
     // Recusa da Sefin é resposta certa: nenhuma nota saiu desta DPS.

@@ -19,12 +19,41 @@
 // com o valor de cada caractere = código ASCII − 48. Por isso o documento é
 // guardado "sem pontuação", não "só algarismos": letras de CNPJ ficam.
 //
+// CIDADE DA RECEITA (NT 009, E0244 e E0245, desde 07/12/2026). A cidade da
+// nota tem de ser a do cadastro do CPF ou do CNPJ na Receita, ou o governo
+// recusa. CNPJ: ao salvar, o servidor consulta a cidade na Receita
+// (dados-fiscais-receita) e a tela avisa se for outra, com o botão "Usar o
+// endereço da Receita". CPF: não há consulta grátis; a pessoa confirma
+// (cpf_cidade_confirmada_em). As colunas receita_* e nota_parada_pela_cidade
+// só o servidor grava (gatilho ab_tenant_billing_details_cidade, 20261202000002).
+//
 // PRIVACIDADE. CPF/CNPJ é dado pessoal. Nada aqui registra em log, console ou
 // mensagem de erro o valor digitado — as mensagens dizem o que está errado,
 // nunca repetem o número.
 // =============================================================================
 
 export type TipoPessoa = 'cpf' | 'cnpj';
+
+/** O endereço do CNPJ na Receita, como o servidor guarda (receita_endereco). */
+export interface EnderecoDaReceita {
+  cep: string;
+  street: string;
+  number: string;
+  complement: string | null;
+  district: string;
+  city: string;
+  state: string;
+  city_ibge_code: string;
+}
+
+/** A nota que parou pela cidade (nota_parada_pela_cidade), gravada pelo nfse-worker. */
+export interface NotaParadaPelaCidade {
+  codigo: 'E0244' | 'E0245' | 'CIDADE_DIFERENTE';
+  /** AAAA-MM-DD */
+  pagamento: string;
+  em?: string;
+  motivo?: 'cpf_sem_confirmacao';
+}
 
 /** Uma linha de `tenant_billing_details`, como o navegador lê e grava. */
 export interface DadosFiscais {
@@ -41,6 +70,14 @@ export interface DadosFiscais {
   city_ibge_code: string | null;
   state: string;
   invoice_email: string;
+  /** CPF: quando a pessoa confirmou que a cidade é a do cadastro dela na Receita. */
+  cpf_cidade_confirmada_em?: string | null;
+  /** CNPJ: a cidade na Receita (só o servidor grava). */
+  receita_city_ibge_code?: string | null;
+  receita_endereco?: EnderecoDaReceita | null;
+  receita_consultada_em?: string | null;
+  receita_fonte?: string | null;
+  nota_parada_pela_cidade?: NotaParadaPelaCidade | null;
   created_at?: string;
   updated_at?: string;
   updated_by?: string | null;
@@ -60,6 +97,8 @@ export interface FormularioDadosFiscais {
   city_ibge_code: string;
   state: string;
   invoice_email: string;
+  /** CPF: a caixa "Confirmo que esta é a cidade do meu CPF na Receita Federal". */
+  cpf_cidade_confirmada: boolean;
 }
 
 export type CampoDadosFiscais = keyof FormularioDadosFiscais;
@@ -77,7 +116,12 @@ export const FORMULARIO_VAZIO: FormularioDadosFiscais = {
   city_ibge_code: '',
   state: '',
   invoice_email: '',
+  cpf_cidade_confirmada: false,
 };
+
+/** A caixa do CPF e a frase da recusa (a mesma do gatilho do banco, 20261202000002). */
+export const FRASE_CONFIRMA_CIDADE_DO_CPF = 'Confirmo que esta é a cidade do meu CPF na Receita Federal';
+export const ERRO_CIDADE_DO_CPF = 'Confirme que esta é a cidade do seu CPF na Receita Federal.';
 
 // --------------------------------------------------------------- Estados
 /** As 27 UFs e o prefixo IBGE de cada uma (os 2 primeiros números do código da cidade). */
@@ -248,14 +292,26 @@ export function validarDadosFiscais(f: FormularioDadosFiscais): Partial<Record<C
 
   if (!emailValido(f.invoice_email)) erros.invoice_email = 'Confira o email para receber a nota.';
 
+  if (f.person_type === 'cpf' && !f.cpf_cidade_confirmada) erros.cpf_cidade_confirmada = ERRO_CIDADE_DO_CPF;
+
   return erros;
 }
 
 /** O formulário pronto para gravar: sem pontuação, sem espaço sobrando, UF em maiúscula. */
-export function normalizarDadosFiscais(
-  tenantId: string,
-  f: FormularioDadosFiscais,
-): Omit<DadosFiscais, 'created_at' | 'updated_at' | 'updated_by'> {
+/** O que o navegador grava: sem as colunas do banco e sem as que só o servidor grava. */
+export type LinhaParaGravar = Omit<
+  DadosFiscais,
+  | 'created_at'
+  | 'updated_at'
+  | 'updated_by'
+  | 'receita_city_ibge_code'
+  | 'receita_endereco'
+  | 'receita_consultada_em'
+  | 'receita_fonte'
+  | 'nota_parada_pela_cidade'
+>;
+
+export function normalizarDadosFiscais(tenantId: string, f: FormularioDadosFiscais): LinhaParaGravar {
   const complemento = espacos(f.complement);
   const ibge = somenteDigitos(f.city_ibge_code);
   return {
@@ -272,6 +328,8 @@ export function normalizarDadosFiscais(
     city_ibge_code: ibge || null,
     state: (f.state ?? '').trim().toUpperCase(),
     invoice_email: (f.invoice_email ?? '').trim().toLowerCase(),
+    // O banco grava a hora dele (now()); qualquer valor novo vale como "confirmei agora".
+    cpf_cidade_confirmada_em: f.person_type === 'cpf' && f.cpf_cidade_confirmada ? new Date().toISOString() : null,
   };
 }
 
@@ -292,6 +350,7 @@ export function formularioDaLinha(linha: DadosFiscais | null | undefined, emailP
     city_ibge_code: linha.city_ibge_code ?? '',
     state: linha.state ?? '',
     invoice_email: linha.invoice_email ?? emailPadrao,
+    cpf_cidade_confirmada: tipo === 'cpf' && !!linha.cpf_cidade_confirmada_em,
   };
 }
 
@@ -300,7 +359,8 @@ export function formularioDaLinha(linha: DadosFiscais | null | undefined, emailP
  * (`billingDetailsMissing` em supabase/functions/_shared/billing-details.ts):
  * documento válido, nome, endereço completo e e-mail. O código IBGE não é
  * exigido aqui — quando a busca do CEP falha e a cidade é digitada à mão, ele
- * pode ficar vazio, e a parte 2 (emissão) resolve pela cidade e UF.
+ * pode ficar vazio, e a parte 2 (emissão) resolve pela cidade e UF. CPF sem a
+ * cidade confirmada não basta (E0245).
  */
 export function dadosFiscaisCompletos(linha: Partial<DadosFiscais> | null | undefined): boolean {
   if (!linha) return false;
@@ -329,4 +389,71 @@ export function enderecoResumido(d: Pick<DadosFiscais, 'street' | 'number' | 'co
     formatarCep(d.cep ?? ''),
   ].filter((p) => p && String(p).trim());
   return partes.join(' · ');
+}
+
+// --------------------------------------------------------------- Cidade da Receita
+
+const dataDoPagamento = (aaaaMmDd: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(aaaaMmDd ?? '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : aaaaMmDd;
+};
+
+/** "Fortaleza" e "fortaleza" e "FORTALEZA" são a mesma cidade. */
+const mesmaCidade = (a: string, b: string) =>
+  a.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase() === b.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+export type AvisoDaCidade =
+  | { tipo: 'cnpj_em_outra_cidade'; cidade: string; uf: string; endereco: EnderecoDaReceita }
+  | { tipo: 'cpf_sem_confirmacao' }
+  | null;
+
+/**
+ * O aviso do quadro dos dados para a nota: CNPJ em outra cidade na Receita
+ * (pela última consulta do servidor) ou CPF sem a cidade confirmada.
+ */
+export function avisoDaCidade(d: DadosFiscais | null | undefined): AvisoDaCidade {
+  if (!d) return null;
+  if (d.person_type === 'cpf') return d.cpf_cidade_confirmada_em ? null : { tipo: 'cpf_sem_confirmacao' };
+  const e = d.receita_endereco;
+  if (!d.receita_city_ibge_code || !e?.city || !e?.state) return null;
+  const igual = d.city_ibge_code
+    ? d.city_ibge_code === d.receita_city_ibge_code
+    : mesmaCidade(d.city ?? '', e.city) && (d.state ?? '').toUpperCase() === e.state;
+  return igual ? null : { tipo: 'cnpj_em_outra_cidade', cidade: e.city, uf: e.state, endereco: e };
+}
+
+/** "Na Receita, este CNPJ está em Cidade/UF. A nota fiscal precisa sair com essa cidade." */
+export function fraseDoCnpjEmOutraCidade(cidade: string, uf: string): string {
+  return `Na Receita, este CNPJ está em ${cidade}/${uf}. A nota fiscal precisa sair com essa cidade.`;
+}
+
+/**
+ * O aviso da nota que parou pela cidade (o mesmo texto do sino; o do servidor
+ * é avisoAoGerente em supabase/functions/_shared/nfse/cidade-da-receita.ts, e
+ * cidadeDaReceita.test.ts confere que os dois dizem o mesmo).
+ */
+export function textoDaNotaParada(d: DadosFiscais | null | undefined): string | null {
+  const n = d?.nota_parada_pela_cidade;
+  if (!d || !n) return null;
+  const data = dataDoPagamento(n.pagamento);
+  if (n.motivo === 'cpf_sem_confirmacao') {
+    return `A nota fiscal do pagamento de ${data} não saiu: falta confirmar que a cidade do endereço é a do cadastro do seu CPF na Receita. Confirme em Dados para a nota fiscal e ela sai sozinha.`;
+  }
+  const doc = d.person_type === 'cpf' ? 'CPF' : 'CNPJ';
+  return `A nota fiscal do pagamento de ${data} não saiu: a cidade do endereço não é a mesma do cadastro do seu ${doc} na Receita. Corrija em Dados para a nota fiscal e ela sai sozinha.`;
+}
+
+/** O formulário com o endereço da Receita no lugar do digitado (nome, documento e email ficam). */
+export function formularioComEnderecoDaReceita(f: FormularioDadosFiscais, e: EnderecoDaReceita): FormularioDadosFiscais {
+  return {
+    ...f,
+    cep: formatarCep(e.cep),
+    street: e.street,
+    number: e.number,
+    complement: e.complement ?? '',
+    district: e.district,
+    city: e.city,
+    state: e.state,
+    city_ibge_code: e.city_ibge_code,
+  };
 }

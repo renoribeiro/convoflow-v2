@@ -28,6 +28,8 @@ export interface BillingDetailsRow {
   city_ibge_code?: string | null;
   state?: string | null;
   invoice_email?: string | null;
+  /** CPF: a cidade confirmada pela pessoa (E0245). Sem ela, a linha não basta. */
+  cpf_cidade_confirmada_em?: string | null;
 }
 
 /** A frase do 422 quando falta a linha (o navegador mostra como veio). */
@@ -53,6 +55,7 @@ export function billingDetailsMissing(row: BillingDetailsRow | null | undefined)
     if (!preenchido(row[campo])) faltando.push(campo);
   }
   if (!/^[0-9]{8}$/.test(row.cep ?? '')) faltando.push('cep');
+  if (tipo === 'cpf' && !preenchido(row.cpf_cidade_confirmada_em)) faltando.push('cpf_cidade_confirmada_em');
   return faltando;
 }
 

@@ -7,6 +7,7 @@
 //       só as da própria Conta, de produção, emitidas ou canceladas. A
 //       leitura é feita COM o token de quem pede, então a regra é a do banco.
 //   {acao:'reemitir', charge_id}  → {ok, nota_status}   só superadmin
+//       Manda sem a nossa conferência da cidade do tomador (worker-core, regra 8).
 //   {acao:'cancelar', nota_id}    → {ok, nota_status}   só superadmin
 //       Motivo fixo "2 - Serviço não prestado"; depois do dia 10 do mês
 //       seguinte à emissão vira cancelar_manual (regra do dono).
@@ -87,7 +88,10 @@ serve(async (req) => {
       const { data: n } = await servico.from('notas_fiscais').select('id').eq('charge_id', cobranca.id).eq('ambiente', cfg.ambiente).maybeSingle();
       if (n) await portas.banco.atualizarNota(n.id, { status: 'aguardando_emissao', proxima_tentativa_em: null, travada_ate: null });
       await portas.banco.atualizarCobranca(cobranca.id, { nota_status: 'aguardando_emissao' });
-      const resultado = await processarCobranca(portas, cobranca.id);
+      // O superadmin decide: a nota vai ao governo sem a nossa conferência da
+      // cidade (a cópia pública da Receita pode estar atrasada). O governo
+      // ainda confere (E0244/E0245).
+      const resultado = await processarCobranca(portas, cobranca.id, { semConferirCidade: true });
       const depois = await portas.banco.cobranca(cobranca.id);
       logger.info('nfse-admin: reemitir', { cobranca: cobranca.id, resultado });
       if (resultado === 'ambiente_nao_confirmado') {

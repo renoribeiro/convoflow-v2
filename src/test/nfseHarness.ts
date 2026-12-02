@@ -5,6 +5,7 @@
 import type { Cobranca, Config, DadosFiscais, Nota, Portas } from '../../supabase/functions/_shared/nfse/worker-core.ts';
 import type { AcaoNfse, RespostaNfse } from '../../supabase/functions/_shared/nfse/cliente-vercel.ts';
 import type { Ambiente } from '../../supabase/functions/_shared/nfse/regras.ts';
+import type { ResultadoDaReceita } from '../../supabase/functions/_shared/nfse/cidade-da-receita.ts';
 import { NFSE_XML_FICTICIA } from '@/lib/nfse/fixturesNfse';
 
 export const CONTA_TESTE = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -41,6 +42,8 @@ export const DADOS: DadosFiscais = {
   city_ibge_code: '2304400',
   state: 'CE',
   invoice_email: 'cliente@example.com',
+  // CPF com a cidade confirmada (sem isso a nota para antes do envio, E0245).
+  cpf_cidade_confirmada_em: '2026-10-01T12:00:00Z',
 };
 
 export type Resposta = RespostaNfse | ((dados: Record<string, unknown>) => RespostaNfse);
@@ -58,6 +61,8 @@ export interface OpcoesDoMontar {
   cobrancas?: Cobranca[];
   dados?: DadosFiscais;
   itensDaFatura?: Portas['itensDaFatura'];
+  /** A consulta do CNPJ na Receita. Padrão: sem resposta. */
+  consultarCnpj?: (cnpj: string) => Promise<ResultadoDaReceita>;
 }
 
 export function montar(opts: OpcoesDoMontar = {}) {
@@ -83,6 +88,10 @@ export function montar(opts: OpcoesDoMontar = {}) {
   const avisos: string[] = [];
   const avisosDetalhe: Array<{ chave: string; titulo: string; mensagem: string; emails?: string[] }> = [];
   const filas = { ...(opts.respostas ?? {}) };
+  // A linha dos dados para a nota, uma só (as duas Contas leem a mesma).
+  const dados: DadosFiscais = { ...(opts.dados ?? DADOS) };
+  const avisosGerente: Array<{ tenantId: string; chave: string; titulo: string; mensagem: string }> = [];
+  const consultas: string[] = [];
 
   const portas: Portas = {
     ambiente,
@@ -101,7 +110,12 @@ export function montar(opts: OpcoesDoMontar = {}) {
           .slice(0, limite);
       },
       async cobranca(id) { const c = cobrancas.get(id); return c ? { ...c } : null; },
-      async dadosFiscais(t) { return t === CONTA_TESTE || t === OUTRA_CONTA ? { ...(opts.dados ?? DADOS), tenant_id: t } : null; },
+      async dadosFiscais(t) { return t === CONTA_TESTE || t === OUTRA_CONTA ? { ...dados, tenant_id: t } : null; },
+      async gravarConsultaDaReceita(_t, taxId, r) {
+        if (taxId !== dados.tax_id) return;
+        Object.assign(dados, { receita_city_ibge_code: r.cidadeIbge, receita_endereco: r.endereco, receita_consultada_em: agora.toISOString(), receita_fonte: r.fonte });
+      },
+      async marcarNotaParada(_t, valor) { dados.nota_parada_pela_cidade = valor; },
       async reservarNota(chargeId, amb) {
         const existente = [...notas.values()].find((n) => n.charge_id === chargeId && n.ambiente === amb);
         if (existente) return { ...existente };
@@ -165,15 +179,35 @@ export function montar(opts: OpcoesDoMontar = {}) {
         avisosDetalhe.push({ chave, titulo, mensagem, emails: opts?.emails });
         return true;
       },
+      async gerente(tenantId, chave, titulo, mensagem) {
+        if (avisosGerente.some((a) => a.chave === chave)) return false;
+        avisosGerente.push({ tenantId, chave, titulo, mensagem });
+        return true;
+      },
     },
     gerarPdf: async (_xml, o) => new TextEncoder().encode(o.cancelada ? 'PDF CANCELADA' : 'PDF'),
     itensDaFatura: opts.itensDaFatura ?? (async () => ({ lojas_extras: 1, atendentes_extras: 0, ajuste_proporcional: false })),
     codigoIbge: async () => '2304400',
+    consultarCnpj: async (cnpj) => {
+      consultas.push(cnpj);
+      return opts.consultarCnpj ? opts.consultarCnpj(cnpj) : { ok: false, motivo: 'sem_resposta' };
+    },
     log: () => {},
   };
   return {
-    portas, cobrancas, notas, chamadas, arquivos, emails, avisos, avisosDetalhe, config,
+    portas, cobrancas, notas, chamadas, arquivos, emails, avisos, avisosDetalhe, config, dados, avisosGerente, consultas,
     andar(minutos: number) { agora = new Date(agora.getTime() + minutos * 60_000); },
+    /**
+     * O Gerente salva os dados para a nota: o que o banco faz (gatilhos de
+     * 20261202000002, provados em docs/teste_cidade_da_receita.sql): o aviso
+     * da nota parada some e a nota parada pela cidade volta para a fila.
+     */
+    salvarDados(patch: Partial<DadosFiscais>) {
+      Object.assign(dados, patch, { nota_parada_pela_cidade: null });
+      for (const n of notas.values()) {
+        if (n.status === 'erro' && ['E0244', 'E0245', 'CIDADE_DIFERENTE'].includes(n.ultimo_erro_codigo ?? '')) n.proxima_tentativa_em = agora.toISOString();
+      }
+    },
   };
 }
 

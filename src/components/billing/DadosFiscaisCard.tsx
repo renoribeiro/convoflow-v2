@@ -1,11 +1,20 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileText, Loader2, Pencil } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileText, Loader2, MapPin, Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useDadosFiscais, useSalvarDadosFiscais } from '@/hooks/useDadosFiscais';
-import { documentoMascarado, enderecoResumido, formularioDaLinha } from '@/lib/billing/dadosFiscais';
+import {
+  avisoDaCidade,
+  documentoMascarado,
+  enderecoResumido,
+  formularioComEnderecoDaReceita,
+  formularioDaLinha,
+  fraseDoCnpjEmOutraCidade,
+  textoDaNotaParada,
+  type FormularioDadosFiscais,
+} from '@/lib/billing/dadosFiscais';
 import { DadosFiscaisForm } from '@/components/billing/DadosFiscaisForm';
 
 /**
@@ -19,6 +28,11 @@ import { DadosFiscaisForm } from '@/components/billing/DadosFiscaisForm';
  *                checkout continua exigindo os dados se ela decidir assinar.
  *   semCartao    o conteúdo sem a moldura do Card (na tela de bloqueio, que já
  *                é um cartão).
+ *
+ * Avisos da cidade (E0244 e E0245): CNPJ em outra cidade na Receita, com o
+ * botão "Usar o endereço da Receita" (abre o formulário já preenchido, para
+ * conferir e salvar); CPF sem a cidade confirmada (o formulário abre com a
+ * caixa); e a nota que parou pela cidade, com o mesmo texto do sino.
  */
 interface Props {
   contaId: string | null;
@@ -34,8 +48,49 @@ export function DadosFiscaisCard({ contaId, podeEditar, obrigatorio = false, ema
   const { toast } = useToast();
   const [editando, setEditando] = useState(false);
   const [erroAoSalvar, setErroAoSalvar] = useState<string | null>(null);
+  // "Usar o endereço da Receita": o formulário abre com ele (e remonta pela chave).
+  const [inicialDaReceita, setInicialDaReceita] = useState<FormularioDadosFiscais | null>(null);
 
   const mostrarFormulario = podeEditar && (editando || !completos);
+  const aviso = avisoDaCidade(dados);
+  const parada = textoDaNotaParada(dados);
+
+  const usarEnderecoDaReceita = () => {
+    if (aviso?.tipo !== 'cnpj_em_outra_cidade') return;
+    setInicialDaReceita(formularioComEnderecoDaReceita(formularioDaLinha(dados, emailPadrao), aviso.endereco));
+    setErroAoSalvar(null);
+    setEditando(true);
+  };
+
+  const avisos = (
+    <>
+      {parada ? (
+        <p className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert" data-testid="nota-parada-pela-cidade">
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" /> {parada}
+        </p>
+      ) : null}
+      {aviso?.tipo === 'cnpj_em_outra_cidade' ? (
+        <div className="space-y-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm" data-testid="aviso-cidade-da-receita">
+          <p className="flex items-start gap-2 text-warning">
+            <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0" /> {fraseDoCnpjEmOutraCidade(aviso.cidade, aviso.uf)}
+          </p>
+          {podeEditar ? (
+            <Button type="button" variant="outline" size="sm" onClick={usarEnderecoDaReceita}>
+              Usar o endereço da Receita
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {aviso?.tipo === 'cpf_sem_confirmacao' ? (
+        <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning" data-testid="aviso-cidade-do-cpf">
+          <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0" />
+          {podeEditar
+            ? 'Confirme que a cidade do endereço é a do cadastro do seu CPF na Receita Federal: marque a caixa no fim do formulário e salve. Sem isso a nota fiscal não sai.'
+            : 'O Gerente ainda não confirmou que a cidade é a do cadastro do CPF na Receita. Sem isso a nota fiscal não sai.'}
+        </p>
+      ) : null}
+    </>
+  );
 
   const titulo = (
     <span className="flex flex-wrap items-center gap-2">
@@ -63,17 +118,24 @@ export function DadosFiscaisCard({ contaId, podeEditar, obrigatorio = false, ema
     </p>
   ) : mostrarFormulario ? (
     <DadosFiscaisForm
-      inicial={formularioDaLinha(dados, emailPadrao)}
+      key={inicialDaReceita ? 'receita' : 'linha'}
+      inicial={inicialDaReceita ?? formularioDaLinha(dados, emailPadrao)}
       salvando={salvar.isPending}
       erroDoServidor={erroAoSalvar}
       rotuloSalvar={dados ? 'Salvar alterações' : 'Salvar dados'}
-      onCancelar={dados && completos ? () => { setEditando(false); setErroAoSalvar(null); } : undefined}
+      onCancelar={dados && completos ? () => { setEditando(false); setInicialDaReceita(null); setErroAoSalvar(null); } : undefined}
       onSalvar={(form) => {
         setErroAoSalvar(null);
         salvar.mutate(form, {
-          onSuccess: () => {
+          onSuccess: (salvo) => {
             setEditando(false);
-            toast({ title: 'Dados salvos', description: 'A nota fiscal das próximas cobranças sai com estes dados.' });
+            setInicialDaReceita(null);
+            const depois = avisoDaCidade(salvo);
+            toast(
+              depois?.tipo === 'cnpj_em_outra_cidade'
+                ? { title: 'Dados salvos. Confira a cidade', description: fraseDoCnpjEmOutraCidade(depois.cidade, depois.uf) }
+                : { title: 'Dados salvos', description: 'A nota fiscal das próximas cobranças sai com estes dados.' },
+            );
           },
           onError: (e) => setErroAoSalvar(e instanceof Error ? e.message : 'Não foi possível salvar os dados.'),
         });
@@ -109,6 +171,16 @@ export function DadosFiscaisCard({ contaId, podeEditar, obrigatorio = false, ema
     <p className="text-sm text-muted-foreground">A Conta ainda não informou os dados para a nota fiscal.</p>
   );
 
+  const conteudo =
+    carregando || erro ? (
+      corpo
+    ) : (
+      <div className="space-y-3">
+        {avisos}
+        {corpo}
+      </div>
+    );
+
   if (semCartao) {
     return (
       <section className="space-y-3 rounded-md border p-4 text-left" aria-label="Dados para a nota fiscal">
@@ -116,7 +188,7 @@ export function DadosFiscaisCard({ contaId, podeEditar, obrigatorio = false, ema
           <h3 className="text-base font-semibold">{titulo}</h3>
           <p className="text-xs text-muted-foreground">{descricao}</p>
         </div>
-        {corpo}
+        {conteudo}
       </section>
     );
   }
@@ -127,7 +199,7 @@ export function DadosFiscaisCard({ contaId, podeEditar, obrigatorio = false, ema
         <CardTitle>{titulo}</CardTitle>
         <CardDescription>{descricao}</CardDescription>
       </CardHeader>
-      <CardContent>{corpo}</CardContent>
+      <CardContent>{conteudo}</CardContent>
     </Card>
   );
 }

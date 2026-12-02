@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, MapPin, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { DicaDoCampo } from '@/components/shared/DicaDoCampo';
 import { buscarCep, mensagemDoCep } from '@/lib/billing/cep';
 import {
+  FRASE_CONFIRMA_CIDADE_DO_CPF,
   formatarCep,
   formatarDocumento,
   LIMITES,
@@ -23,6 +26,10 @@ import {
  *
  * O CEP preenche rua, bairro, cidade, UF e o código IBGE (ViaCEP, BrasilAPI de
  * reserva). Se a busca falhar, tudo continua editável à mão.
+ *
+ * CPF: a caixa "Confirmo que esta é a cidade do meu CPF na Receita Federal" é
+ * obrigatória e se desmarca quando a cidade ou a UF mudam (E0245; o banco
+ * confere de novo). CNPJ: a cidade é conferida no servidor depois de salvar.
  *
  * PRIVACIDADE: nada aqui vai para console ou log. As mensagens de erro dizem o
  * que conferir, nunca repetem o número digitado.
@@ -45,12 +52,13 @@ export function DadosFiscaisForm({ inicial, salvando, erroDoServidor, onSalvar, 
   const [avisoCep, setAvisoCep] = useState<string | null>(null);
   const ultimoCep = useRef(somenteDigitos(inicial.cep));
 
-  const muda = (campo: CampoDadosFiscais, valor: string) => {
+  const muda = (campo: Exclude<CampoDadosFiscais, 'cpf_cidade_confirmada'>, valor: string) => {
     setForm((f) => ({
       ...f,
       [campo]: valor,
-      // Cidade ou UF digitadas à mão: o código IBGE do CEP antigo não vale mais.
-      ...(campo === 'city' || campo === 'state' ? { city_ibge_code: '' } : {}),
+      // Cidade ou UF digitadas à mão: o código IBGE do CEP antigo não vale mais,
+      // e a cidade do CPF precisa ser confirmada de novo.
+      ...(campo === 'city' || campo === 'state' ? { city_ibge_code: '', cpf_cidade_confirmada: false } : {}),
     }));
   };
 
@@ -83,6 +91,8 @@ export function DadosFiscaisForm({ inicial, salvando, erroDoServidor, onSalvar, 
             city: r.endereco.city,
             state: r.endereco.state,
             city_ibge_code: r.endereco.city_ibge_code ?? '',
+            cpf_cidade_confirmada:
+              f.cpf_cidade_confirmada && r.endereco.city === f.city && r.endereco.state === f.state,
           }));
           setAvisoCep(
             r.endereco.street ? null : 'Este CEP é da cidade inteira: preencha a rua e o bairro.',
@@ -219,6 +229,32 @@ export function DadosFiscaisForm({ inicial, salvando, erroDoServidor, onSalvar, 
           </select>
         </Campo>
       </div>
+
+      {cpf ? (
+        <div className="space-y-1.5">
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="nf-cpf-cidade"
+              className="mt-0.5"
+              checked={form.cpf_cidade_confirmada}
+              onCheckedChange={(v) => setForm((f) => ({ ...f, cpf_cidade_confirmada: v === true }))}
+              aria-invalid={!!erros.cpf_cidade_confirmada}
+            />
+            <Label htmlFor="nf-cpf-cidade" className="text-sm font-normal leading-snug">
+              {FRASE_CONFIRMA_CIDADE_DO_CPF}
+            </Label>
+            <DicaDoCampo
+              rotulo="Cidade do CPF na Receita"
+              texto="O governo recusa a nota se a cidade não for a do cadastro do seu CPF na Receita. Se você mudou, atualize o cadastro na Receita ou use o endereço que está lá."
+            />
+          </div>
+          {erros.cpf_cidade_confirmada ? (
+            <p id="nf-cpf-cidade-erro" className="text-xs text-destructive">
+              {erros.cpf_cidade_confirmada}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <Campo id="nf-email" rotulo="Email para receber a nota" erro={erros.invoice_email}>
         <Input id="nf-email" type="email" autoComplete="email" maxLength={LIMITES.invoice_email} value={form.invoice_email} onChange={(e) => muda('invoice_email', e.target.value)} aria-invalid={!!erros.invoice_email} />

@@ -1,0 +1,107 @@
+// =============================================================================
+// dados-fiscais-receita — a cidade do CNPJ na Receita, logo depois de salvar
+// =============================================================================
+// POST com a sessão do usuário (Authorization: Bearer <jwt>):
+//   {conta_id} → {situacao, receita?}
+//     situacao: 'mesma_cidade' | 'cidade_diferente' | 'sem_resposta' | 'cpf' | 'sem_dados'
+//     receita (quando houve consulta): {cidade, uf}
+//
+// Quem chama: o Gerente da Conta (a tela de dados para a nota fiscal) ou o
+// superadmin. O alcance é conferido ANTES de olhar a linha: Conta de outro e
+// Conta que não existe recebem a mesma resposta (403).
+//
+// O que faz: lê os dados para a nota com a chave do servidor; se for CNPJ,
+// consulta BrasilAPI e, sem resposta, Minha Receita (_shared/nfse/
+// cidade-da-receita.ts) e guarda a cidade da Receita, o endereço, a data e a
+// fonte na mesma linha (colunas que só o servidor grava, gatilho
+// ab_tenant_billing_details_cidade). Consulta de menos de 1 minuto atrás é
+// reaproveitada (clique repetido não vira consulta repetida).
+//
+// Sem a trava da Conta sem acesso: é o caminho do pagamento (os dados são
+// exigidos antes de assinar). Nenhum documento vai para log ou resposta.
+// verify_jwt = false: a função confere o login no próprio código.
+// =============================================================================
+
+import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { createLogger } from '../_shared/logger.ts';
+import { corsHeaders } from '../_shared/validation.ts';
+import { consultarCnpjNaReceita } from '../_shared/nfse/cidade-da-receita.ts';
+
+const json = (status: number, corpo: unknown) =>
+  new Response(JSON.stringify(corpo), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+const erro = (status: number, mensagem: string) => json(status, { error: mensagem });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REAPROVEITA_MS = 60_000;
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return erro(405, 'Método não permitido.');
+  const logger = createLogger(req);
+
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) return erro(401, 'Entre no sistema de novo.');
+  const url = Deno.env.get('SUPABASE_URL') ?? '';
+  const anon = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+  const comoUsuario = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const { data: u } = await comoUsuario.auth.getUser(token);
+  if (!u?.user) return erro(401, 'Entre no sistema de novo.');
+
+  let corpo: Record<string, unknown>;
+  try {
+    corpo = await req.json();
+  } catch {
+    return erro(400, 'Pedido inválido.');
+  }
+  const contaId = typeof corpo.conta_id === 'string' && UUID.test(corpo.conta_id) ? corpo.conta_id : null;
+  if (!contaId) return erro(400, 'Pedido inválido.');
+
+  const servico = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
+
+  // Alcance primeiro: Gerente ativo desta Conta, ou superadmin ativo.
+  const { data: perfil } = await servico.from('profiles').select('role, status, tenant_id').eq('user_id', u.user.id).maybeSingle();
+  const ativo = perfil?.status === 'active';
+  const alcanca = ativo && (perfil?.role === 'superadmin' || (perfil?.role === 'gerente' && perfil?.tenant_id === contaId));
+  if (!alcanca) return erro(403, 'Só o Gerente da Conta faz isso.');
+
+  const { data: linha, error } = await servico
+    .from('tenant_billing_details')
+    .select('person_type, tax_id, city_ibge_code, receita_city_ibge_code, receita_consultada_em, receita_endereco')
+    .eq('tenant_id', contaId)
+    .maybeSingle();
+  if (error) {
+    logger.error('dados-fiscais-receita: leitura falhou', { erro: error.message });
+    return erro(500, 'Não foi possível conferir agora. Tente de novo.');
+  }
+  if (!linha) return json(200, { situacao: 'sem_dados' });
+  if (linha.person_type !== 'cnpj') return json(200, { situacao: 'cpf' });
+
+  const comparar = (ibgeReceita: string, endereco: { city?: string; state?: string } | null) =>
+    json(200, {
+      situacao: ibgeReceita === linha.city_ibge_code ? 'mesma_cidade' : 'cidade_diferente',
+      receita: { cidade: endereco?.city ?? null, uf: endereco?.state ?? null },
+    });
+
+  const recente = linha.receita_consultada_em && Date.now() - new Date(linha.receita_consultada_em).getTime() < REAPROVEITA_MS;
+  if (recente && linha.receita_city_ibge_code) return comparar(linha.receita_city_ibge_code, linha.receita_endereco);
+
+  const r = await consultarCnpjNaReceita(linha.tax_id, fetch);
+  if (!r.ok) {
+    logger.info('dados-fiscais-receita: Receita sem resposta', { motivo: r.motivo });
+    return json(200, { situacao: 'sem_resposta' });
+  }
+  const { error: e2 } = await servico
+    .from('tenant_billing_details')
+    .update({
+      receita_city_ibge_code: r.cidadeIbge,
+      receita_endereco: r.endereco,
+      receita_consultada_em: new Date().toISOString(),
+      receita_fonte: r.fonte,
+    })
+    .eq('tenant_id', contaId)
+    .eq('tax_id', linha.tax_id);
+  if (e2) logger.error('dados-fiscais-receita: gravação falhou', { erro: e2.message });
+  logger.info('dados-fiscais-receita: consultado', { fonte: r.fonte, mesma: r.cidadeIbge === linha.city_ibge_code });
+  return comparar(r.cidadeIbge, r.endereco);
+});

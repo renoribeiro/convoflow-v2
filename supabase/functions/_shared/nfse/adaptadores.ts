@@ -23,9 +23,11 @@ import { modeloDoDanfse } from './danfse-modelo.ts';
 import { enderecoDasLinhasDaFatura, itensDasLinhasDaFatura } from './descricao.ts';
 import { ambienteValido, STATUS_FINAIS, STATUS_NA_FILA, type Ambiente, type StatusCobranca } from './regras.ts';
 import type { Cobranca, Config, DadosFiscais, Nota, PortaBanco, Portas } from './worker-core.ts';
+import { consultarCnpjNaReceita } from './cidade-da-receita.ts';
 
 export const BUCKET = 'notas-fiscais';
 const LINK_FATURAMENTO = '/dashboard/admin';
+const LINK_ASSINATURA = '/dashboard/settings?tab=subscription';
 
 export function clienteDeServico(): SupabaseClient {
   return createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
@@ -109,6 +111,24 @@ export function bancoSupabase(db: SupabaseClient, contasTeste: string[], ambient
       const { data, error } = await db.from('tenant_billing_details').select('*').eq('tenant_id', tenantId).maybeSingle();
       if (error) falhou('dados fiscais', error);
       return (data as DadosFiscais | null) ?? null;
+    },
+    async gravarConsultaDaReceita(tenantId, taxId, r) {
+      // Só se o documento ainda for o mesmo: o Gerente pode ter trocado no meio.
+      const { error } = await db
+        .from('tenant_billing_details')
+        .update({
+          receita_city_ibge_code: r.cidadeIbge,
+          receita_endereco: r.endereco,
+          receita_consultada_em: new Date().toISOString(),
+          receita_fonte: r.fonte,
+        })
+        .eq('tenant_id', tenantId)
+        .eq('tax_id', taxId);
+      if (error) falhou('guardar a consulta da Receita', error);
+    },
+    async marcarNotaParada(tenantId, valor) {
+      const { error } = await db.from('tenant_billing_details').update({ nota_parada_pela_cidade: valor }).eq('tenant_id', tenantId);
+      if (error) falhou('marcar a nota parada', error);
     },
     async reservarNota(chargeId, amb) {
       const { data, error } = await db.rpc('nfse_reservar_numero', { p_charge: chargeId, p_ambiente: amb });
@@ -298,6 +318,33 @@ export function montarPortas(db: SupabaseClient, cfg: { ambiente: Ambiente; url:
         }
         return true;
       },
+      async gerente(tenantId, chave, titulo, mensagem) {
+        const { error } = await db.from('nfse_alertas').insert({ chave: chave.slice(0, 300), titulo });
+        if (error) {
+          if ((error as { code?: string }).code === '23505') return false; // já avisado
+          log('nfse: alerta do Gerente não registrado', { chave, erro: error.message });
+          return false;
+        }
+        const { data: gerentes } = await db.from('profiles').select('user_id').eq('tenant_id', tenantId).eq('role', 'gerente').eq('status', 'active');
+        const linhas = (gerentes ?? [])
+          .map((g) => (g as { user_id: string | null }).user_id)
+          .filter((uid): uid is string => !!uid)
+          .map((user_id) => ({
+            user_id,
+            tenant_id: tenantId,
+            title: titulo,
+            message: mensagem,
+            type: 'warning',
+            action_url: LINK_ASSINATURA,
+            action_label: 'Abrir Assinatura',
+            metadata: { source: 'nfse', chave },
+          }));
+        if (linhas.length) {
+          const { error: e2 } = await db.from('notifications').insert(linhas);
+          if (e2) log('nfse: sino do Gerente falhou', { chave, erro: e2.message });
+        }
+        return true;
+      },
     },
     gerarPdf: async (xml, opts) => gerarDanfsePdf(modeloDoDanfse(xml, opts)),
     async itensDaFatura(invoiceId) {
@@ -325,6 +372,7 @@ export function montarPortas(db: SupabaseClient, cfg: { ambiente: Ambiente; url:
         return null;
       }
     },
+    consultarCnpj: (cnpj) => consultarCnpjNaReceita(cnpj, fetch),
     log,
   };
 }

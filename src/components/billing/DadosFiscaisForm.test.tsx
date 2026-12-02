@@ -103,8 +103,9 @@ describe('DadosFiscaisForm', { timeout: 30_000 }, () => {
     await user.type(screen.getByLabelText('Bairro'), 'Centro');
     await user.type(screen.getByLabelText('Cidade'), 'Fortaleza');
     await user.selectOptions(screen.getByLabelText('UF'), 'CE');
+    await user.click(screen.getByLabelText('Confirmo que esta é a cidade do meu CPF na Receita Federal'));
     await user.click(screen.getByRole('button', { name: 'Salvar dados' }));
-    expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ city: 'Fortaleza', state: 'CE', city_ibge_code: '', number: 'S/N' }));
+    expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ city: 'Fortaleza', state: 'CE', city_ibge_code: '', number: 'S/N', cpf_cidade_confirmada: true }));
   });
 
   it('salvar vazio: um erro por campo, sem repetir o número, e nada é salvo', async () => {
@@ -121,6 +122,30 @@ describe('DadosFiscaisForm', { timeout: 30_000 }, () => {
     await user.clear(screen.getByLabelText('CPF'));
     await user.type(screen.getByLabelText('CPF'), '11144477735');
     expect(screen.queryByText('CPF inválido: confira os números.')).toBeNull();
+  });
+
+  it('CPF: a caixa da cidade é obrigatória e se desmarca quando a cidade muda', async () => {
+    const user = userEvent.setup();
+    montar({
+      person_type: 'cpf', tax_id: '111.444.777-35', legal_name: 'Fulano de Teste', cep: '60000-000', street: 'Rua Exemplo',
+      number: '1', district: 'Centro', city: 'Fortaleza', city_ibge_code: '2304400', state: 'CE', cpf_cidade_confirmada: true,
+    });
+    const caixa = screen.getByLabelText('Confirmo que esta é a cidade do meu CPF na Receita Federal');
+    expect(caixa).toBeChecked();
+    expect(screen.getByRole('button', { name: 'O que é: Cidade do CPF na Receita' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Cidade'), 'x');
+    expect(caixa).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Salvar dados' }));
+    expect(onSalvar).not.toHaveBeenCalled();
+    expect(screen.getByText('Confirme que esta é a cidade do seu CPF na Receita Federal.')).toBeInTheDocument();
+    await user.click(caixa);
+    await user.click(screen.getByRole('button', { name: 'Salvar dados' }));
+    expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ cpf_cidade_confirmada: true }));
+  });
+
+  it('CNPJ: sem a caixa (a cidade é conferida no servidor)', () => {
+    montar({ person_type: 'cnpj' });
+    expect(screen.queryByLabelText('Confirmo que esta é a cidade do meu CPF na Receita Federal')).toBeNull();
   });
 
   it('mostra o erro que veio do servidor', () => {

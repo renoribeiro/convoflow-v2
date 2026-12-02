@@ -267,7 +267,7 @@ serve(async (req) => {
     // banco ao ser gravada. Nada daqui vai para log.
     const { data: dadosFiscais, error: dadosFiscaisError } = await admin
       .from("tenant_billing_details")
-      .select("person_type, tax_id, legal_name, cep, street, number, complement, district, city, city_ibge_code, state, invoice_email")
+      .select("person_type, tax_id, legal_name, cep, street, number, complement, district, city, city_ibge_code, state, invoice_email, cpf_cidade_confirmada_em")
       .eq("tenant_id", tenantId)
       .maybeSingle();
     if (dadosFiscaisError) {

@@ -18,11 +18,18 @@ import {
  * PRIVACIDADE: o erro do banco nunca vai para console nem log — vira uma frase
  * da tela (mensagemDoErroAoSalvar). O gatilho do banco já escreve as mensagens
  * sem o documento.
+ *
+ * CNPJ: depois de salvar, a função dados-fiscais-receita consulta a cidade do
+ * CNPJ na Receita e guarda na linha; a linha é lida de novo para a tela mostrar
+ * o aviso (avisoDaCidade). Se a consulta falhar, o salvar vale igual: o
+ * nfse-worker consulta de novo antes da nota.
  */
 export const DADOS_FISCAIS_KEY = QUERY_KEYS.BILLING_DETAILS;
 
 const COLUNAS =
-  'tenant_id, person_type, tax_id, legal_name, cep, street, number, complement, district, city, city_ibge_code, state, invoice_email, created_at, updated_at, updated_by';
+  'tenant_id, person_type, tax_id, legal_name, cep, street, number, complement, district, city, city_ibge_code, state, invoice_email, ' +
+  'cpf_cidade_confirmada_em, receita_city_ibge_code, receita_endereco, receita_consultada_em, receita_fonte, nota_parada_pela_cidade, ' +
+  'created_at, updated_at, updated_by';
 
 export function useDadosFiscais(contaId: string | null | undefined) {
   const consulta = useQuery({
@@ -36,7 +43,7 @@ export function useDadosFiscais(contaId: string | null | undefined) {
         .eq('tenant_id', contaId as string)
         .maybeSingle();
       if (error) throw new Error('Não foi possível carregar os dados para a nota fiscal.');
-      return (data as DadosFiscais | null) ?? null;
+      return (data as unknown as DadosFiscais | null) ?? null;
     },
   });
   const dados = consulta.data ?? null;
@@ -73,7 +80,16 @@ export function useSalvarDadosFiscais(contaId: string | null | undefined) {
         .select(COLUNAS)
         .single();
       if (error) throw new ErroAoSalvarDadosFiscais(mensagemDoErroAoSalvar(error));
-      return data as DadosFiscais;
+      const salvo = data as unknown as DadosFiscais;
+      if (salvo.person_type !== 'cnpj') return salvo;
+      // A cidade do CNPJ na Receita. Falha aqui não desfaz o salvar.
+      try {
+        await supabase.functions.invoke('dados-fiscais-receita', { body: { conta_id: contaId } });
+        const { data: relido } = await supabase.from('tenant_billing_details').select(COLUNAS).eq('tenant_id', contaId).maybeSingle();
+        return ((relido as unknown as DadosFiscais | null) ?? salvo);
+      } catch {
+        return salvo;
+      }
     },
     onSuccess: (salvo) => {
       queryClient.setQueryData([DADOS_FISCAIS_KEY, contaId], salvo);

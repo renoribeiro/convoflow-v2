@@ -4650,12 +4650,18 @@ export type Database = {
           city: string
           city_ibge_code: string | null
           complement: string | null
+          cpf_cidade_confirmada_em: string | null
           created_at: string
           district: string
           invoice_email: string
           legal_name: string
+          nota_parada_pela_cidade: Json | null
           number: string
           person_type: string
+          receita_city_ibge_code: string | null
+          receita_consultada_em: string | null
+          receita_endereco: Json | null
+          receita_fonte: string | null
           state: string
           street: string
           tax_id: string
@@ -4668,12 +4674,18 @@ export type Database = {
           city: string
           city_ibge_code?: string | null
           complement?: string | null
+          cpf_cidade_confirmada_em?: string | null
           created_at?: string
           district: string
           invoice_email: string
           legal_name: string
+          nota_parada_pela_cidade?: Json | null
           number: string
           person_type: string
+          receita_city_ibge_code?: string | null
+          receita_consultada_em?: string | null
+          receita_endereco?: Json | null
+          receita_fonte?: string | null
           state: string
           street: string
           tax_id: string
@@ -4686,12 +4698,18 @@ export type Database = {
           city?: string
           city_ibge_code?: string | null
           complement?: string | null
+          cpf_cidade_confirmada_em?: string | null
           created_at?: string
           district?: string
           invoice_email?: string
           legal_name?: string
+          nota_parada_pela_cidade?: Json | null
           number?: string
           person_type?: string
+          receita_city_ibge_code?: string | null
+          receita_consultada_em?: string | null
+          receita_endereco?: Json | null
+          receita_fonte?: string | null
           state?: string
           street?: string
           tax_id?: string

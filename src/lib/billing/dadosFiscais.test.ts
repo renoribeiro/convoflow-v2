@@ -48,6 +48,7 @@ const formOk = (extra: Partial<FormularioDadosFiscais> = {}): FormularioDadosFis
   city_ibge_code: '2304400',
   state: 'CE',
   invoice_email: 'nota@exemplo.com.br',
+  cpf_cidade_confirmada: true,
   ...extra,
 });
 
@@ -242,5 +243,67 @@ describe('mensagemDoErroAoSalvar', () => {
     const generica = mensagemDoErroAoSalvar({ code: '23502', message: 'null value ... Failing row contains (111.444.777-35)' });
     expect(generica).not.toMatch(/Failing|\d{3}/);
     expect(mensagemDoErroAoSalvar(null)).toMatch(/Tente de novo/);
+  });
+});
+
+// -----------------------------------------------------------------------------
+// Cidade da Receita (E0244 e E0245, 20261202000002)
+// -----------------------------------------------------------------------------
+import {
+  avisoDaCidade,
+  ERRO_CIDADE_DO_CPF,
+  formularioComEnderecoDaReceita,
+  fraseDoCnpjEmOutraCidade,
+  textoDaNotaParada,
+} from './dadosFiscais';
+import { avisoAoGerente } from '../../../supabase/functions/_shared/nfse/cidade-da-receita.ts';
+
+describe('cidade do cadastro na Receita', () => {
+  const RECEITA = { cep: '61600000', street: 'Rua Inventada', number: 'S/N', complement: null, district: 'Centro', city: 'Caucaia', state: 'CE', city_ibge_code: '2303709' };
+  const linhaCpf = () => normalizarDadosFiscais('t', formOk()) as DadosFiscais;
+  const linhaCnpj = (extra: Partial<DadosFiscais> = {}) =>
+    ({ ...(normalizarDadosFiscais('t', formOk({ person_type: 'cnpj', tax_id: CNPJ, legal_name: 'Empresa Inventada Ltda' })) as DadosFiscais), ...extra });
+
+  it('CPF exige a caixa; CNPJ não', () => {
+    expect(validarDadosFiscais(formOk({ cpf_cidade_confirmada: false })).cpf_cidade_confirmada).toBe(ERRO_CIDADE_DO_CPF);
+    expect(validarDadosFiscais(formOk({ person_type: 'cnpj', tax_id: CNPJ, cpf_cidade_confirmada: false }))).toEqual({});
+  });
+
+  it('normalizar: CPF confirmado manda a hora (o banco grava a dele); CNPJ manda nulo', () => {
+    expect(linhaCpf().cpf_cidade_confirmada_em).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(linhaCnpj().cpf_cidade_confirmada_em).toBeNull();
+    expect(formularioDaLinha({ ...linhaCpf(), cpf_cidade_confirmada_em: null }).cpf_cidade_confirmada).toBe(false);
+    expect(formularioDaLinha(linhaCpf()).cpf_cidade_confirmada).toBe(true);
+  });
+
+  it('CPF sem a cidade confirmada não está completo', () => {
+    expect(dadosFiscaisCompletos({ ...linhaCpf(), cpf_cidade_confirmada_em: null })).toBe(false);
+  });
+
+  it('avisoDaCidade: CNPJ em outra cidade, mesma cidade, sem consulta; CPF sem confirmação', () => {
+    expect(avisoDaCidade(linhaCnpj({ receita_city_ibge_code: '2303709', receita_endereco: RECEITA }))).toEqual({
+      tipo: 'cnpj_em_outra_cidade', cidade: 'Caucaia', uf: 'CE', endereco: RECEITA,
+    });
+    expect(avisoDaCidade(linhaCnpj({ receita_city_ibge_code: '2304400', receita_endereco: { ...RECEITA, city: 'Fortaleza', city_ibge_code: '2304400' } }))).toBeNull();
+    expect(avisoDaCidade(linhaCnpj())).toBeNull();
+    // sem o código IBGE do lado do cliente, compara o nome (sem acento e maiúscula)
+    expect(avisoDaCidade(linhaCnpj({ city_ibge_code: null, city: 'CAUCAIA', receita_city_ibge_code: '2303709', receita_endereco: RECEITA }))).toBeNull();
+    expect(avisoDaCidade({ ...linhaCpf(), cpf_cidade_confirmada_em: null })).toEqual({ tipo: 'cpf_sem_confirmacao' });
+    expect(avisoDaCidade(linhaCpf())).toBeNull();
+    expect(fraseDoCnpjEmOutraCidade('Caucaia', 'CE')).toBe('Na Receita, este CNPJ está em Caucaia/CE. A nota fiscal precisa sair com essa cidade.');
+  });
+
+  it('o aviso da nota parada na tela é o mesmo do sino (servidor)', () => {
+    for (const [tipo, motivo] of [['cnpj', undefined], ['cpf', undefined], ['cpf', 'cpf_sem_confirmacao']] as const) {
+      const base = tipo === 'cpf' ? linhaCpf() : linhaCnpj();
+      const d = { ...base, nota_parada_pela_cidade: { codigo: 'E0244' as const, pagamento: '2026-12-08', ...(motivo ? { motivo } : {}) } };
+      expect(textoDaNotaParada(d)).toBe(avisoAoGerente({ tipo, dataPagamento: '08/12/2026', cpfSemConfirmacao: !!motivo }).mensagem);
+    }
+    expect(textoDaNotaParada(linhaCpf())).toBeNull();
+  });
+
+  it('"Usar o endereço da Receita" troca só o endereço', () => {
+    const f = formularioComEnderecoDaReceita(formOk({ person_type: 'cnpj', tax_id: CNPJ }), RECEITA);
+    expect(f).toMatchObject({ tax_id: CNPJ, invoice_email: 'nota@exemplo.com.br', cep: '61600-000', city: 'Caucaia', city_ibge_code: '2303709', number: 'S/N', complement: '' });
   });
 });

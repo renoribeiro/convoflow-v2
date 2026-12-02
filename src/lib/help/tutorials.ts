@@ -104,7 +104,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
           'Na primeira tela, no quadro "Dados para a nota fiscal", escolha "Empresa (CNPJ)" ou "Pessoa física (CPF)", digite o documento e o nome ou a razão social. Digite o CEP: rua, bairro, cidade e UF se preenchem sozinhos. Complete o número, confira o email que vai receber a nota e clique em "Salvar dados".',
         helpKey: 'page:paywall',
         note:
-          'Sem esses dados o botão do teste grátis fica travado. Se a busca do CEP não responder, preencha o endereço à mão. CNPJ com letras (os novos, de 2026) é aceito. O teste grátis vale uma vez por CNPJ ou CPF: se o documento já teve teste, a tela avisa e a assinatura começa sem teste.',
+          'Use o endereço que está no cadastro do CPF ou do CNPJ na Receita: a nota fiscal precisa sair com a cidade de lá. Com CPF, marque "Confirmo que esta é a cidade do meu CPF na Receita Federal". Sem esses dados o botão do teste grátis fica travado. Se a busca do CEP não responder, preencha o endereço à mão. CNPJ com letras (os novos, de 2026) é aceito. O teste grátis vale uma vez por CNPJ ou CPF: se o documento já teve teste, a tela avisa e a assinatura começa sem teste.',
       },
       {
         title: 'Clique em "Começar teste grátis" e cadastre o cartão',
