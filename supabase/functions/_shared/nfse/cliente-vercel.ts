@@ -32,10 +32,14 @@ export interface RespostaNfse {
   aliquota?: number | null;
   /** Só na recusa por ambiente diferente: o ambiente que a função da Vercel tem. */
   ambienteFuncao?: string;
-  /** Emissão: o leiaute da DPS que deu esta resposta ('v101' | 'nt009'). */
+  /** Emissão: o leiaute da DPS que deu esta resposta ('v101' | 'nt009' | 'nt009sn'). */
   leiaute?: string;
-  /** Emissão: a primeira DPS levou E1235 (esquema) e esta resposta é a do outro leiaute. */
-  trocaDeLeiaute?: { recusado: string; erros: ErroSefin[] };
+  /**
+   * Emissão: a primeira DPS foi recusada e esta resposta é a do outro leiaute.
+   * motivo 'esquema' = E1235; 'simples' = faltaram regApIBSCBSSN e cAtvSN
+   * (Release 4 da NT 009). Sem motivo = função anterior a 2026-12-02 (esquema).
+   */
+  trocaDeLeiaute?: { recusado: string; erros: ErroSefin[]; motivo?: 'esquema' | 'simples' };
 }
 
 export type AcaoNfse = 'emitir' | 'consultar_dps' | 'consultar_nfse' | 'cancelar' | 'parametros' | 'parametros_producao' | 'certificado';

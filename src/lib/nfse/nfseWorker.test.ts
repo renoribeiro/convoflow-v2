@@ -165,12 +165,43 @@ describe('leiaute da DPS (NT 009)', () => {
     expect(await processarCobranca(t.portas, 'c1')).toBe('emitida');
     expect(await processarCobranca(t.portas, 'c2')).toBe('emitida');
     expect([...t.notas.values()][0]).toMatchObject({ status: 'emitida', leiaute_dps: 'nt009', leiaute_trocado_em: '2026-10-16T16:00:00.000Z' });
-    expect(logs).toContainEqual(['nfse: troca de leiaute', { nota: 'n1', ambiente: 'restrita', recusado: 'v101', enviado: 'nt009', resultado: 'emitida' }]);
+    // Sem `motivo` na resposta (função anterior a 2026-12-02) vale 'esquema'.
+    expect(logs).toContainEqual(['nfse: troca de leiaute', { nota: 'n1', ambiente: 'restrita', recusado: 'v101', enviado: 'nt009', motivo: 'esquema', resultado: 'emitida' }]);
     expect(t.avisos).toEqual(['leiaute:aceito:restrita:nt009:2026-10-16']);
     const aviso = t.avisosDetalhe[0]!;
     expect(aviso.titulo).toBe('Nota fiscal saiu no outro leiaute');
     expect(aviso.mensagem).toContain('E1235');
     expect(aviso.mensagem).toContain('VIRADA_DO_LEIAUTE_EM_PRODUCAO');
+  });
+
+  it('recusa por falta dos campos do Simples (Release 4): troca para o nt009sn e o aviso manda ligar o leiaute do Simples', async () => {
+    const logs: Array<[string, Record<string, unknown> | undefined]> = [];
+    const FALTA = { codigo: 'E9999', descricao: 'O regime de apuração tributária pelo Simples Nacional para IBS e CBS deve ser preenchido.' };
+    const t = montar({ respostas: { emitir: [{ ...EMITIDA, leiaute: 'nt009sn', trocaDeLeiaute: { recusado: 'nt009', erros: [FALTA], motivo: 'simples' } }] } });
+    t.portas.log = (msg, ctx) => logs.push([msg, ctx]);
+    expect(await processarCobranca(t.portas, 'c1')).toBe('emitida');
+    expect([...t.notas.values()][0]).toMatchObject({ status: 'emitida', leiaute_dps: 'nt009sn', leiaute_trocado_em: '2026-10-16T16:00:00.000Z' });
+    expect(logs).toContainEqual(['nfse: troca de leiaute', { nota: 'n1', ambiente: 'restrita', recusado: 'nt009', enviado: 'nt009sn', motivo: 'simples', resultado: 'emitida' }]);
+    expect(t.avisos).toEqual(['leiaute:aceito:restrita:nt009sn:2026-10-16']);
+    const aviso = t.avisosDetalhe[0]!;
+    expect(aviso.mensagem).toContain('regApIBSCBSSN e cAtvSN');
+    expect(aviso.mensagem).toContain('E9999');
+    expect(aviso.mensagem).toContain('LEIAUTE_DO_SIMPLES_LIGADO');
+    expect(aviso.mensagem).not.toContain('E1235');
+  });
+
+  it('recusa pelos campos do Simples e o nt009sn também recusado: aviso de falha na hora, nota fica no nt009sn', async () => {
+    const FALTA = { codigo: 'E9999', descricao: 'O código da atividade do Simples Nacional deve ser preenchido quando opSimpNac = 3.' };
+    const t = montar({
+      respostas: {
+        emitir: [{ resultado: 'rejeitada', idDps: EMITIDA.idDps, leiaute: 'nt009sn', erros: [E1235], trocaDeLeiaute: { recusado: 'nt009', erros: [FALTA], motivo: 'simples' } }],
+      },
+    });
+    expect(await processarCobranca(t.portas, 'c1')).toBe('erro');
+    expect([...t.notas.values()][0]).toMatchObject({ status: 'erro', ultimo_erro_codigo: 'E1235', leiaute_dps: 'nt009sn' });
+    expect(t.avisos).toEqual(['leiaute:falhou:n1']);
+    expect(t.avisosDetalhe[0]!.mensagem).toContain('por falta dos campos do Simples');
+    expect(t.avisosDetalhe[0]!.mensagem).toContain('também foi recusada (E1235)');
   });
 
   it('trocou e o outro leiaute também foi recusado: erro, aviso já na 1ª tentativa, e a nota não troca mais', async () => {

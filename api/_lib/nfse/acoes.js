@@ -13,11 +13,15 @@
 //                                                 tem de consultar a DPS antes de reenviar.
 //
 // A emissão devolve também `leiaute` (o da DPS que deu esta resposta) e, quando
-// a primeira DPS levou E1235 e foi mandada de novo no outro leiaute,
-// `trocaDeLeiaute: { recusado, erros }`. No máximo DOIS POSTs por chamada.
+// a primeira DPS foi recusada e mandada de novo no outro leiaute,
+// `trocaDeLeiaute: { recusado, erros, motivo }`. Dois motivos trocam:
+//   'esquema'  E1235 (falha no esquema XML);
+//   'simples'  recusa por falta de regApIBSCBSSN ou cAtvSN (Release 4 da NT
+//              009), quando a DPS foi sem eles: vai de novo no nt009sn.
+// No máximo DOIS POSTs por chamada.
 // =============================================================================
 
-import { AMBIENTES, ERRO_DE_ESQUEMA, MUNICIPIO_EMISSOR, SERVICO } from './constantes.js';
+import { AMBIENTES, ERROS_DOS_CAMPOS_DO_SIMPLES, ERRO_DE_ESQUEMA, LEIAUTES, MUNICIPIO_EMISSOR, SERVICO } from './constantes.js';
 import { assinar } from './assinatura.js';
 import { ErroPedido, idDaDps, leiauteDoMomento, leiauteValido, montarDps, outroLeiaute, validarPedidoEmissao } from './dps.js';
 import { montarPedidoCancelamento } from './evento.js';
@@ -90,6 +94,28 @@ export function falhaDeEsquema(erros) {
   return (erros ?? []).some((e) => e.codigo === ERRO_DE_ESQUEMA);
 }
 
+/**
+ * O texto das regras da Release 4 (Anexo VI v1.04.01, regras 313 e 449) ou o
+ * nome dos campos. Os códigos ainda são "EXXX"; quando sair o Anexo I, eles
+ * entram em ERROS_DOS_CAMPOS_DO_SIMPLES (constantes.js).
+ */
+const RE_CAMPOS_DO_SIMPLES =
+  /regApIBSCBSSN|cAtvSN|regime de apura[cç][aã]o tribut[aá]ria pelo simples nacional para (o )?ibs|c[oó]digo da atividade do simples nacional/i;
+
+/** Alguma recusa é pela falta (ou erro) de regApIBSCBSSN ou cAtvSN? */
+export function falhaDosCamposDoSimples(erros) {
+  return (erros ?? []).some(
+    (e) => ERROS_DOS_CAMPOS_DO_SIMPLES.includes(e.codigo) || RE_CAMPOS_DO_SIMPLES.test(`${e.descricao ?? ''} ${e.complemento ?? ''}`),
+  );
+}
+
+/** Por que trocar de leiaute depois desta recusa? null = não troca. */
+export function motivoDaTroca(leiaute, erros) {
+  if (falhaDeEsquema(erros)) return 'esquema';
+  if (leiaute !== LEIAUTES.nt009sn && falhaDosCamposDoSimples(erros)) return 'simples';
+  return null;
+}
+
 /** Monta no leiaute dado, assina e manda uma DPS. Toda resposta leva `leiaute`. */
 async function enviarDps(p, deps, base, leiaute) {
   const { idDps, xml } = montarDps(p, { ambiente: deps.ambiente, cnpjPrestador: deps.cert.cnpj, imPrestador: deps.imPrestador, cTribMun: deps.cTribMun, agora: deps.agora(), leiaute });
@@ -153,15 +179,17 @@ export async function executarAcao(pedido, deps) {
     const p = validarPedidoEmissao(pedido);
     // O worker manda `leiaute` só quando a nota já gastou a tentativa extra
     // (fica no leiaute dela) e `trocarLeiaute: false` nesse caso.
-    if (pedido.leiaute !== undefined && pedido.leiaute !== null && !leiauteValido(pedido.leiaute)) throw new ErroPedido('leiaute', 'v101 ou nt009');
+    if (pedido.leiaute !== undefined && pedido.leiaute !== null && !leiauteValido(pedido.leiaute)) throw new ErroPedido('leiaute', 'v101, nt009 ou nt009sn');
     const primeiro = pedido.leiaute ?? leiauteDoMomento(deps.ambiente, deps.agora());
     const r1 = await enviarDps(p, deps, base, primeiro);
-    // E1235 = a Sefin recusou a estrutura: nenhuma nota saiu desta DPS, então
-    // mandar o MESMO Id com o outro leiaute não duplica nada. Uma vez só.
-    if (r1.resultado !== 'rejeitada' || !falhaDeEsquema(r1.erros) || pedido.trocarLeiaute === false) return r1;
-    const segundo = outroLeiaute(primeiro);
+    // Recusa = nenhuma nota saiu desta DPS, então mandar o MESMO Id no outro
+    // leiaute não duplica nada. Uma vez só, e só pelos dois motivos.
+    if (r1.resultado !== 'rejeitada' || pedido.trocarLeiaute === false) return r1;
+    const motivo = motivoDaTroca(primeiro, r1.erros);
+    const segundo = motivo ? outroLeiaute(primeiro, { motivo, agora: deps.agora() }) : null;
+    if (!segundo) return r1;
     const r2 = await enviarDps(p, deps, base, segundo);
-    return { ...r2, trocaDeLeiaute: { recusado: primeiro, erros: r1.erros } };
+    return { ...r2, trocaDeLeiaute: { recusado: primeiro, erros: r1.erros, motivo } };
   }
 
   if (acao === 'consultar_dps') {

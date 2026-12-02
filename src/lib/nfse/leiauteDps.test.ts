@@ -20,11 +20,20 @@ import zlib from 'node:zlib';
 import forge from 'node-forge';
 import { validateXML } from 'xmllint-wasm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { LEIAUTES, VIRADA_DO_LEIAUTE_EM_PRODUCAO } from '../../../api/_lib/nfse/constantes.js';
-import { ErroPedido, idDaDps, leiauteDoMomento, montarDps, outroLeiaute, validarPedidoEmissao } from '../../../api/_lib/nfse/dps.js';
+import {
+  IBSCBS,
+  LEIAUTES,
+  LEIAUTE_DO_SIMPLES_LIGADO,
+  REGIME,
+  SERVICO,
+  VIRADA_DO_IBSCBS,
+  VIRADA_DO_LEIAUTE_EM_PRODUCAO,
+  VIRADA_DO_SIMPLES_EM_PRODUCAO,
+} from '../../../api/_lib/nfse/constantes.js';
+import { ErroPedido, competenciaComIbscbs, idDaDps, leiauteDoMomento, montarDps, outroLeiaute, validarPedidoEmissao } from '../../../api/_lib/nfse/dps.js';
 import { assinar } from '../../../api/_lib/nfse/assinatura.js';
 import { carregarCertificado } from '../../../api/_lib/nfse/certificado.js';
-import { executarAcao } from '../../../api/_lib/nfse/acoes.js';
+import { executarAcao, falhaDosCamposDoSimples, motivoDaTroca } from '../../../api/_lib/nfse/acoes.js';
 import { ErroDeRede } from '../../../api/_lib/nfse/sefin.js';
 import { recordChargeFromEvent, type ChargeDeps, type ChargeRow } from '../../../supabase/functions/_shared/billing-charges.ts';
 import { processarCobranca, type Cobranca } from '../../../supabase/functions/_shared/nfse/worker-core.ts';
@@ -237,6 +246,13 @@ describe('a escolha do leiaute pela data', () => {
     expect(outroLeiaute('v101')).toBe('nt009');
     expect(outroLeiaute('nt009')).toBe('v101');
   });
+
+  it('com a chave do Simples desligada (hoje), a data de 24/12 não muda nada', () => {
+    expect(LEIAUTE_DO_SIMPLES_LIGADO).toBe(false);
+    expect(leiauteDoMomento('producao', new Date('2026-12-24T00:00:00-03:00'))).toBe('nt009');
+    expect(leiauteDoMomento('producao', new Date('2027-03-01T12:00:00-03:00'))).toBe('nt009');
+    expect(leiauteDoMomento('restrita', new Date('2026-12-24T00:00:00-03:00'))).toBe('nt009');
+  });
 });
 
 // -----------------------------------------------------------------------------
@@ -246,10 +262,11 @@ describe('a escolha do leiaute pela data', () => {
 const gz = (s: string) => zlib.gzipSync(Buffer.from(s)).toString('base64');
 const gunzip = (b64: string) => zlib.gunzipSync(Buffer.from(b64, 'base64')).toString('utf8');
 const E1235 = { codigo: 'E1235', descricao: 'Falha no esquema XML do DF-e.' };
+const leiauteDoXml = (xml: string) => (xml.includes('<regApIBSCBSSN>') ? 'nt009sn' : xml.includes('<finNFSe>') ? 'nt009' : 'v101');
 
 function sefinFalsa(opts: { esquema: Pacote | 'nenhum'; travarNoPost?: number }) {
   const notas = new Map<string, { chave: string; xml: string }>();
-  const posts: Array<{ idDps: string; leiaute: 'v101' | 'nt009' }> = [];
+  const posts: Array<{ idDps: string; leiaute: 'v101' | 'nt009' | 'nt009sn' }> = [];
   const sefin = {
     notas,
     posts,
@@ -258,7 +275,7 @@ function sefinFalsa(opts: { esquema: Pacote | 'nenhum'; travarNoPost?: number })
       if (metodo === 'POST' && url.endsWith('/nfse')) {
         const xml = gunzip(corpo!.dpsXmlGZipB64);
         const idDps = /Id="(DPS\d{42})"/.exec(xml)![1];
-        posts.push({ idDps, leiaute: xml.includes('<finNFSe>') ? 'nt009' : 'v101' });
+        posts.push({ idDps, leiaute: leiauteDoXml(xml) });
         if (opts.travarNoPost === posts.length) throw new ErroDeRede('timeout', '25000 ms');
         const erros = sefin.esquema === 'nenhum' ? ['recusa tudo'] : await errosDeEsquema(xml, sefin.esquema);
         if (erros.length) return { status: 400, json: { erros: [E1235] } };
@@ -515,5 +532,213 @@ describe('webhook repetido não duplica nota, nem com a troca de leiaute', () =>
     expect(sefin.posts.map((p) => p.leiaute)).toEqual(['v101', 'nt009', 'nt009']);
     expect(sefin.notas.size).toBe(1);
     expect(linhas.size).toBe(1);
+  });
+});
+
+// -----------------------------------------------------------------------------
+// Grupo IBSCBS (Simples, item 1.05): só com competência a partir de 01/03/2027
+// -----------------------------------------------------------------------------
+
+const MARCO = new Date('2027-03-01T12:00:00-03:00');
+const GRUPO = '<IBSCBS><cIndOp>100501</cIndOp><valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib></trib></valores></IBSCBS>';
+
+function dpsEm(agora: Date, competencia: string, leiaute = 'nt009', extra: object = {}, ctx: object = {}) {
+  return montarDps(validarPedidoEmissao({ ...PEDIDO, competencia, ...extra }), { ambiente: 'producao', cnpjPrestador: CNPJ, agora, leiaute, ...ctx });
+}
+
+describe('grupo IBSCBS pela data de competência', () => {
+  it('os códigos e a data ficam numa constante só (fontes no runbook)', () => {
+    expect(IBSCBS).toEqual({ CST: '000', cClassTrib: '000001', cIndOp: '100501' });
+    expect(IBSCBS.cClassTrib.slice(0, 3)).toBe(IBSCBS.CST); // regra E0959
+    expect(VIRADA_DO_IBSCBS).toBe('2027-03-01');
+    expect(REGIME.regApIBSCBSSN).toBe('1');
+    expect(SERVICO.cAtvSN).toBe('09');
+  });
+
+  it('competência até 28/02/2027: sem grupo; a partir de 01/03/2027: com grupo', () => {
+    expect(competenciaComIbscbs('2027-02-28')).toBe(false);
+    expect(competenciaComIbscbs('2027-03-01')).toBe(true);
+    expect(competenciaComIbscbs('2027-12-31')).toBe(true);
+    expect(dpsEm(MARCO, '2027-02-28').xml).not.toContain('<IBSCBS>');
+    const marco = dpsEm(MARCO, '2027-03-01');
+    expect(marco.ibscbs).toBe(true);
+    expect(marco.xml).toContain(`</valores>${GRUPO}</infDPS>`);
+  });
+
+  it('a competência vale, não o dia da emissão: pagamento de fevereiro emitido em março sai sem grupo', () => {
+    expect(dpsEm(MARCO, '2027-02-27').xml).not.toContain('IBSCBS');
+  });
+
+  it('competência no futuro é puxada para hoje antes de decidir (regra E0015)', () => {
+    // Emitida em 28/02 com competência pedida em 01/03: dCompet vira 28/02, sem grupo.
+    const r = dpsEm(new Date('2027-02-28T12:00:00-03:00'), '2027-03-01');
+    expect(r.xml).toContain('<dCompet>2027-02-28</dCompet>');
+    expect(r.xml).not.toContain('IBSCBS');
+  });
+
+  it('o v101 nunca leva o grupo, nem forçado', () => {
+    expect(dpsEm(MARCO, '2027-03-01', 'v101').xml).not.toContain('IBSCBS');
+    expect(dpsEm(MARCO, '2027-03-01', 'v101', {}, { ibscbs: true }).xml).not.toContain('IBSCBS');
+  });
+
+  it('ibscbs forçado liga ou desliga o grupo (só a prova na homologação usa)', () => {
+    expect(dpsEm(ANTES, '2026-12-01', 'nt009', {}, { ibscbs: true }).xml).toContain(GRUPO);
+    expect(dpsEm(MARCO, '2027-03-01', 'nt009', {}, { ibscbs: false }).xml).not.toContain('IBSCBS');
+  });
+
+  for (const [nome, extra] of [['CPF', {}], ['CNPJ', { tomador: TOMADOR_CNPJ }]] as const) {
+    it(`nt009 com grupo, assinada, tomador ${nome}: passa no XSD oficial da produção restrita`, async () => {
+      const r = dpsEm(MARCO, '2027-03-01', 'nt009', extra);
+      expect(await errosDeEsquema(assinada(r.xml, r.idDps), 'restrita-20261124')).toEqual([]);
+    });
+  }
+});
+
+// -----------------------------------------------------------------------------
+// Leiaute do Simples (Release 4 da NT 009): pronto, desligado, e a rede de segurança
+// -----------------------------------------------------------------------------
+
+describe('leiaute nt009sn (Release 4, 24/12/2026)', () => {
+  it('a virada da produção é 24/12/2026 00:00 em Brasília', () => {
+    expect(VIRADA_DO_SIMPLES_EM_PRODUCAO).toBe('2026-12-24T00:00:00-03:00');
+    expect(new Date(VIRADA_DO_SIMPLES_EM_PRODUCAO).toISOString()).toBe('2026-12-24T03:00:00.000Z');
+  });
+
+  it('com a chave ligada: produção nt009 até 23/12 23:59:59, nt009sn a partir de 24/12 00:00; homologação nt009sn sempre', () => {
+    expect(leiauteDoMomento('producao', ANTES, true)).toBe('v101');
+    expect(leiauteDoMomento('producao', DEPOIS, true)).toBe('nt009');
+    expect(leiauteDoMomento('producao', new Date('2026-12-24T02:59:59.999Z'), true)).toBe('nt009');
+    expect(leiauteDoMomento('producao', new Date('2026-12-24T03:00:00.000Z'), true)).toBe('nt009sn');
+    expect(leiauteDoMomento('restrita', ANTES, true)).toBe('nt009sn');
+  });
+
+  it('ordem: regApIBSCBSSN entre regApTribSN e regEspTrib, cAtvSN logo depois de cNBS (Anexo VI v1.04.01)', () => {
+    const { xml, leiaute } = dpsEm(MARCO, '2027-03-01', 'nt009sn');
+    expect(leiaute).toBe('nt009sn');
+    expect(tags(xml)).toEqual([
+      'infDPS', 'tpAmb', 'dhEmi', 'verAplic', 'serie', 'nDPS', 'dCompet', 'tpEmit', 'finNFSe', 'cLocEmi',
+      'prest', 'CNPJ', 'regTrib', 'opSimpNac', 'regApTribSN', 'regApIBSCBSSN', 'regEspTrib',
+      'toma', 'CPF', 'xNome', 'end', 'endNac', 'cMun', 'CEP', 'xLgr', 'nro', 'xBairro', 'email',
+      'indDest',
+      'serv', 'locPrest', 'cLocPrestacao', 'cServ', 'cTribNac', 'cTribMun', 'cNBS', 'cAtvSN', 'xDescServ',
+      'valores', 'vServPrest', 'vServ', 'trib', 'tribMun', 'tribISSQN', 'tpRetISSQN', 'totTrib', 'pTotTribSN',
+      'IBSCBS', 'cIndOp', 'valores', 'trib', 'CST', 'cClassTrib',
+    ]);
+    expect(xml).toContain('<regApTribSN>1</regApTribSN><regApIBSCBSSN>1</regApIBSCBSSN><regEspTrib>0</regEspTrib>');
+    expect(xml).toContain('<cNBS>111032200</cNBS><cAtvSN>09</cAtvSN><xDescServ>');
+  });
+
+  it('o XSD da Release 4 ainda não saiu: o nt009sn NÃO passa no XSD de hoje (troque este teste quando o pacote novo chegar)', async () => {
+    const r = dpsEm(MARCO, '2027-03-01', 'nt009sn');
+    expect((await errosDeEsquema(assinada(r.xml, r.idDps), 'restrita-20261124')).join(' ')).toContain('regApIBSCBSSN');
+  });
+
+  it('outroLeiaute por motivo: esquema vai ao vizinho no tempo; simples vai ao nt009sn', () => {
+    const antes24 = new Date('2026-12-23T12:00:00-03:00');
+    const depois24 = new Date('2026-12-24T00:00:00-03:00');
+    expect(outroLeiaute('nt009sn', { motivo: 'esquema', agora: depois24 })).toBe('nt009');
+    expect(outroLeiaute('nt009', { motivo: 'esquema', agora: antes24 })).toBe('v101');
+    expect(outroLeiaute('nt009', { motivo: 'esquema', agora: depois24 })).toBe('nt009sn');
+    expect(outroLeiaute('v101', { motivo: 'esquema', agora: depois24 })).toBe('nt009');
+    expect(outroLeiaute('nt009', { motivo: 'simples' })).toBe('nt009sn');
+    expect(outroLeiaute('v101', { motivo: 'simples' })).toBe('nt009sn');
+    expect(outroLeiaute('nt009sn', { motivo: 'simples' })).toBeNull();
+  });
+
+  it('reconhece a recusa pelos campos do Simples pelo texto das regras ou pelo nome do campo', () => {
+    expect(falhaDosCamposDoSimples([{ codigo: 'E0999', descricao: 'O regime de apuração tributária pelo Simples Nacional para IBS e CBS deve ser preenchido obrigatoriamente.' }])).toBe(true);
+    expect(falhaDosCamposDoSimples([{ codigo: 'E0998', descricao: 'O código da atividade do Simples Nacional deve ser preenchido quando opSimpNac = 3.' }])).toBe(true);
+    expect(falhaDosCamposDoSimples([{ codigo: 'E0997', descricao: 'Campo obrigatório.', complemento: 'cAtvSN' }])).toBe(true);
+    // Outras recusas do Simples (regApTribSN, opSimpNac) não são estas.
+    expect(falhaDosCamposDoSimples([{ codigo: 'E0160', descricao: 'Opção de situação perante o Simples Nacional do prestador não está de acordo com o cadastro.' }])).toBe(false);
+    expect(falhaDosCamposDoSimples([{ codigo: 'E0162', descricao: 'Não é permitido ao não optante preencher o regime de apuração dos tributos apurados.' }])).toBe(false);
+    expect(motivoDaTroca('nt009', [E1235])).toBe('esquema');
+    expect(motivoDaTroca('nt009sn', [{ codigo: 'E0999', descricao: 'cAtvSN inválido' }])).toBeNull();
+  });
+});
+
+/** Sefin da Release 4: exige regApIBSCBSSN e cAtvSN por regra de negócio (código ainda desconhecido). */
+function sefinDaRelease4() {
+  const posts: string[] = [];
+  const FALTA = { codigo: 'E0991', descricao: 'O regime de apuração tributária pelo Simples Nacional para IBS e CBS deve ser preenchido obrigatoriamente quando opSimpNac = 3.' };
+  return {
+    posts,
+    async http(_m: string, _url: string, corpo?: { dpsXmlGZipB64: string }) {
+      const xml = gunzip(corpo!.dpsXmlGZipB64);
+      posts.push(leiauteDoXml(xml));
+      if (!xml.includes('<regApIBSCBSSN>1</regApIBSCBSSN>') || !xml.includes('<cAtvSN>09</cAtvSN>')) return { status: 400, json: { erros: [FALTA] } };
+      return { status: 201, json: { chaveAcesso: '3'.repeat(50), nfseXmlGZipB64: gz('<NFSe>ok</NFSe>'), alertas: [] } };
+    },
+  };
+}
+
+describe('rede de segurança dos campos do Simples', () => {
+  const dia24 = new Date('2026-12-24T09:00:00-03:00');
+
+  it('chave desligada e o governo já exige os campos: nt009 recusado, nt009sn sai na hora, mesmo Id, motivo simples', async () => {
+    const s = sefinDaRelease4();
+    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, { ambiente: 'producao', cert, http: s.http, agora: () => dia24 });
+    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'nt009sn', trocaDeLeiaute: { recusado: 'nt009', motivo: 'simples', erros: [{ codigo: 'E0991' }] } });
+    expect(s.posts).toEqual(['nt009', 'nt009sn']);
+    expect(r.idDps).toBe(idDaDps(CNPJ, 42));
+  });
+
+  it('com trocarLeiaute false (a nota já trocou uma vez) não tenta de novo', async () => {
+    const s = sefinDaRelease4();
+    const r = await executarAcao({ acao: 'emitir', ...PEDIDO, leiaute: 'nt009', trocarLeiaute: false }, { ambiente: 'producao', cert, http: s.http, agora: () => dia24 });
+    expect(r).toMatchObject({ resultado: 'rejeitada', leiaute: 'nt009' });
+    expect(r.trocaDeLeiaute).toBeUndefined();
+    expect(s.posts).toEqual(['nt009']);
+  });
+
+  it('o nt009sn recusado pelos mesmos campos não troca (não há para onde ir): um POST só', async () => {
+    let posts = 0;
+    const r = await executarAcao(
+      { acao: 'emitir', ...PEDIDO, leiaute: 'nt009sn' },
+      { ambiente: 'producao', cert, agora: () => dia24, http: async () => { posts += 1; return { status: 400, json: { erros: [{ codigo: 'E0991', descricao: 'cAtvSN não corresponde ao serviço' }] } }; } },
+    );
+    expect(r).toMatchObject({ resultado: 'rejeitada', leiaute: 'nt009sn' });
+    expect(r.trocaDeLeiaute).toBeUndefined();
+    expect(posts).toBe(1);
+  });
+
+  it('chave ligada e o governo adiou a Release 4: nt009sn leva E1235 e o nt009 sai na hora', async () => {
+    const sefin = sefinFalsa({ esquema: 'restrita-20261124' });
+    const r = await executarAcao({ acao: 'emitir', ...PEDIDO, leiaute: 'nt009sn' }, depsDa(sefin, 'producao', dia24));
+    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'nt009', trocaDeLeiaute: { recusado: 'nt009sn', motivo: 'esquema' } });
+    expect(sefin.posts.map((p) => p.leiaute)).toEqual(['nt009sn', 'nt009']);
+  });
+
+  it('depois de 24/12 com a chave desligada, um E1235 no nt009 tenta o nt009sn (e não o v101, que já saiu de cena)', async () => {
+    const posts: string[] = [];
+    const r = await executarAcao(
+      { acao: 'emitir', ...PEDIDO },
+      {
+        ambiente: 'producao',
+        cert,
+        agora: () => dia24,
+        http: async (_m: string, _u: string, corpo?: { dpsXmlGZipB64: string }) => {
+          const l = leiauteDoXml(gunzip(corpo!.dpsXmlGZipB64));
+          posts.push(l);
+          return l === 'nt009sn' ? { status: 201, json: { chaveAcesso: '4'.repeat(50), nfseXmlGZipB64: gz('<NFSe/>'), alertas: [] } } : { status: 400, json: { erros: [E1235] } };
+        },
+      },
+    );
+    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'nt009sn', trocaDeLeiaute: { recusado: 'nt009', motivo: 'esquema' } });
+    expect(posts).toEqual(['nt009', 'nt009sn']);
+  });
+
+  it('recusa que não é de esquema nem dos campos do Simples continua sem troca', async () => {
+    let posts = 0;
+    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, { ambiente: 'producao', cert, agora: () => dia24, http: async () => { posts += 1; return { status: 400, json: { erros: [{ codigo: 'E0245', descricao: 'Município do tomador diferente do cadastro do CPF.' }] } }; } });
+    expect(r).toMatchObject({ resultado: 'rejeitada', leiaute: 'nt009' });
+    expect(posts).toBe(1);
+  });
+
+  it('o pedido aceita o leiaute nt009sn (a nota que já trocou fica nele)', async () => {
+    const s = sefinDaRelease4();
+    const r = await executarAcao({ acao: 'emitir', ...PEDIDO, leiaute: 'nt009sn', trocarLeiaute: false }, { ambiente: 'producao', cert, http: s.http, agora: () => dia24 });
+    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'nt009sn' });
+    expect(s.posts).toEqual(['nt009sn']);
   });
 });

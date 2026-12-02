@@ -22,8 +22,9 @@
 //   6. Reembolso total dentro do prazo (dia 10 do mês seguinte) cancela;
 //      fora do prazo ou parcial = cancelar_manual + aviso.
 //   7. Leiaute da DPS: a função da Vercel escolhe pelo ambiente e pela data e,
-//      na recusa por esquema (E1235), tenta UMA vez o outro leiaute (mesmo Id
-//      de DPS: recusa por esquema não gera nota). A nota guarda o leiaute
+//      na recusa por esquema (E1235) ou por falta dos campos do Simples da
+//      Release 4 (regApIBSCBSSN e cAtvSN), tenta UMA vez o outro leiaute
+//      (mesmo Id de DPS: recusa não gera nota). A nota guarda o leiaute
 //      (leiaute_dps) e quando gastou a troca (leiaute_trocado_em); depois
 //      disso fica no leiaute dela e nunca troca de novo. Toda troca avisa o
 //      superadmin.
@@ -502,27 +503,39 @@ async function marcarCertificadoVencido(p: Portas, nota: Nota, cobranca: Cobranc
 const NOME_DO_LEIAUTE: Record<string, string> = {
   v101: 'v101 (XSD de 09/02/2026)',
   nt009: 'nt009 (NT 009, com finNFSe e indDest)',
+  nt009sn: 'nt009sn (NT 009 com os campos do Simples da Release 4)',
 };
 
 /**
- * A Sefin recusou a primeira DPS por esquema (E1235) e a função mandou de novo
- * no outro leiaute. Registra no log qual foi aceito e avisa o superadmin: ou a
- * data da virada (VIRADA_DO_LEIAUTE_EM_PRODUCAO) está errada, ou o governo
- * mudou o esquema de novo.
+ * A Sefin recusou a primeira DPS e a função mandou de novo no outro leiaute,
+ * por um de dois motivos:
+ *   esquema  E1235: a data de uma virada está errada ou o governo mudou o
+ *            esquema de novo;
+ *   simples  faltaram regApIBSCBSSN e cAtvSN (Release 4 da NT 009): o governo
+ *            passou a exigir os campos e o leiaute do Simples está desligado.
+ * Registra no log qual foi aceito e avisa o superadmin.
  */
 async function avisarTrocaDeLeiaute(p: Portas, nota: Nota, cobranca: Cobranca, r: RespostaNfse): Promise<void> {
   const recusado = r.trocaDeLeiaute!.recusado;
+  const motivo = r.trocaDeLeiaute!.motivo === 'simples' ? 'simples' : 'esquema';
   const enviado = r.leiaute ?? '?';
   const nome = (l: string) => NOME_DO_LEIAUTE[l] ?? l;
   const ambiente = p.ambiente === 'producao' ? 'produção' : 'homologação (produção restrita)';
-  p.log('nfse: troca de leiaute', { nota: nota.id, ambiente: p.ambiente, recusado, enviado, resultado: r.resultado });
-  const ondeMudar = 'A data da virada fica em VIRADA_DO_LEIAUTE_EM_PRODUCAO (api/_lib/nfse/constantes.js); veja docs/RUNBOOK_nfse_nacional.md, "Os dois leiautes da DPS".';
+  p.log('nfse: troca de leiaute', { nota: nota.id, ambiente: p.ambiente, recusado, enviado, motivo, resultado: r.resultado });
+  const porque =
+    motivo === 'simples'
+      ? `por falta dos campos do Simples (regApIBSCBSSN e cAtvSN, Release 4 da NT 009; ${textoDosErros(r.trocaDeLeiaute!.erros).codigo})`
+      : 'com E1235 (falha no esquema)';
+  const ondeMudar =
+    motivo === 'simples'
+      ? 'O governo já exige os campos da Release 4: siga docs/RUNBOOK_nfse_nacional.md, "Release 4: quando o XSD sair", e ligue LEIAUTE_DO_SIMPLES_LIGADO (api/_lib/nfse/constantes.js).'
+      : 'As datas das viradas ficam em VIRADA_DO_LEIAUTE_EM_PRODUCAO e VIRADA_DO_SIMPLES_EM_PRODUCAO (api/_lib/nfse/constantes.js); veja docs/RUNBOOK_nfse_nacional.md, "Os leiautes da DPS".';
   if (r.resultado === 'emitida') {
     // Uma vez por dia e leiaute: se a data estiver errada, toda nota troca, e um aviso basta.
     await p.avisos.superadmin(
       `leiaute:aceito:${p.ambiente}:${enviado}:${diaEmFortaleza(p.agora())}`,
       'Nota fiscal saiu no outro leiaute',
-      `Em ${ambiente}, a Sefin recusou a DPS no leiaute ${nome(recusado)} com E1235 (falha no esquema) e aceitou no leiaute ${nome(enviado)}. A nota da cobrança de ${dataBr(cobranca.paid_at)} saiu. As próximas notas continuam tentando primeiro o ${recusado} e gastam uma recusa cada. ${ondeMudar}`,
+      `Em ${ambiente}, a Sefin recusou a DPS no leiaute ${nome(recusado)} ${porque} e aceitou no leiaute ${nome(enviado)}. A nota da cobrança de ${dataBr(cobranca.paid_at)} saiu. As próximas notas continuam tentando primeiro o ${recusado} e gastam uma recusa cada. ${ondeMudar}`,
     );
     return;
   }
@@ -530,7 +543,7 @@ async function avisarTrocaDeLeiaute(p: Portas, nota: Nota, cobranca: Cobranca, r
   await p.avisos.superadmin(
     `leiaute:falhou:${nota.id}`,
     'Nota fiscal recusada no leiaute',
-    `Em ${ambiente}, a Sefin recusou a DPS da cobrança de ${dataBr(cobranca.paid_at)} no leiaute ${nome(recusado)} com E1235 (falha no esquema), e a tentativa no leiaute ${nome(enviado)} ${resposta}. Esta nota não troca mais de leiaute sozinha: fica no ${enviado}. ${ondeMudar}`,
+    `Em ${ambiente}, a Sefin recusou a DPS da cobrança de ${dataBr(cobranca.paid_at)} no leiaute ${nome(recusado)} ${porque}, e a tentativa no leiaute ${nome(enviado)} ${resposta}. Esta nota não troca mais de leiaute sozinha: fica no ${enviado}. ${ondeMudar}`,
   );
 }
 

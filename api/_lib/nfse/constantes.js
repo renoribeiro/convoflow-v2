@@ -40,26 +40,91 @@ export const SERVICO = Object.freeze({
   cTribMun: '002',
   cNBS: '111032200',
   codigoMunicipalAliquota: '01.05.01.002',
+  /**
+   * Código da atividade no Simples (cAtvSN, Release 4 da NT 009): "09 -
+   * Prestação de serviços sujeitos ao Fator R, Anexo III ou V". Anexo VIII
+   * v1.02.00, aba "tabela geral", linhas 32 e 33 (item 01.05). O Anexo VI
+   * v1.04.01 diz tamanho 2 ("09"); a NT 009 escreve "9". Conferir no XSD da
+   * Release 4 antes de ligar LEIAUTE_DO_SIMPLES_LIGADO (runbook).
+   */
+  cAtvSN: '09',
 });
 
 /** Série da DPS reservada para o sistema (decisão do dono). */
 export const SERIE = '00001';
 
-/** Simples Nacional ME/EPP, tributos pelo SN, sem regime especial. */
-export const REGIME = Object.freeze({ opSimpNac: '3', regApTribSN: '1', regEspTrib: '0' });
+/**
+ * Simples Nacional ME/EPP, tributos pelo SN, sem regime especial.
+ * regApIBSCBSSN (Release 4 da NT 009): 1 = IBS e CBS apurados pelo Simples
+ * (decisão do dono, 2026-12-02: a ConvoFlow fica no Simples). Se a empresa
+ * optar pelo regime regular do IBS e da CBS, troque SÓ esta linha para '3'
+ * (ou '2': só a CBS pelo Simples). Com '3' o IBS e a CBS vão por fora e o
+ * total da nota passa a ser o valor mais os dois tributos: ver o runbook antes.
+ */
+export const REGIME = Object.freeze({ opSimpNac: '3', regApTribSN: '1', regEspTrib: '0', regApIBSCBSSN: '1' });
+
+/**
+ * Grupo IBSCBS da DPS para o nosso serviço (item 01.05, NBS 1.1103.22.00).
+ * Fontes (docs/RUNBOOK_nfse_nacional.md, "IBS e CBS"):
+ *   CST 000 "Tributação integral" e cClassTrib 000001 "Situações tributadas
+ *   integralmente pelo IBS e CBS.": Informe Técnico 2025.002 v1.71 e Anexo
+ *   VIII v1.02.00 (linhas 32 e 33). cIndOp 100501 "Demais bens, em operações
+ *   onerosas", local = domicílio do adquirente: Anexo VIII (mesmas linhas) e
+ *   Anexo VII v1.03.00, linha 34. Nenhuma alíquota vai na DPS: a Sefin calcula.
+ */
+export const IBSCBS = Object.freeze({ CST: '000', cClassTrib: '000001', cIndOp: '100501' });
+
+/**
+ * A partir de qual DATA DE COMPETÊNCIA (dia de Brasília, AAAA-MM-DD) a DPS
+ * leva o grupo IBSCBS. Para o Simples no item 1.05 a obrigação começa em
+ * 01/03/2027: Ato Conjunto RFB/CGIBS nº 7/2026, que deu nova redação ao art.
+ * 1º, § 1º, II, do Ato Conjunto nº 4/2026. Antes disso, nenhum grupo.
+ */
+export const VIRADA_DO_IBSCBS = '2027-03-01';
 
 export const NAMESPACE = 'http://www.sped.fazenda.gov.br/nfse';
 export const VERSAO_LEIAUTE = '1.01';
 
 /**
- * Os dois leiautes da DPS (os dois com versao="1.01"; nenhum XML passa nos dois):
+ * Os leiautes da DPS (todos com versao="1.01"; nenhum XML passa em dois XSD):
  *   v101   o de hoje em produção, XSD esquemas-xsd-v1.01-20260209.
  *   nt009  NT 009 Releases 1 e 2, XSD esquemas-xsd-producao-restrita-20261124:
  *          finNFSe (0) antes de cLocEmi, indDest (0) logo depois de toma e
  *          xDescServ depois de cNBS.
- * Cópias dos dois pacotes oficiais: src/lib/nfse/__fixtures__/xsd/.
+ *   nt009sn nt009 + regApIBSCBSSN e cAtvSN (Release 4, ver abaixo).
+ * Cópias dos pacotes oficiais: src/lib/nfse/__fixtures__/xsd/.
  */
-export const LEIAUTES = Object.freeze({ v101: 'v101', nt009: 'nt009' });
+export const LEIAUTES = Object.freeze({ v101: 'v101', nt009: 'nt009', nt009sn: 'nt009sn' });
+
+/*
+ * Terceiro leiaute, nt009sn: o nt009 mais os dois campos do Simples da Release
+ * 4 da NT 009 (item 2.4), na posição do Anexo VI v1.04.01:
+ *   regApIBSCBSSN  em prest/regTrib, entre regApTribSN e regEspTrib;
+ *   cAtvSN         em serv/cServ, logo depois de cNBS.
+ * O XSD da Release 4 ainda não saiu (2026-12-02): por isso o leiaute fica
+ * PRONTO mas DESLIGADO. Desligado, a função nunca o escolhe sozinha; só o usa
+ * na tentativa extra quando a Sefin recusa uma DPS por falta desses campos.
+ */
+
+/**
+ * Liga o leiaute nt009sn. Só vire para true depois de conferir o XSD oficial
+ * da Release 4 (runbook, "Release 4: quando o XSD sair").
+ */
+export const LEIAUTE_DO_SIMPLES_LIGADO = false;
+
+/**
+ * Quando a PRODUÇÃO passa ao nt009sn, se ligado (horário de Brasília).
+ * Calendário oficial: Release 4 entra na produção restrita e na produção em
+ * 24/12/2026. Com a chave ligada, a homologação usa o nt009sn sempre.
+ */
+export const VIRADA_DO_SIMPLES_EM_PRODUCAO = '2026-12-24T00:00:00-03:00';
+
+/**
+ * Códigos de recusa da Sefin para a falta de regApIBSCBSSN ou cAtvSN. O Anexo
+ * VI ainda os traz como "EXXX": acrescente aqui quando o Anexo I da Release 4
+ * sair. Até lá a recusa é reconhecida também pelo texto (acoes.js).
+ */
+export const ERROS_DOS_CAMPOS_DO_SIMPLES = Object.freeze([]);
 
 /**
  * Quando a PRODUÇÃO passa a usar o leiaute nt009 (horário de Brasília). Data

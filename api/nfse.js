@@ -98,7 +98,7 @@ export async function atender(request, env = process.env, agora = () => new Date
         resultado: resposta.resultado,
         codigos: (resposta.erros ?? []).map((e) => e.codigo),
         ...(resposta.leiaute ? { leiaute: resposta.leiaute } : {}),
-        ...(resposta.trocaDeLeiaute ? { leiauteRecusado: resposta.trocaDeLeiaute.recusado } : {}),
+        ...(resposta.trocaDeLeiaute ? { leiauteRecusado: resposta.trocaDeLeiaute.recusado, motivoDaTroca: resposta.trocaDeLeiaute.motivo } : {}),
       }),
     );
     return json(200, resposta);

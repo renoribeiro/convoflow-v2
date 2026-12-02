@@ -11,8 +11,17 @@
 //          + finNFSe 0 (NFS-e regular) logo antes de cLocEmi
 //          + indDest 0 (o tomador é o destinatário) logo depois de toma
 //          + xDescServ depois de cNBS
-//   A homologação usa sempre o nt009; a produção, o v101 até
-//   VIRADA_DO_LEIAUTE_EM_PRODUCAO e o nt009 dali em diante.
+//   nt009sn nt009 + regApIBSCBSSN (em regTrib) e cAtvSN (em cServ), Release 4
+//          da NT 009. Pronto mas DESLIGADO até o XSD oficial sair
+//          (LEIAUTE_DO_SIMPLES_LIGADO).
+//   A homologação usa sempre o nt009 (o nt009sn, com a chave ligada); a
+//   produção, o v101 até VIRADA_DO_LEIAUTE_EM_PRODUCAO, o nt009 dali em diante
+//   e, com a chave ligada, o nt009sn a partir de VIRADA_DO_SIMPLES_EM_PRODUCAO.
+//
+// Grupo IBSCBS (CST 000, cClassTrib 000001, cIndOp 100501): só quando a data
+// de competência é igual ou posterior a VIRADA_DO_IBSCBS (01/03/2027), nos
+// leiautes nt009 e nt009sn. O v101 nunca leva o grupo (ele sai de cena em
+// 07/12/2026). Nenhuma alíquota vai na DPS: a Sefin calcula.
 //
 // Fixos do nosso caso (docs/RUNBOOK_nfse_nacional.md):
 //   - prestador = o CNPJ do certificado, Simples ME/EPP (opSimpNac 3,
@@ -22,12 +31,15 @@
 //     111032200. Sem cTribMun a Sefin recusa (E0312).
 //   - ISS operação tributável, não retido, sem alíquota (Simples).
 //   - totTrib = pTotTribSN (indTotTrib é proibido para ME/EPP, regra E0712).
-//   - sem grupo IBSCBS (obrigatório para o Simples só em 01/01/2027).
+//   - grupo IBSCBS só com competência a partir de 01/03/2027 (Simples, item
+//     1.05: Ato Conjunto RFB/CGIBS nº 7/2026).
 // =============================================================================
 
 import {
   AMBIENTES,
+  IBSCBS,
   LEIAUTES,
+  LEIAUTE_DO_SIMPLES_LIGADO,
   MUNICIPIO_EMISSOR,
   NAMESPACE,
   REGIME,
@@ -35,7 +47,9 @@ import {
   SERVICO,
   VERSAO_LEIAUTE,
   VER_APLIC,
+  VIRADA_DO_IBSCBS,
   VIRADA_DO_LEIAUTE_EM_PRODUCAO,
+  VIRADA_DO_SIMPLES_EM_PRODUCAO,
 } from './constantes.js';
 import { centavosParaDecimal, dataFortaleza, dataHoraFortaleza, digitos, el, esc, linha } from './xml.js';
 
@@ -48,18 +62,59 @@ export class ErroPedido extends Error {
 }
 
 export function leiauteValido(valor) {
-  return valor === LEIAUTES.v101 || valor === LEIAUTES.nt009;
+  return valor === LEIAUTES.v101 || valor === LEIAUTES.nt009 || valor === LEIAUTES.nt009sn;
 }
 
-/** O leiaute que vale agora no ambiente: restrita sempre nt009; produção pela data da virada. */
-export function leiauteDoMomento(ambiente, agora) {
+const depoisDe = (agora, quando) => agora.getTime() >= Date.parse(quando);
+
+/**
+ * O leiaute que vale agora no ambiente.
+ *   Chave do Simples desligada (hoje): restrita sempre nt009; produção pela
+ *   data da virada de 07/12 (v101 antes, nt009 depois).
+ *   Chave ligada: restrita sempre nt009sn; produção nt009sn a partir de
+ *   VIRADA_DO_SIMPLES_EM_PRODUCAO.
+ * @param {boolean} [simplesLigado] só os testes passam; o padrão é a constante.
+ */
+export function leiauteDoMomento(ambiente, agora, simplesLigado = LEIAUTE_DO_SIMPLES_LIGADO) {
+  if (simplesLigado && (ambiente !== 'producao' || depoisDe(agora, VIRADA_DO_SIMPLES_EM_PRODUCAO))) return LEIAUTES.nt009sn;
   if (ambiente !== 'producao') return LEIAUTES.nt009;
-  return agora.getTime() >= Date.parse(VIRADA_DO_LEIAUTE_EM_PRODUCAO) ? LEIAUTES.nt009 : LEIAUTES.v101;
+  return depoisDe(agora, VIRADA_DO_LEIAUTE_EM_PRODUCAO) ? LEIAUTES.nt009 : LEIAUTES.v101;
 }
 
-/** O outro leiaute, para a única tentativa extra depois de um E1235. */
-export function outroLeiaute(leiaute) {
-  return leiaute === LEIAUTES.nt009 ? LEIAUTES.v101 : LEIAUTES.nt009;
+/**
+ * O leiaute da única tentativa extra.
+ *   motivo 'esquema' (E1235): o vizinho no tempo. nt009sn → nt009;
+ *     v101 → nt009; nt009 → v101 antes de VIRADA_DO_SIMPLES_EM_PRODUCAO e
+ *     nt009sn depois (o governo pode ter mudado o esquema na Release 4).
+ *   motivo 'simples' (recusa por falta de regApIBSCBSSN ou cAtvSN): nt009sn,
+ *     o único que os leva. Do próprio nt009sn não há para onde ir: null.
+ * @param {string} leiaute
+ * @param {{ motivo?: 'esquema'|'simples', agora?: Date }} [op]
+ * @returns {string|null}
+ */
+export function outroLeiaute(leiaute, op = {}) {
+  const { motivo = 'esquema', agora } = op;
+  if (motivo === 'simples') return leiaute === LEIAUTES.nt009sn ? null : LEIAUTES.nt009sn;
+  if (leiaute === LEIAUTES.nt009sn || leiaute === LEIAUTES.v101) return LEIAUTES.nt009;
+  return agora && depoisDe(agora, VIRADA_DO_SIMPLES_EM_PRODUCAO) ? LEIAUTES.nt009sn : LEIAUTES.v101;
+}
+
+/** A DPS com esta competência (AAAA-MM-DD) leva o grupo IBSCBS? */
+export function competenciaComIbscbs(dCompet) {
+  return typeof dCompet === 'string' && dCompet >= VIRADA_DO_IBSCBS;
+}
+
+/** O grupo IBSCBS do nosso serviço (ordem do XSD TCRTCInfoIBSCBS). */
+function grupoIbscbs() {
+  return (
+    '<IBSCBS>' +
+    el('cIndOp', IBSCBS.cIndOp) +
+    '<valores><trib>' +
+    el('CST', IBSCBS.CST) +
+    el('cClassTrib', IBSCBS.cClassTrib) +
+    '</trib></valores>' +
+    '</IBSCBS>'
+  );
 }
 
 /** Id da DPS: "DPS" + município(7) + tipo de inscrição(1: 2=CNPJ) + CNPJ(14) + série(5) + número(15). */
@@ -136,16 +191,21 @@ export function validarPedidoEmissao(p) {
 /**
  * Monta a DPS sem assinatura.
  * @param {object} pedido  validado por validarPedidoEmissao
- * @param {{ ambiente: 'restrita'|'producao', cnpjPrestador: string, imPrestador?: string, cTribMun?: string, agora: Date, leiaute?: 'v101'|'nt009' }} ctx
- *   sem `leiaute`, vale o do momento (leiauteDoMomento)
- * @returns {{ idDps: string, xml: string, leiaute: 'v101'|'nt009' }}
+ * @param {{ ambiente: 'restrita'|'producao', cnpjPrestador: string, imPrestador?: string, cTribMun?: string, agora: Date, leiaute?: 'v101'|'nt009'|'nt009sn', ibscbs?: boolean }} ctx
+ *   sem `leiaute`, vale o do momento (leiauteDoMomento). `ibscbs` força o
+ *   grupo IBSCBS ligado ou desligado; sem ele, decide a data de competência
+ *   (competenciaComIbscbs). Só os testes e a prova na homologação o passam:
+ *   a função da Vercel nunca repassa este campo do pedido.
+ * @returns {{ idDps: string, xml: string, leiaute: 'v101'|'nt009'|'nt009sn', ibscbs: boolean }}
  */
 export function montarDps(pedido, ctx) {
   const amb = AMBIENTES[ctx.ambiente];
   if (!amb) throw new ErroPedido('ambiente', 'restrita ou producao');
   const leiaute = ctx.leiaute ?? leiauteDoMomento(ctx.ambiente, ctx.agora);
-  if (!leiauteValido(leiaute)) throw new ErroPedido('leiaute', `${LEIAUTES.v101} ou ${LEIAUTES.nt009}`);
-  const nt009 = leiaute === LEIAUTES.nt009;
+  if (!leiauteValido(leiaute)) throw new ErroPedido('leiaute', `${LEIAUTES.v101}, ${LEIAUTES.nt009} ou ${LEIAUTES.nt009sn}`);
+  const simples = leiaute === LEIAUTES.nt009sn;
+  // nt009sn é o nt009 com os dois campos do Simples: as mudanças do nt009 valem nele também.
+  const nt009 = leiaute === LEIAUTES.nt009 || simples;
   const idDps = idDaDps(ctx.cnpjPrestador, pedido.numero);
   // A Sefin recusa emissão no futuro; meio minuto para trás cobre relógio adiantado.
   const emissao = new Date(ctx.agora.getTime() - 30_000);
@@ -157,6 +217,8 @@ export function montarDps(pedido, ctx) {
   const t = pedido.tomador;
   const e = t.endereco;
   const im = digitos(ctx.imPrestador ?? '');
+  // O v101 não tem o grupo no formato da NT 009: nunca leva, nem forçado.
+  const ibscbs = nt009 && (typeof ctx.ibscbs === 'boolean' ? ctx.ibscbs : competenciaComIbscbs(dCompet));
 
   const xml =
     `<DPS xmlns="${NAMESPACE}" versao="${VERSAO_LEIAUTE}">` +
@@ -176,6 +238,7 @@ export function montarDps(pedido, ctx) {
     '<regTrib>' +
     el('opSimpNac', REGIME.opSimpNac) +
     el('regApTribSN', REGIME.regApTribSN) +
+    (simples ? el('regApIBSCBSSN', REGIME.regApIBSCBSSN) : '') +
     el('regEspTrib', REGIME.regEspTrib) +
     '</regTrib>' +
     '</prest>' +
@@ -204,6 +267,7 @@ export function montarDps(pedido, ctx) {
     el('cTribMun', /^\d{3}$/.test(ctx.cTribMun ?? '') ? ctx.cTribMun : SERVICO.cTribMun) +
     (nt009 ? '' : `<xDescServ>${esc(pedido.descricao)}</xDescServ>`) +
     el('cNBS', SERVICO.cNBS) +
+    (simples ? el('cAtvSN', SERVICO.cAtvSN) : '') +
     (nt009 ? `<xDescServ>${esc(pedido.descricao)}</xDescServ>` : '') +
     '</cServ>' +
     '</serv>' +
@@ -221,8 +285,9 @@ export function montarDps(pedido, ctx) {
     '</totTrib>' +
     '</trib>' +
     '</valores>' +
+    (ibscbs ? grupoIbscbs() : '') +
     '</infDPS>' +
     '</DPS>';
 
-  return { idDps, xml, leiaute };
+  return { idDps, xml, leiaute, ibscbs };
 }
