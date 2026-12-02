@@ -32,6 +32,10 @@ export interface RespostaNfse {
   aliquota?: number | null;
   /** Só na recusa por ambiente diferente: o ambiente que a função da Vercel tem. */
   ambienteFuncao?: string;
+  /** Emissão: o leiaute da DPS que deu esta resposta ('v101' | 'nt009'). */
+  leiaute?: string;
+  /** Emissão: a primeira DPS levou E1235 (esquema) e esta resposta é a do outro leiaute. */
+  trocaDeLeiaute?: { recusado: string; erros: ErroSefin[] };
 }
 
 export type AcaoNfse = 'emitir' | 'consultar_dps' | 'consultar_nfse' | 'cancelar' | 'parametros' | 'parametros_producao' | 'certificado';

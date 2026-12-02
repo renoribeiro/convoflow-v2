@@ -92,7 +92,15 @@ export async function atender(request, env = process.env, agora = () => new Date
       imPrestador: env.NFSE_IM,
       cTribMun: env.NFSE_CTRIBMUN,
     });
-    console.log(JSON.stringify({ nfse: pedido.acao, resultado: resposta.resultado, codigos: (resposta.erros ?? []).map((e) => e.codigo) }));
+    console.log(
+      JSON.stringify({
+        nfse: pedido.acao,
+        resultado: resposta.resultado,
+        codigos: (resposta.erros ?? []).map((e) => e.codigo),
+        ...(resposta.leiaute ? { leiaute: resposta.leiaute } : {}),
+        ...(resposta.trocaDeLeiaute ? { leiauteRecusado: resposta.trocaDeLeiaute.recusado } : {}),
+      }),
+    );
     return json(200, resposta);
   } catch (e) {
     if (e instanceof ErroPedido) return json(400, { erro: 'pedido_invalido', campo: e.campo });

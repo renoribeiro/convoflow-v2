@@ -3372,6 +3372,8 @@ export type Database = {
           evento_cancelamento_path: string | null
           id: string
           id_dps: string | null
+          leiaute_dps: string | null
+          leiaute_trocado_em: string | null
           numero_dps: number
           numero_nfse: string | null
           pdf_path: string | null
@@ -3403,6 +3405,8 @@ export type Database = {
           evento_cancelamento_path?: string | null
           id?: string
           id_dps?: string | null
+          leiaute_dps?: string | null
+          leiaute_trocado_em?: string | null
           numero_dps: number
           numero_nfse?: string | null
           pdf_path?: string | null
@@ -3434,6 +3438,8 @@ export type Database = {
           evento_cancelamento_path?: string | null
           id?: string
           id_dps?: string | null
+          leiaute_dps?: string | null
+          leiaute_trocado_em?: string | null
           numero_dps?: number
           numero_nfse?: string | null
           pdf_path?: string | null

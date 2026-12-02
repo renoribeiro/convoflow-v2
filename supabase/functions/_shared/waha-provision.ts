@@ -54,6 +54,13 @@ export interface WahaProvisionDeps {
   insertInstance: (row: Record<string, unknown>) => Promise<{ error: string | null }>;
   saveCredentials: (instanceId: string, c: { baseUrl: string; apiKey?: string; webhookSecret: string }) => Promise<{ error: string | null }>;
   deleteInstance: (instanceId: string) => Promise<void>;
+  /**
+   * Limite do teste grátis da Loja de destino. Só é chamado DEPOIS de a Loja
+   * ser conferida (desde 30/11/2026: perguntado antes, com o tenant_id cru do
+   * pedido, dizia a qualquer pessoa logada se a Loja de outra Conta estava no
+   * teste e no limite). Devolve a recusa pronta ou null para seguir.
+   */
+  conferirLimite?: (tenantId: string) => Promise<ControlResult | null>;
 }
 
 export const WAHA_WEBHOOK_EVENTS = ['message', 'message.ack', 'session.status'];
@@ -93,6 +100,10 @@ export async function provisionWaha(
     targetTenant: targetId ? await deps.loadTenant(targetId) : null,
   });
   if (!target.ok) return fail(target.status, target.reason, target.message);
+  if (deps.conferirLimite) {
+    const recusa = await deps.conferirLimite(target.tenantId);
+    if (recusa) return recusa;
+  }
 
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (name.length < 3 || name.length > 50) return fail(400, 'invalid_name', 'O nome precisa ter de 3 a 50 caracteres.');

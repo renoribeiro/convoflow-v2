@@ -1,8 +1,18 @@
 // =============================================================================
-// Montagem da DPS (Declaração de Prestação de Serviço), leiaute v1.01
+// Montagem da DPS (Declaração de Prestação de Serviço), versão 1.01
 // =============================================================================
 // Pura: recebe o pedido já validado e devolve o XML ainda sem assinatura. A
-// ordem dos campos é a do XSD (TCInfDPS); trocar a ordem faz a Sefin recusar.
+// ordem dos campos é a do XSD (TCInfDPS); trocar a ordem faz a Sefin recusar
+// com E1235 (falha no esquema).
+//
+// Dois leiautes (LEIAUTES em constantes.js), escolhidos por leiauteDoMomento:
+//   v101   XSD esquemas-xsd-v1.01-20260209 (produção até a virada).
+//   nt009  XSD esquemas-xsd-producao-restrita-20261124 (NT 009 Releases 1 e 2):
+//          + finNFSe 0 (NFS-e regular) logo antes de cLocEmi
+//          + indDest 0 (o tomador é o destinatário) logo depois de toma
+//          + xDescServ depois de cNBS
+//   A homologação usa sempre o nt009; a produção, o v101 até
+//   VIRADA_DO_LEIAUTE_EM_PRODUCAO e o nt009 dali em diante.
 //
 // Fixos do nosso caso (docs/RUNBOOK_nfse_nacional.md):
 //   - prestador = o CNPJ do certificado, Simples ME/EPP (opSimpNac 3,
@@ -15,7 +25,18 @@
 //   - sem grupo IBSCBS (obrigatório para o Simples só em 01/01/2027).
 // =============================================================================
 
-import { AMBIENTES, MUNICIPIO_EMISSOR, NAMESPACE, REGIME, SERIE, SERVICO, VERSAO_LEIAUTE, VER_APLIC } from './constantes.js';
+import {
+  AMBIENTES,
+  LEIAUTES,
+  MUNICIPIO_EMISSOR,
+  NAMESPACE,
+  REGIME,
+  SERIE,
+  SERVICO,
+  VERSAO_LEIAUTE,
+  VER_APLIC,
+  VIRADA_DO_LEIAUTE_EM_PRODUCAO,
+} from './constantes.js';
 import { centavosParaDecimal, dataFortaleza, dataHoraFortaleza, digitos, el, esc, linha } from './xml.js';
 
 export class ErroPedido extends Error {
@@ -24,6 +45,21 @@ export class ErroPedido extends Error {
     this.name = 'ErroPedido';
     this.campo = campo;
   }
+}
+
+export function leiauteValido(valor) {
+  return valor === LEIAUTES.v101 || valor === LEIAUTES.nt009;
+}
+
+/** O leiaute que vale agora no ambiente: restrita sempre nt009; produção pela data da virada. */
+export function leiauteDoMomento(ambiente, agora) {
+  if (ambiente !== 'producao') return LEIAUTES.nt009;
+  return agora.getTime() >= Date.parse(VIRADA_DO_LEIAUTE_EM_PRODUCAO) ? LEIAUTES.nt009 : LEIAUTES.v101;
+}
+
+/** O outro leiaute, para a única tentativa extra depois de um E1235. */
+export function outroLeiaute(leiaute) {
+  return leiaute === LEIAUTES.nt009 ? LEIAUTES.v101 : LEIAUTES.nt009;
 }
 
 /** Id da DPS: "DPS" + município(7) + tipo de inscrição(1: 2=CNPJ) + CNPJ(14) + série(5) + número(15). */
@@ -100,12 +136,16 @@ export function validarPedidoEmissao(p) {
 /**
  * Monta a DPS sem assinatura.
  * @param {object} pedido  validado por validarPedidoEmissao
- * @param {{ ambiente: 'restrita'|'producao', cnpjPrestador: string, imPrestador?: string, cTribMun?: string, agora: Date }} ctx
- * @returns {{ idDps: string, xml: string }}
+ * @param {{ ambiente: 'restrita'|'producao', cnpjPrestador: string, imPrestador?: string, cTribMun?: string, agora: Date, leiaute?: 'v101'|'nt009' }} ctx
+ *   sem `leiaute`, vale o do momento (leiauteDoMomento)
+ * @returns {{ idDps: string, xml: string, leiaute: 'v101'|'nt009' }}
  */
 export function montarDps(pedido, ctx) {
   const amb = AMBIENTES[ctx.ambiente];
   if (!amb) throw new ErroPedido('ambiente', 'restrita ou producao');
+  const leiaute = ctx.leiaute ?? leiauteDoMomento(ctx.ambiente, ctx.agora);
+  if (!leiauteValido(leiaute)) throw new ErroPedido('leiaute', `${LEIAUTES.v101} ou ${LEIAUTES.nt009}`);
+  const nt009 = leiaute === LEIAUTES.nt009;
   const idDps = idDaDps(ctx.cnpjPrestador, pedido.numero);
   // A Sefin recusa emissão no futuro; meio minuto para trás cobre relógio adiantado.
   const emissao = new Date(ctx.agora.getTime() - 30_000);
@@ -128,6 +168,7 @@ export function montarDps(pedido, ctx) {
     el('nDPS', String(pedido.numero)) +
     el('dCompet', dCompet) +
     el('tpEmit', '1') +
+    (nt009 ? el('finNFSe', '0') : '') +
     el('cLocEmi', MUNICIPIO_EMISSOR) +
     '<prest>' +
     el('CNPJ', digitos(ctx.cnpjPrestador)) +
@@ -153,6 +194,7 @@ export function montarDps(pedido, ctx) {
     '</end>' +
     el('email', t.email) +
     '</toma>' +
+    (nt009 ? el('indDest', '0') : '') +
     '<serv>' +
     '<locPrest>' +
     el('cLocPrestacao', MUNICIPIO_EMISSOR) +
@@ -160,8 +202,9 @@ export function montarDps(pedido, ctx) {
     '<cServ>' +
     el('cTribNac', SERVICO.cTribNac) +
     el('cTribMun', /^\d{3}$/.test(ctx.cTribMun ?? '') ? ctx.cTribMun : SERVICO.cTribMun) +
-    `<xDescServ>${esc(pedido.descricao)}</xDescServ>` +
+    (nt009 ? '' : `<xDescServ>${esc(pedido.descricao)}</xDescServ>`) +
     el('cNBS', SERVICO.cNBS) +
+    (nt009 ? `<xDescServ>${esc(pedido.descricao)}</xDescServ>` : '') +
     '</cServ>' +
     '</serv>' +
     '<valores>' +
@@ -181,5 +224,5 @@ export function montarDps(pedido, ctx) {
     '</infDPS>' +
     '</DPS>';
 
-  return { idDps, xml };
+  return { idDps, xml, leiaute };
 }

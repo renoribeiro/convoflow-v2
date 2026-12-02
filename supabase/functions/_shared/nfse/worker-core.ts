@@ -21,6 +21,12 @@
 //      Fortaleza são só informação (decisão do dono, 2026-11-04).
 //   6. Reembolso total dentro do prazo (dia 10 do mês seguinte) cancela;
 //      fora do prazo ou parcial = cancelar_manual + aviso.
+//   7. Leiaute da DPS: a função da Vercel escolhe pelo ambiente e pela data e,
+//      na recusa por esquema (E1235), tenta UMA vez o outro leiaute (mesmo Id
+//      de DPS: recusa por esquema não gera nota). A nota guarda o leiaute
+//      (leiaute_dps) e quando gastou a troca (leiaute_trocado_em); depois
+//      disso fica no leiaute dela e nunca troca de novo. Toda troca avisa o
+//      superadmin.
 // =============================================================================
 
 import {
@@ -106,6 +112,10 @@ export interface Nota {
   ultimo_erro_codigo?: string | null;
   ultimo_erro_mensagem?: string | null;
   email_resend_id?: string | null;
+  /** Leiaute da última DPS mandada ('v101' | 'nt009'). */
+  leiaute_dps?: string | null;
+  /** Quando a nota gastou a única tentativa extra no outro leiaute (E1235). */
+  leiaute_trocado_em?: string | null;
 }
 
 export interface Config {
@@ -412,6 +422,41 @@ async function marcarCertificadoVencido(p: Portas, nota: Nota, cobranca: Cobranc
   return 'certificado_vencido';
 }
 
+const NOME_DO_LEIAUTE: Record<string, string> = {
+  v101: 'v101 (XSD de 09/02/2026)',
+  nt009: 'nt009 (NT 009, com finNFSe e indDest)',
+};
+
+/**
+ * A Sefin recusou a primeira DPS por esquema (E1235) e a função mandou de novo
+ * no outro leiaute. Registra no log qual foi aceito e avisa o superadmin: ou a
+ * data da virada (VIRADA_DO_LEIAUTE_EM_PRODUCAO) está errada, ou o governo
+ * mudou o esquema de novo.
+ */
+async function avisarTrocaDeLeiaute(p: Portas, nota: Nota, cobranca: Cobranca, r: RespostaNfse): Promise<void> {
+  const recusado = r.trocaDeLeiaute!.recusado;
+  const enviado = r.leiaute ?? '?';
+  const nome = (l: string) => NOME_DO_LEIAUTE[l] ?? l;
+  const ambiente = p.ambiente === 'producao' ? 'produção' : 'homologação (produção restrita)';
+  p.log('nfse: troca de leiaute', { nota: nota.id, ambiente: p.ambiente, recusado, enviado, resultado: r.resultado });
+  const ondeMudar = 'A data da virada fica em VIRADA_DO_LEIAUTE_EM_PRODUCAO (api/_lib/nfse/constantes.js); veja docs/RUNBOOK_nfse_nacional.md, "Os dois leiautes da DPS".';
+  if (r.resultado === 'emitida') {
+    // Uma vez por dia e leiaute: se a data estiver errada, toda nota troca, e um aviso basta.
+    await p.avisos.superadmin(
+      `leiaute:aceito:${p.ambiente}:${enviado}:${diaEmFortaleza(p.agora())}`,
+      'Nota fiscal saiu no outro leiaute',
+      `Em ${ambiente}, a Sefin recusou a DPS no leiaute ${nome(recusado)} com E1235 (falha no esquema) e aceitou no leiaute ${nome(enviado)}. A nota da cobrança de ${dataBr(cobranca.paid_at)} saiu. As próximas notas continuam tentando primeiro o ${recusado} e gastam uma recusa cada. ${ondeMudar}`,
+    );
+    return;
+  }
+  const resposta = r.resultado === 'rejeitada' ? `também foi recusada (${textoDosErros(r.erros).codigo})` : 'ficou sem resposta certa (a próxima rodada consulta a DPS antes de reenviar)';
+  await p.avisos.superadmin(
+    `leiaute:falhou:${nota.id}`,
+    'Nota fiscal recusada no leiaute',
+    `Em ${ambiente}, a Sefin recusou a DPS da cobrança de ${dataBr(cobranca.paid_at)} no leiaute ${nome(recusado)} com E1235 (falha no esquema), e a tentativa no leiaute ${nome(enviado)} ${resposta}. Esta nota não troca mais de leiaute sozinha: fica no ${enviado}. ${ondeMudar}`,
+  );
+}
+
 /** Município do tomador por extenso ("Cidade / UF") para o PDF. */
 function municipioDoTomador(d: DadosFiscais | null): string | null {
   return d ? `${d.city} / ${d.state}` : null;
@@ -504,7 +549,12 @@ export async function processarCobranca(p: Portas, cobrancaId: string): Promise<
   await p.banco.atualizarCobranca(cobranca.id, { nota_status: 'emitindo' });
   const notaEnviada: Nota = { ...nota, tentativas, valor_centavos: cobranca.amount_paid_cents, verificar_antes_de_reenviar: true };
 
+  // A nota já gastou a tentativa extra no outro leiaute? Fica nele, sem trocar
+  // de novo (no máximo uma tentativa extra por nota, regra 7).
+  const jaTrocou = !!nota.leiaute_trocado_em;
   const r: RespostaNfse = await p.nfse.chamar('emitir', {
+    ...(jaTrocou && nota.leiaute_dps ? { leiaute: nota.leiaute_dps } : {}),
+    trocarLeiaute: !jaTrocou,
     numero: nota.numero_dps,
     competencia: diaEmFortaleza(new Date(cobranca.paid_at)),
     valorCentavos: cobranca.amount_paid_cents,
@@ -525,8 +575,13 @@ export async function processarCobranca(p: Portas, cobrancaId: string): Promise<
       },
     },
   });
-  if (r.idDps) await p.banco.atualizarNota(nota.id, { id_dps: r.idDps });
-  const comId: Nota = { ...notaEnviada, id_dps: r.idDps ?? nota.id_dps };
+  const marcaLeiaute: Partial<Nota> = {
+    ...(r.leiaute ? { leiaute_dps: r.leiaute } : {}),
+    ...(r.trocaDeLeiaute ? { leiaute_trocado_em: p.agora().toISOString() } : {}),
+  };
+  if (r.idDps || r.leiaute) await p.banco.atualizarNota(nota.id, { ...(r.idDps ? { id_dps: r.idDps } : {}), ...marcaLeiaute });
+  const comId: Nota = { ...notaEnviada, id_dps: r.idDps ?? nota.id_dps, ...marcaLeiaute };
+  if (r.trocaDeLeiaute) await avisarTrocaDeLeiaute(p, comId, cobranca, r);
 
   if (r.resultado === 'emitida' && r.chaveAcesso && r.nfseXml) {
     await concluirEmissao(p, comId, cobranca, { chaveAcesso: r.chaveAcesso, nfseXml: r.nfseXml, alertas: r.alertas }, municipioTomador);

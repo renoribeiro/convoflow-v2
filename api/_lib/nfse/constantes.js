@@ -50,6 +50,28 @@ export const REGIME = Object.freeze({ opSimpNac: '3', regApTribSN: '1', regEspTr
 
 export const NAMESPACE = 'http://www.sped.fazenda.gov.br/nfse';
 export const VERSAO_LEIAUTE = '1.01';
+
+/**
+ * Os dois leiautes da DPS (os dois com versao="1.01"; nenhum XML passa nos dois):
+ *   v101   o de hoje em produção, XSD esquemas-xsd-v1.01-20260209.
+ *   nt009  NT 009 Releases 1 e 2, XSD esquemas-xsd-producao-restrita-20261124:
+ *          finNFSe (0) antes de cLocEmi, indDest (0) logo depois de toma e
+ *          xDescServ depois de cNBS.
+ * Cópias dos dois pacotes oficiais: src/lib/nfse/__fixtures__/xsd/.
+ */
+export const LEIAUTES = Object.freeze({ v101: 'v101', nt009: 'nt009' });
+
+/**
+ * Quando a PRODUÇÃO passa a usar o leiaute nt009 (horário de Brasília). Data
+ * do calendário oficial da NFS-e Nacional para as Releases 1 e 2 da NT 009.
+ * O Portal mudou a data? Troque só esta linha. A homologação (restrita) já usa
+ * o nt009 sempre. Errar a data não para a emissão: na recusa por esquema
+ * (E1235) a função tenta uma vez o outro leiaute e avisa o superadmin.
+ */
+export const VIRADA_DO_LEIAUTE_EM_PRODUCAO = '2026-12-07T00:00:00-03:00';
+
+/** "Falha no esquema XML do DF-e": a Sefin recusou a estrutura, nenhuma nota saiu. */
+export const ERRO_DE_ESQUEMA = 'E1235';
 export const VER_APLIC = 'ConvoFlow 1.0';
 
 /** Cancelamento por reembolso total: "2 - Serviço não prestado". */

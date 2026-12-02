@@ -11,11 +11,15 @@
 //   incerta                                     — timeout, 5xx ou resposta estranha:
 //                                                 quem chamou NÃO sabe se a nota existe e
 //                                                 tem de consultar a DPS antes de reenviar.
+//
+// A emissão devolve também `leiaute` (o da DPS que deu esta resposta) e, quando
+// a primeira DPS levou E1235 e foi mandada de novo no outro leiaute,
+// `trocaDeLeiaute: { recusado, erros }`. No máximo DOIS POSTs por chamada.
 // =============================================================================
 
-import { AMBIENTES, MUNICIPIO_EMISSOR, SERVICO } from './constantes.js';
+import { AMBIENTES, ERRO_DE_ESQUEMA, MUNICIPIO_EMISSOR, SERVICO } from './constantes.js';
 import { assinar } from './assinatura.js';
-import { ErroPedido, idDaDps, montarDps, validarPedidoEmissao } from './dps.js';
+import { ErroPedido, idDaDps, leiauteDoMomento, leiauteValido, montarDps, outroLeiaute, validarPedidoEmissao } from './dps.js';
 import { montarPedidoCancelamento } from './evento.js';
 import { ErroDeRede, gunzipBase64, gzipBase64 } from './sefin.js';
 
@@ -81,6 +85,35 @@ async function lerParametros(deps, adn) {
   };
 }
 
+/** Algum erro é a recusa por esquema (E1235)? */
+export function falhaDeEsquema(erros) {
+  return (erros ?? []).some((e) => e.codigo === ERRO_DE_ESQUEMA);
+}
+
+/** Monta no leiaute dado, assina e manda uma DPS. Toda resposta leva `leiaute`. */
+async function enviarDps(p, deps, base, leiaute) {
+  const { idDps, xml } = montarDps(p, { ambiente: deps.ambiente, cnpjPrestador: deps.cert.cnpj, imPrestador: deps.imPrestador, cTribMun: deps.cTribMun, agora: deps.agora(), leiaute });
+  const assinado = assinar(xml, { tag: 'infDPS', id: idDps, keyPem: deps.cert.keyPem, certPem: deps.cert.certPem, c14n: deps.c14n });
+  const envio = `<?xml version="1.0" encoding="UTF-8"?>${assinado}`;
+  const { r, falha } = await chamar(deps.http, 'POST', `${base}/nfse`, { dpsXmlGZipB64: gzipBase64(envio) });
+  if (falha) return { ...falha, idDps, leiaute };
+  if ((r.status === 200 || r.status === 201) && r.json?.nfseXmlGZipB64 && r.json?.chaveAcesso) {
+    return {
+      resultado: 'emitida',
+      idDps,
+      leiaute,
+      chaveAcesso: String(r.json.chaveAcesso),
+      nfseXml: gunzipBase64(r.json.nfseXmlGZipB64),
+      alertas: errosDaResposta({ erros: r.json.alertas ?? [] }),
+    };
+  }
+  if (r.status === 400 || r.status === 422) {
+    const erros = errosDaResposta(r.json);
+    if (erros.length) return { resultado: 'rejeitada', idDps, leiaute, erros };
+  }
+  return { ...incerta(`POST /nfse respondeu ${r.status}`), idDps, leiaute };
+}
+
 async function buscarNfse(deps, base, chave) {
   const { r, falha } = await chamar(deps.http, 'GET', `${base}/nfse/${chave}`);
   if (falha) return falha;
@@ -118,31 +151,30 @@ export async function executarAcao(pedido, deps) {
 
   if (acao === 'emitir') {
     const p = validarPedidoEmissao(pedido);
-    const { idDps, xml } = montarDps(p, { ambiente: deps.ambiente, cnpjPrestador: deps.cert.cnpj, imPrestador: deps.imPrestador, cTribMun: deps.cTribMun, agora: deps.agora() });
-    const assinado = assinar(xml, { tag: 'infDPS', id: idDps, keyPem: deps.cert.keyPem, certPem: deps.cert.certPem, c14n: deps.c14n });
-    const envio = `<?xml version="1.0" encoding="UTF-8"?>${assinado}`;
-    const { r, falha } = await chamar(deps.http, 'POST', `${base}/nfse`, { dpsXmlGZipB64: gzipBase64(envio) });
-    if (falha) return { ...falha, idDps };
-    if ((r.status === 200 || r.status === 201) && r.json?.nfseXmlGZipB64 && r.json?.chaveAcesso) {
-      return {
-        resultado: 'emitida',
-        idDps,
-        chaveAcesso: String(r.json.chaveAcesso),
-        nfseXml: gunzipBase64(r.json.nfseXmlGZipB64),
-        alertas: errosDaResposta({ erros: r.json.alertas ?? [] }),
-      };
-    }
-    if (r.status === 400 || r.status === 422) {
-      const erros = errosDaResposta(r.json);
-      if (erros.length) return { resultado: 'rejeitada', idDps, erros };
-    }
-    return { ...incerta(`POST /nfse respondeu ${r.status}`), idDps };
+    // O worker manda `leiaute` só quando a nota já gastou a tentativa extra
+    // (fica no leiaute dela) e `trocarLeiaute: false` nesse caso.
+    if (pedido.leiaute !== undefined && pedido.leiaute !== null && !leiauteValido(pedido.leiaute)) throw new ErroPedido('leiaute', 'v101 ou nt009');
+    const primeiro = pedido.leiaute ?? leiauteDoMomento(deps.ambiente, deps.agora());
+    const r1 = await enviarDps(p, deps, base, primeiro);
+    // E1235 = a Sefin recusou a estrutura: nenhuma nota saiu desta DPS, então
+    // mandar o MESMO Id com o outro leiaute não duplica nada. Uma vez só.
+    if (r1.resultado !== 'rejeitada' || !falhaDeEsquema(r1.erros) || pedido.trocarLeiaute === false) return r1;
+    const segundo = outroLeiaute(primeiro);
+    const r2 = await enviarDps(p, deps, base, segundo);
+    return { ...r2, trocaDeLeiaute: { recusado: primeiro, erros: r1.erros } };
   }
 
   if (acao === 'consultar_dps') {
     if (!Number.isSafeInteger(pedido.numero) || pedido.numero < 1) throw new ErroPedido('numero', 'inteiro positivo');
     const idDps = idDaDps(deps.cert.cnpj, pedido.numero);
-    const { r, falha } = await chamar(deps.http, 'GET', `${base}/dps/${idDps}`);
+    let { r, falha } = await chamar(deps.http, 'GET', `${base}/dps/${idDps}`);
+    // Desde a NT 009 a produção restrita só aceita o Id sem o prefixo "DPS" (42
+    // algarismos) e recusa o antigo com E2400 "Identificador mal formado"
+    // (medido em 2026-12-02; a produção ainda aceita o antigo). Só nessa recusa,
+    // que nunca é um "não achei", repete uma vez no formato novo.
+    if (!falha && r.status === 400 && errosDaResposta(r.json).some((e) => e.codigo === 'E2400')) {
+      ({ r, falha } = await chamar(deps.http, 'GET', `${base}/dps/${idDps.slice(3)}`));
+    }
     if (falha) return { ...falha, idDps };
     if (r.status === 200 && RE_CHAVE.test(String(r.json?.chaveAcesso ?? ''))) {
       return { ...(await buscarNfse(deps, base, String(r.json.chaveAcesso))), idDps };

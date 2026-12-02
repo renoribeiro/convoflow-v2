@@ -3,3 +3,5 @@
 # Scripts .mjs com shebang: com CRLF no Windows o vitest não lê o arquivo
 # (src/lib/security/listaPrivada.test.ts falhava com SyntaxError só aqui).
 scripts/**/*.mjs text eol=lf
+# Cópias byte a byte dos esquemas oficiais da NFS-e (src/lib/nfse/xsdNfse.test.ts confere o sha256).
+src/lib/nfse/__fixtures__/xsd/** -text

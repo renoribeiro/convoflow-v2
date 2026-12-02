@@ -62,15 +62,15 @@ Deno.serve(async (req: Request) => {
   const acesso = await decidirAcessoDoChamador(admin, caller);
   if (!acesso.ok) return jsonResponse(corpoDaRecusa(acesso), acesso.status);
 
-  // Teste grátis: até N números na Conta. WAHA roda no servidor do cliente,
-  // então conta no total, mas não no limite de QR Code (o do nosso servidor).
-  const lojaPedida = typeof body?.tenant_id === 'string' && /^[0-9a-f-]{36}$/i.test(body.tenant_id)
-    ? body.tenant_id : (caller?.tenant_id ?? null);
-  const limite = await conferirLimiteDoTeste(admin, caller, lojaPedida, 'numeros');
-  if (!limite.ok) return jsonResponse(corpoDaRecusa(limite), limite.status);
-
   const result = await provisionWaha(body, {
     caller,
+    // Teste grátis: até N números na Conta. WAHA roda no servidor do cliente,
+    // então conta no total, mas não no limite de QR Code (o do nosso
+    // servidor). Perguntado só para a Loja já conferida (ver o tipo).
+    conferirLimite: async (lojaConferida) => {
+      const limite = await conferirLimiteDoTeste(admin, caller, lojaConferida, 'numeros');
+      return limite.ok ? null : { status: limite.status, body: corpoDaRecusa(limite) };
+    },
     loadTenant: async (tenantId) => {
       const { data } = await admin.from('tenants').select('id, kind, parent_tenant_id').eq('id', tenantId).maybeSingle();
       return data ?? null;

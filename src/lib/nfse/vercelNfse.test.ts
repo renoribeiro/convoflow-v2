@@ -72,8 +72,8 @@ describe('DPS (leiaute v1.01)', () => {
     expect(() => idDaDps(CNPJ, 0)).toThrow(ErroPedido);
   });
 
-  it('campos na ordem do XSD, com 010501/002, NBS, pTotTribSN e sem indTotTrib nem IBSCBS', () => {
-    const { xml, idDps } = montarDps(validarPedidoEmissao(PEDIDO), { ambiente: 'restrita', cnpjPrestador: CNPJ, agora: AGORA });
+  it('campos na ordem do XSD (leiaute v101; o nt009 está em leiauteDps.test.ts), com 010501/002, NBS, pTotTribSN e sem indTotTrib nem IBSCBS', () => {
+    const { xml, idDps } = montarDps(validarPedidoEmissao(PEDIDO), { ambiente: 'restrita', cnpjPrestador: CNPJ, agora: AGORA, leiaute: 'v101' });
     expect(idDps).toBe(idDaDps(CNPJ, 42));
     expect(tags(xml, 'infDPS', 'infDPS')).toEqual([
       'infDPS', 'tpAmb', 'dhEmi', 'verAplic', 'serie', 'nDPS', 'dCompet', 'tpEmit', 'cLocEmi',

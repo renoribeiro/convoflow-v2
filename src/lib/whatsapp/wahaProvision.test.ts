@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { provisionWaha, type WahaProvisionDeps } from '../../../supabase/functions/_shared/waha-provision.ts';
 import { assertPublicUrl, OutboundUrlError } from '../../../supabase/functions/_shared/safe-outbound-url.ts';
@@ -219,5 +221,66 @@ describe('cadastro', () => {
   it('valida nome e sessão', async () => {
     expect((await provisionWaha({ ...entrada, name: 'ab' }, deps())).body.reason).toBe('invalid_name');
     expect((await provisionWaha({ ...entrada, session_name: 'com espaço' }, deps())).body.reason).toBe('invalid_session');
+  });
+});
+
+describe('limite do teste grátis: só para a Loja conferida (30/11/2026)', () => {
+  it('Loja de outra Conta: o limite nem é perguntado (não diz se ela está no teste)', async () => {
+    const conferirLimite = vi.fn(async () => ({ status: 429, body: { ok: false, code: 'limite_do_teste' } }));
+    const d = deps({ conferirLimite });
+    const r = await provisionWaha({ ...entrada, tenant_id: LOJA_DE_OUTRA_CONTA }, d);
+    expect(r.status).toBe(403);
+    expect(conferirLimite).not.toHaveBeenCalled();
+    expect(JSON.stringify(r.body)).not.toContain('limite_do_teste');
+  });
+
+  it('Loja que a pessoa alcança: o limite é perguntado para ela e a recusa volta como veio', async () => {
+    const recusa = { status: 429, body: { ok: false, code: 'limite_do_teste', error: 'No teste grátis, até 1 número.' } };
+    const conferirLimite = vi.fn(async () => recusa);
+    const d = deps({ conferirLimite });
+    const r = await provisionWaha({ ...entrada, tenant_id: LOJA }, d);
+    expect(conferirLimite).toHaveBeenCalledWith(LOJA);
+    expect(r).toEqual(recusa);
+    expect(d.calls).toHaveLength(0);
+  });
+
+  it('Loja de outra Conta e Loja que não existe: a mesma recusa, sem nada do teste grátis', async () => {
+    const conferirLimite = vi.fn(async () => ({ status: 429, body: { ok: false, code: 'limite_do_teste', error: 'No teste grátis, até 1 número.' } }));
+    const outra = await provisionWaha({ ...entrada, tenant_id: LOJA_DE_OUTRA_CONTA }, deps({ conferirLimite }));
+    const inexistente = await provisionWaha({ ...entrada, tenant_id: 'aaaaaaaa-0000-4000-8000-0000000000ff' }, deps({ conferirLimite }));
+    expect(outra).toEqual(inexistente);
+    expect(conferirLimite).not.toHaveBeenCalled();
+    expect(JSON.stringify(outra.body)).not.toMatch(/teste grátis|limite/i);
+  });
+
+  it('perfil suspenso: recusado, sem perguntar o limite de Loja nenhuma', async () => {
+    const conferirLimite = vi.fn(async () => null);
+    const d = deps({ caller: { ...gestor, status: 'suspended' }, conferirLimite });
+    const r = await provisionWaha({ ...entrada, tenant_id: LOJA }, d);
+    expect(r.status).toBe(403);
+    expect(conferirLimite).not.toHaveBeenCalled();
+    expect(d.calls).toHaveLength(0);
+  });
+
+  it('sem tenant_id no pedido: o limite é o da própria Loja (como antes)', async () => {
+    const conferirLimite = vi.fn(async () => null);
+    const r = await provisionWaha({ ...entrada }, deps({ conferirLimite }));
+    expect(r.status).toBe(200);
+    expect(conferirLimite).toHaveBeenCalledWith(LOJA);
+  });
+
+  it('a função publicada só pergunta o limite pela Loja conferida', () => {
+    const fonte = readFileSync(path.resolve(__dirname, '../../../supabase/functions/waha-provision/index.ts'), 'utf8');
+    expect(fonte).not.toMatch(/lojaPedida/);
+    expect(fonte.match(/conferirLimiteDoTeste\(/g)).toHaveLength(1);
+    expect(fonte).toMatch(/conferirLimite: async \(lojaConferida\) =>\s*\{\s*const limite = await conferirLimiteDoTeste\(admin, caller, lojaConferida, 'numeros'\)/);
+  });
+
+  it('dentro do limite: segue o cadastro', async () => {
+    const conferirLimite = vi.fn(async () => null);
+    const d = deps({ conferirLimite });
+    const r = await provisionWaha({ ...entrada, tenant_id: LOJA }, d);
+    expect(r.status).toBe(200);
+    expect(conferirLimite).toHaveBeenCalledWith(LOJA);
   });
 });

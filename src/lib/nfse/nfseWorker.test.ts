@@ -143,6 +143,66 @@ describe('emissão', () => {
   });
 });
 
+describe('leiaute da DPS (NT 009)', () => {
+  const E1235 = { codigo: 'E1235', descricao: 'Falha no esquema XML do DF-e.' };
+  const TROCOU_E_SAIU: RespostaNfse = { ...EMITIDA, leiaute: 'nt009', trocaDeLeiaute: { recusado: 'v101', erros: [E1235] } };
+
+  it('envio normal: a função escolhe o leiaute e pode trocar uma vez; a nota guarda o leiaute que foi', async () => {
+    const t = montar({ respostas: { emitir: [{ ...EMITIDA, leiaute: 'nt009' }] } });
+    expect(await processarCobranca(t.portas, 'c1')).toBe('emitida');
+    const pedido = t.chamadas.find((c) => c.acao === 'emitir')!.dados;
+    expect(pedido.trocarLeiaute).toBe(true);
+    expect(pedido).not.toHaveProperty('leiaute');
+    expect([...t.notas.values()][0]).toMatchObject({ leiaute_dps: 'nt009' });
+    expect([...t.notas.values()][0]!.leiaute_trocado_em).toBeUndefined();
+    expect(t.avisos).toHaveLength(0);
+  });
+
+  it('trocou e saiu: nota emitida, troca registrada no log e um aviso ao superadmin por dia e leiaute', async () => {
+    const logs: Array<[string, Record<string, unknown> | undefined]> = [];
+    const t = montar({ cobrancas: [cobranca('c1'), cobranca('c2')], respostas: { emitir: [TROCOU_E_SAIU, { ...TROCOU_E_SAIU, chaveAcesso: '1'.repeat(50) }] } });
+    t.portas.log = (msg, ctx) => logs.push([msg, ctx]);
+    expect(await processarCobranca(t.portas, 'c1')).toBe('emitida');
+    expect(await processarCobranca(t.portas, 'c2')).toBe('emitida');
+    expect([...t.notas.values()][0]).toMatchObject({ status: 'emitida', leiaute_dps: 'nt009', leiaute_trocado_em: '2026-10-16T16:00:00.000Z' });
+    expect(logs).toContainEqual(['nfse: troca de leiaute', { nota: 'n1', ambiente: 'restrita', recusado: 'v101', enviado: 'nt009', resultado: 'emitida' }]);
+    expect(t.avisos).toEqual(['leiaute:aceito:restrita:nt009:2026-10-16']);
+    const aviso = t.avisosDetalhe[0]!;
+    expect(aviso.titulo).toBe('Nota fiscal saiu no outro leiaute');
+    expect(aviso.mensagem).toContain('E1235');
+    expect(aviso.mensagem).toContain('VIRADA_DO_LEIAUTE_EM_PRODUCAO');
+  });
+
+  it('trocou e o outro leiaute também foi recusado: erro, aviso já na 1ª tentativa, e a nota não troca mais', async () => {
+    const t = montar({
+      respostas: {
+        emitir: [
+          { resultado: 'rejeitada', idDps: EMITIDA.idDps, leiaute: 'nt009', erros: [{ codigo: 'E0240', descricao: 'CEP não existe' }], trocaDeLeiaute: { recusado: 'v101', erros: [E1235] } },
+          { resultado: 'rejeitada', idDps: EMITIDA.idDps, leiaute: 'nt009', erros: [{ codigo: 'E0240', descricao: 'CEP não existe' }] },
+        ],
+      },
+    });
+    expect(await processarCobranca(t.portas, 'c1')).toBe('erro');
+    expect([...t.notas.values()][0]).toMatchObject({ status: 'erro', ultimo_erro_codigo: 'E0240', tentativas: 1, leiaute_dps: 'nt009', verificar_antes_de_reenviar: false });
+    expect(t.avisos).toEqual(['leiaute:falhou:n1']);
+    expect(t.avisosDetalhe[0]!.mensagem).toContain('também foi recusada (E0240)');
+
+    t.andar(400);
+    await processarCobranca(t.portas, 'c1');
+    const segunda = t.chamadas.filter((c) => c.acao === 'emitir')[1]!.dados;
+    expect(segunda).toMatchObject({ leiaute: 'nt009', trocarLeiaute: false });
+    // A segunda rodada não troca: nenhum aviso de leiaute novo.
+    expect(t.avisos).toEqual(['leiaute:falhou:n1']);
+  });
+
+  it('chamar de novo depois da troca não emite outra nota', async () => {
+    const t = montar({ respostas: { emitir: [TROCOU_E_SAIU] } });
+    await processarCobranca(t.portas, 'c1');
+    expect(await processarCobranca(t.portas, 'c1')).toBe('ja_finalizada');
+    expect(t.chamadas.filter((c) => c.acao === 'emitir')).toHaveLength(1);
+  });
+});
+
 describe('cancelamento', () => {
   async function emitida(agora: Date, cancelar: RespostaNfse = { resultado: 'cancelada', eventoXml: '<evento/>' }) {
     const t = montar({
