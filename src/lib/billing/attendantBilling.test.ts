@@ -124,8 +124,11 @@ function fakeStripe(mundo: Mundo) {
       update: async (id: string, p: any) => {
         calls.push(['items.update', id, clone(p)]);
         const { i } = acharItem(id);
-        if (typeof p.quantity === 'number') i.quantity = p.quantity;
+        // Como o Stripe de verdade (conferido no modo de teste em 02/12/2026):
+        // trocar o preço sem mandar a quantidade volta o item para 1.
         if (p.price) i.price = clone(mundo.prices[p.price]);
+        if (typeof p.quantity === 'number') i.quantity = p.quantity;
+        else if (p.price) i.quantity = 1;
         return clone(i);
       },
       del: async (id: string, p: any) => {
@@ -358,9 +361,24 @@ describe('planAttendantItem', () => {
   it('preço da Conta mudou → troca o preço SEM proporcional', () => {
     const antigo = preco('price_FAKEantigo', PRODUTO, 3990);
     expect(planAttendantItem(assinatura('active', [...base(), itemAtendente(3, antigo)]), PRODUTO, PRECO_CONTA.id, 3)).toEqual([
-      { op: 'swap_price', itemId: 'si_FAKEatendente', price: PRECO_CONTA.id, proration: PRICE_SWAP_PRORATION },
+      { op: 'swap_price', itemId: 'si_FAKEatendente', price: PRECO_CONTA.id, quantity: 3, proration: PRICE_SWAP_PRORATION },
     ]);
     expect(PRICE_SWAP_PRORATION).toBe('none');
+  });
+
+  it.each([1, 2, 5])('preço mudou com %i extra(s): a troca leva a mesma quantidade, nada mais', (n) => {
+    const antigo = preco('price_FAKEantigo', PRODUTO, 3990);
+    expect(planAttendantItem(assinatura('active', [...base(), itemAtendente(n, antigo)]), PRODUTO, PRECO_CONTA.id, n)).toEqual([
+      { op: 'swap_price', itemId: 'si_FAKEatendente', price: PRECO_CONTA.id, quantity: n, proration: 'none' },
+    ]);
+  });
+
+  it('preço e quantidade mudaram juntos: troca com a quantidade de hoje (sem proporcional), depois a nova (com)', () => {
+    const antigo = preco('price_FAKEantigo', PRODUTO, 3990);
+    expect(planAttendantItem(assinatura('active', [...base(), itemAtendente(2, antigo)]), PRODUTO, PRECO_CONTA.id, 5)).toEqual([
+      { op: 'swap_price', itemId: 'si_FAKEatendente', price: PRECO_CONTA.id, quantity: 2, proration: 'none' },
+      { op: 'set_quantity', itemId: 'si_FAKEatendente', quantity: 5, proration: 'create_prorations' },
+    ]);
   });
 
   it('item duplicado → fica um só', () => {
@@ -569,12 +587,65 @@ describe('setAttendantPrice', () => {
       note: 'aviso enviado em 01/09',
     });
     expect(t.escritasEmItem()).toEqual([
-      ['items.update', 'si_FAKEatendente', { price: r.priceId, proration_behavior: 'none' }],
+      ['items.update', 'si_FAKEatendente', { price: r.priceId, quantity: 3, proration_behavior: 'none' }],
     ]);
+    expect(t.mundo.subs[SUB].items.data.find((i: any) => i.id === 'si_FAKEatendente').quantity).toBe(3);
+    expect(t.contaNoBanco().atendentes_extra_cobrados).toBe(3);
     // O anterior é arquivado depois da troca.
     expect(t.calls.find(([n]) => n === 'prices.update')).toEqual(['prices.update', PRECO_CONTA.id, { active: false }]);
     expect(r.archivedPrevious).toBe(true);
     naoTocouPlanoNemLoja(t.calls);
+  });
+
+  it.each([1, 2, 5])('Conta com %i extra(s): o preço novo mantém a quantidade no Stripe e na Conta', async (n) => {
+    const t = montar({ lojas: [loja(LOJA_1, n)], sub: assinatura('active', [itemPlano(), itemLoja(2), itemAtendente(n)]) });
+    const r = await setAttendantPrice(t.deps, CONTA, 5990, null);
+    expect(r.sync).toMatchObject({ state: 'synced', concedidos: n, cobrados: n, ops: ['swap_price'] });
+    expect(t.escritasEmItem()).toEqual([
+      ['items.update', 'si_FAKEatendente', { price: r.priceId, quantity: n, proration_behavior: 'none' }],
+    ]);
+    const item = t.mundo.subs[SUB].items.data.find((i: any) => i.id === 'si_FAKEatendente');
+    expect(item).toMatchObject({ quantity: n, price: { id: r.priceId } });
+    expect(t.contaNoBanco().atendentes_extra_cobrados).toBe(n);
+    naoTocouPlanoNemLoja(t.calls);
+  });
+
+  it('depois do preço novo, mudar a quantidade continua funcionando (proporcional, no preço novo)', async () => {
+    const t = montar({ lojas: [loja(LOJA_1, 2)], sub: assinatura('active', [itemPlano(), itemAtendente(2)]) });
+    const r = await setAttendantPrice(t.deps, CONTA, 5990, null);
+    t.tables.tenants.find((x: Row) => x.id === LOJA_1)!.atendentes_extra = 5;
+    const s = await syncAttendantItem(t.deps, CONTA);
+    expect(s).toMatchObject({ state: 'synced', concedidos: 5, cobrados: 5, ops: ['set_quantity'] });
+    expect(t.escritasEmItem().at(-1)).toEqual(['items.update', 'si_FAKEatendente', { quantity: 5, proration_behavior: 'create_prorations' }]);
+    expect(t.mundo.subs[SUB].items.data.find((i: any) => i.id === 'si_FAKEatendente')).toMatchObject({ quantity: 5, price: { id: r.priceId } });
+  });
+
+  it('webhooks repetidos depois da troca não mudam nada: mesma gravação, nenhuma escrita no Stripe', async () => {
+    const t = montar({ lojas: [loja(LOJA_1, 2)], sub: assinatura('active', [itemPlano(), itemLoja(2), itemAtendente(2)]) });
+    await setAttendantPrice(t.deps, CONTA, 5990, null);
+    const escritasAntes = t.escritasEmItem().length;
+    const patches: Record<string, unknown>[] = [];
+    const deps = {
+      retrieveSubscription: async () => t.stripe.subscriptions.retrieve(SUB),
+      loadTenantById: async () => null,
+      loadTenantBySubscriptionId: async () => ({ id: CONTA, kind: 'account', subscription_id: SUB, subscription_status: 'active' }),
+      updateTenant: async (_id: string, patch: Record<string, unknown>) => {
+        patches.push(patch);
+      },
+      slotPriceId: PRECO_LOJA,
+      attendantProductId: PRODUTO,
+      now: () => new Date('2026-10-10T12:00:00Z'),
+    };
+    const evento = { type: 'customer.subscription.updated', data: { object: { id: SUB } } };
+    for (let i = 0; i < 3; i++) await syncSubscriptionFromEvent(evento, deps as never);
+    expect(patches).toHaveLength(3);
+    for (const p of patches) expect(p).toMatchObject({ atendentes_extra_cobrados: 2, store_slots_extra: 2 });
+    expect(patches[1]).toEqual(patches[0]);
+    expect(patches[2]).toEqual(patches[0]);
+    // E a sincronização seguinte não acha nada a fazer.
+    const s = await syncAttendantItem(t.deps, CONTA);
+    expect(s).toMatchObject({ state: 'synced', cobrados: 2, ops: [] });
+    expect(t.escritasEmItem()).toHaveLength(escritasAntes);
   });
 
   it('primeiro preço de uma Conta com acesso manual: grava, sem Stripe de assinatura', async () => {

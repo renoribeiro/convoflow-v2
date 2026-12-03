@@ -60,14 +60,25 @@ export function FollowupModal({ isOpen, onClose, contactId, contactName }: Follo
     try {
       const scheduledDateTime = new Date(`${scheduledDate}T${scheduledTime}`);
       
-      await createFollowup({
-        title: title.trim(),
-        description: description.trim() || null,
+      // As colunas de individual_followups, como a tela de Follow ups grava um
+      // follow up manual: o título é a tarefa (task), a descrição vai nas notas
+      // e a data e a hora são o prazo (due_date). A janela não pergunta a
+      // prioridade: vai a média, a mesma que a tela de Follow ups já começa
+      // marcada.
+      const criado = await createFollowup({
         contact_id: contactId,
-        scheduled_date: scheduledDateTime.toISOString(),
+        task: title.trim(),
+        notes: description.trim() || null,
+        due_date: scheduledDateTime.toISOString(),
         type,
+        priority: 'medium',
+        mode: 'manual',
         status: 'pending',
       });
+
+      // Recusado: useFollowupMutations já avisou o motivo e devolveu null. A
+      // janela fica aberta com o que a pessoa digitou.
+      if (!criado) return;
 
       toast.success('Follow up agendado com sucesso!');
       handleClose();

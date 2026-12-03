@@ -17,7 +17,9 @@
 //     cobrança; nada é feito no Stripe.
 //   - Trocar o preço cria um preço NOVO e troca no item, sem proporcional
 //     (proration_behavior 'none'): o valor novo entra no ciclo seguinte. A tela
-//     avisa que os Termos (4.1) pedem 30 dias de aviso antes.
+//     avisa que os Termos (4.1) pedem 30 dias de aviso antes. A troca manda
+//     junto a quantidade que o item já tem: sem ela o Stripe volta o item para
+//     1 (visto no modo de teste em 02/12/2026).
 //   - Assinatura que não existe na conta atual do Stripe (a conta antiga, hoje
 //     só uma Conta) não é tocada: estado 'legacy'.
 //
@@ -135,7 +137,7 @@ export function chargedAttendants(
 export type AttendantOp =
   | { op: 'create'; price: string; quantity: number; proration: Proration }
   | { op: 'set_quantity'; itemId: string; quantity: number; proration: Proration }
-  | { op: 'swap_price'; itemId: string; price: string; proration: Proration }
+  | { op: 'swap_price'; itemId: string; price: string; quantity: number; proration: Proration }
   | { op: 'delete'; itemId: string; proration: Proration };
 
 /**
@@ -145,7 +147,8 @@ export type AttendantOp =
  *   desejado = 0                → remove todo item de atendente extra
  *   sem item                    → cria (preço da Conta, quantidade desejada)
  *   com item                    → troca o preço se não for o da Conta (sem
- *                                 proporcional) e acerta a quantidade (com)
+ *                                 proporcional, levando a quantidade que o
+ *                                 item já tem) e acerta a quantidade (com)
  *   item duplicado (corrida de
  *   dois cliques, mão no painel) → fica um só; os outros saem
  *
@@ -173,10 +176,18 @@ export function planAttendantItem(
     return ops;
   }
   const itemId = fica.id as string;
+  // Quantidade que o item tem hoje. O Stripe sempre a devolve; se faltasse, a
+  // troca levaria a desejada, para o item nunca ficar com um número errado.
+  const q = fica.quantity;
+  const atual = typeof q === 'number' && Number.isFinite(q) && q >= 0 ? Math.floor(q) : desejado;
   if (fica.price?.id !== priceId) {
-    ops.push({ op: 'swap_price', itemId, price: priceId, proration: PRICE_SWAP_PRORATION });
+    // Trocar o preço sem mandar a quantidade faz o Stripe voltar o item para 1
+    // (uma Conta com 3 extras passaria a pagar 1). A troca leva a quantidade
+    // atual, sem proporcional; mudar a quantidade continua sendo o passo de
+    // baixo, com proporcional, como sempre foi.
+    ops.push({ op: 'swap_price', itemId, price: priceId, quantity: atual, proration: PRICE_SWAP_PRORATION });
   }
-  if ((fica.quantity ?? 0) !== desejado) {
+  if (atual !== desejado) {
     ops.push({ op: 'set_quantity', itemId, quantity: desejado, proration: QUANTITY_PRORATION });
   }
   for (const outro of itens) {
@@ -424,7 +435,7 @@ async function executar(deps: AttendantBillingDeps, subscriptionId: string, ops:
         await deps.stripe.subscriptionItems.update(o.itemId, { quantity: o.quantity, proration_behavior: o.proration });
         break;
       case 'swap_price':
-        await deps.stripe.subscriptionItems.update(o.itemId, { price: o.price, proration_behavior: o.proration });
+        await deps.stripe.subscriptionItems.update(o.itemId, { price: o.price, quantity: o.quantity, proration_behavior: o.proration });
         break;
       case 'delete':
         await deps.stripe.subscriptionItems.del(o.itemId, { proration_behavior: o.proration });

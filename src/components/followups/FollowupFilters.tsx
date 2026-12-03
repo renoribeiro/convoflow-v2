@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Skeleton } from '@/components/ui/skeleton';
 import { X, Search, CalendarIcon, Filter } from 'lucide-react';
 import { useContacts } from '@/hooks/useContacts';
+import { contactLabel } from '@/lib/contacts/identity';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -48,7 +49,7 @@ const statuses = [
 ];
 
 export const FollowupFilters = ({ filters, onFiltersChange }: FollowupFiltersProps) => {
-  const { data: contacts = [], isLoading: contactsLoading } = useContacts();
+  const { contacts, loading: contactsLoading } = useContacts();
 
   const updateFilters = (key: string, value: any) => {
     onFiltersChange({ ...filters, [key]: value });
@@ -190,7 +191,8 @@ export const FollowupFilters = ({ filters, onFiltersChange }: FollowupFiltersPro
                 <SelectItem value="all">Todos os contatos</SelectItem>
                 {contacts.map((contact) => (
                   <SelectItem key={contact.id} value={contact.id}>
-                    {contact.name}
+                    {/* Sem nome (129 contatos em 2026-12-03): o telefone, ou o @ do Instagram. */}
+                    {contactLabel(contact)}
                   </SelectItem>
                 ))}
               </SelectContent>

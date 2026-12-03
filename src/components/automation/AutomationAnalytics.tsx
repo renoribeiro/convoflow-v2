@@ -62,7 +62,8 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
         trigger_type
       )
     `,
-    filter: flowId ? { column: 'flow_id', operator: 'eq', value: flowId } : undefined
+    // useSupabaseQuery recebe uma lista de filtros, não um objeto.
+    filter: flowId ? [{ column: 'flow_id', operator: 'eq', value: flowId }] : undefined
   });
   
   // Query para buscar logs de steps
@@ -83,11 +84,11 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
         )
       )
     `,
-    filter: flowId ? {
+    filter: flowId ? [{
       column: 'automation_executions.flow_id',
       operator: 'eq',
       value: flowId
-    } : undefined
+    }] : undefined
   });
   
   // Query para buscar fluxos para seleção
