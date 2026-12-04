@@ -72,7 +72,7 @@ function renderEmpty() {
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <ChatWindow conversationId={null} />
+          <ChatWindow conversationId={null as unknown as undefined} />
         </TooltipProvider>
       </QueryClientProvider>
     </MemoryRouter>,

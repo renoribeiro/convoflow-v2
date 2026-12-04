@@ -119,7 +119,7 @@ describe('useEvolutionApi.createInstance', () => {
       });
     });
 
-    const options = mockInvoke.mock.calls[0][1];
+    const options = mockInvoke.mock.calls[0]![1];
     const enviado = JSON.stringify(options.body).toLowerCase();
     expect(enviado).not.toContain('apikey');
     expect(enviado).not.toContain('serverurl');

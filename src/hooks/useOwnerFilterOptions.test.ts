@@ -22,8 +22,8 @@ describe('buildOwnerFilterOptions', () => {
       ['p-maria', 'Maria Souza'],
       ['p-joao', 'João'],
     ]);
-    expect(options[0].reason).toBeUndefined();
-    expect(options[1].avatar_url).toBe('https://x/j.png');
+    expect(options[0]!.reason).toBeUndefined();
+    expect(options[1]!.avatar_url).toBe('https://x/j.png');
   });
 
   it('quem saiu do time entra no fim, com o motivo: "Carla Reis (suspenso)"', () => {
@@ -41,7 +41,7 @@ describe('buildOwnerFilterOptions', () => {
       'Davi (fora da Loja)',
       'Sem nome (excluído)',
     ]);
-    expect(options[1].reason).toBe('suspended');
+    expect(options[1]!.reason).toBe('suspended');
   });
 
   it('quem está em 0 % já veio do diretório: não repete nem marca', () => {
@@ -50,8 +50,8 @@ describe('buildOwnerFilterOptions', () => {
       [{ profile_id: 'p-maria', first_name: 'Maria', last_name: 'Souza', reason: 'zero_percent', n_conversations: 2 }],
     );
     expect(options).toHaveLength(1);
-    expect(options[0].label).toBe('Maria Souza');
-    expect(options[0].reason).toBeUndefined();
+    expect(options[0]!.label).toBe('Maria Souza');
+    expect(options[0]!.reason).toBeUndefined();
   });
 
   it('lista vazia dos dois lados = nenhuma opção', () => {

@@ -90,7 +90,7 @@ describe('CampaignSchema', () => {
       const result = CampaignSchema.safeParse({ ...validDraft, name: '' });
       expect(result.success).toBe(false);
       if (!result.success) {
-        const msg = result.error.issues[0].message;
+        const msg = result.error.issues[0]!.message;
         expect(msg).toBe('Nome é obrigatório');
       }
     });
@@ -109,7 +109,7 @@ describe('CampaignSchema', () => {
       const result = CampaignSchema.safeParse({ ...validDraft, status: 'running' });
       expect(result.success).toBe(false);
       if (!result.success) {
-        const msg = result.error.issues[0].message;
+        const msg = result.error.issues[0]!.message;
         expect(msg).toBe('Status de campanha inválido');
       }
     });
@@ -244,7 +244,7 @@ describe('CampaignControlSchema', () => {
     });
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.error.issues[0].message).toBe('Ação inválida');
+      expect(result.error.issues[0]!.message).toBe('Ação inválida');
     }
   });
 

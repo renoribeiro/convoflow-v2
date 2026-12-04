@@ -120,11 +120,11 @@ describe('verifyInstagramSignature — só o segredo do app de Instagram', () =>
 // -----------------------------------------------------------------------------
 describe('eco — a resposta do próprio negócio nunca vira mensagem de cliente', () => {
   it('is_echo: true é eco', () => {
-    expect(isEchoItem(IG_ECHO_PAYLOAD.entry[0].messaging[0], IGID)).toBe(true);
+    expect(isEchoItem(IG_ECHO_PAYLOAD.entry[0]!.messaging[0], IGID)).toBe(true);
   });
 
   it('mensagem de cliente não é eco', () => {
-    expect(isEchoItem(IG_PAYLOAD.entry[0].messaging[0], IGID)).toBe(false);
+    expect(isEchoItem(IG_PAYLOAD.entry[0]!.messaging[0], IGID)).toBe(false);
   });
 
   it('remetente = a própria conta é eco mesmo SEM a flag (rede de segurança)', () => {
@@ -142,7 +142,7 @@ describe('eco — a resposta do próprio negócio nunca vira mensagem de cliente
     const p = parseInstagramDelivery(IG_ECHO_PAYLOAD);
     expect(p.texts).toHaveLength(1);
     expect(p.texts[0]).toMatchObject({ isEcho: true, senderId: IGID, recipientId: IGSID, accountId: IGID });
-    expect(toRpcArgs(p.texts[0])).toMatchObject({ p_is_echo: true, p_sender_id: IGID, p_recipient_id: IGSID });
+    expect(toRpcArgs(p.texts[0]!)).toMatchObject({ p_is_echo: true, p_sender_id: IGID, p_recipient_id: IGSID });
   });
 });
 
@@ -163,7 +163,7 @@ describe('parseInstagramDelivery — o formato medido pela sonda', () => {
   });
 
   it('mapeia para os argumentos da RPC com os nomes do SQL', () => {
-    expect(toRpcArgs(parseInstagramDelivery(IG_PAYLOAD).texts[0])).toEqual({
+    expect(toRpcArgs(parseInstagramDelivery(IG_PAYLOAD).texts[0]!)).toEqual({
       p_ig_account_id: IGID,
       p_sender_id: IGSID,
       p_recipient_id: IGID,
@@ -211,7 +211,7 @@ describe('parseInstagramDelivery — o formato medido pela sonda', () => {
       entry: [{ id: IGID, messaging: [{ sender: { id: 978239761327698 }, recipient: { id: IGID }, message: { mid: 'm', text: 'x' } }] }],
     });
     expect(p.texts).toEqual([]);
-    expect(p.skipped[0].kind).toBe('malformed');
+    expect(p.skipped[0]!.kind).toBe('malformed');
   });
 
   it('não levanta com lixo, payload vazio ou tipos errados', () => {
@@ -306,8 +306,8 @@ describe('parseMetaTimestamp — o horário da Meta de cada item', () => {
     const p = parseInstagramDelivery({
       object: 'instagram',
       entry: [{ id: IGID, messaging: [
-        { ...IG_PAYLOAD.entry[0].messaging[0] },
-        { ...IG_ECHO_PAYLOAD.entry[0].messaging[0] },
+        { ...IG_PAYLOAD.entry[0]!.messaging[0] },
+        { ...IG_ECHO_PAYLOAD.entry[0]!.messaging[0] },
       ] }],
     }, NOW);
     expect(p.texts.map((t) => [t.isEcho, t.metaTimestamp])).toEqual([
@@ -318,8 +318,8 @@ describe('parseMetaTimestamp — o horário da Meta de cada item', () => {
 
   it('usa o timestamp do ITEM, não o entry[].time (hora do envio da notificação)', () => {
     const p = parseInstagramDelivery(IG_PAYLOAD, NOW);
-    expect(IG_PAYLOAD.entry[0].time).not.toBe(IG_PAYLOAD.entry[0].messaging[0].timestamp);
-    expect(p.texts[0].metaTimestamp).toBe(new Date(IG_PAYLOAD.entry[0].messaging[0].timestamp).toISOString());
+    expect(IG_PAYLOAD.entry[0]!.time).not.toBe(IG_PAYLOAD.entry[0]!.messaging[0]!.timestamp);
+    expect(p.texts[0]!.metaTimestamp).toBe(new Date(IG_PAYLOAD.entry[0]!.messaging[0]!.timestamp).toISOString());
   });
 
   it('item sem horário, ou com horário ruim, continua sendo gravado, só que com null', () => {
@@ -335,12 +335,12 @@ describe('parseMetaTimestamp — o horário da Meta de cada item', () => {
     expect(p.texts.map((t) => [t.mid, t.metaTimestamp])).toEqual([
       ['sem-ts', null], ['ts-texto', null], ['ts-segundos', null],
     ]);
-    expect(toRpcArgs(p.texts[2])).toMatchObject({ p_is_echo: true, p_meta_ts: null });
+    expect(toRpcArgs(p.texts[2]!)).toMatchObject({ p_is_echo: true, p_meta_ts: null });
     expect(summarizeForLog(p).withoutMetaTime).toBe(3);
   });
 
   it('a RPC recebe o horário como p_meta_ts, no eco também', () => {
-    expect(toRpcArgs(parseInstagramDelivery(IG_ECHO_PAYLOAD, NOW).texts[0])).toMatchObject({
+    expect(toRpcArgs(parseInstagramDelivery(IG_ECHO_PAYLOAD, NOW).texts[0]!)).toMatchObject({
       p_is_echo: true,
       p_meta_ts: '2026-05-08T07:03:19.999Z',
     });
@@ -353,8 +353,8 @@ describe('summarizeForLog — contagens, nunca conteúdo', () => {
     const p = parseInstagramDelivery({
       object: 'instagram',
       entry: [{ id: IGID, messaging: [
-        ...IG_PAYLOAD.entry[0].messaging,
-        ...IG_ECHO_PAYLOAD.entry[0].messaging,
+        ...IG_PAYLOAD.entry[0]!.messaging,
+        ...IG_ECHO_PAYLOAD.entry[0]!.messaging,
         { sender: { id: IGSID }, read: { mid: 'x' } },
         { sender: { id: IGSID }, read: { mid: 'y' } },
       ] }],
@@ -373,7 +373,7 @@ describe('summarizeForLog — contagens, nunca conteúdo', () => {
   it('o resumo serializado não contém o texto, o IGSID nem o mid', () => {
     const serial = JSON.stringify(summarizeForLog(parseInstagramDelivery({
       object: 'instagram',
-      entry: [{ id: IGID, messaging: [...IG_PAYLOAD.entry[0].messaging, ...IG_ECHO_PAYLOAD.entry[0].messaging] }],
+      entry: [{ id: IGID, messaging: [...IG_PAYLOAD.entry[0]!.messaging, ...IG_ECHO_PAYLOAD.entry[0]!.messaging] }],
     })));
     expect(serial).not.toContain(TEXTO);
     expect(serial).not.toContain('interesse');

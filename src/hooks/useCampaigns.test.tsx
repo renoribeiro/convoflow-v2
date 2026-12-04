@@ -19,7 +19,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const { mockFrom, mockRpc, mockTenantId } = vi.hoisted(() => {
   const mockFrom = vi.fn();
   const mockRpc = vi.fn(() => ({ error: null }));
-  const mockTenantId = vi.fn(() => 'tenant-abc');
+  const mockTenantId = vi.fn((): string | null => 'tenant-abc');
   return { mockFrom, mockRpc, mockTenantId };
 });
 

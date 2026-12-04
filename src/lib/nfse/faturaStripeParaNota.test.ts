@@ -17,6 +17,7 @@ import { chargeRowFromInvoice, recordChargeFromEvent, type ChargeDeps, type Char
 import { enderecoDasLinhasDaFatura, itensDasLinhasDaFatura } from '../../../supabase/functions/_shared/nfse/descricao.ts';
 import { processarCobranca, type Cobranca, type DadosFiscais } from '../../../supabase/functions/_shared/nfse/worker-core.ts';
 import { valor } from '../../../supabase/functions/_shared/nfse/xml-leitura.ts';
+// @ts-expect-error: api/ e JavaScript da Vercel, sem declaracoes de tipo (o teste confere o comportamento).
 import { montarDps, validarPedidoEmissao } from '../../../api/_lib/nfse/dps.js';
 import { CERTIFICADO_OK, DADOS, EMITIDA, OUTRA_CONTA, montar } from '@/test/nfseHarness';
 

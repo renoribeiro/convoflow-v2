@@ -124,7 +124,7 @@ describe('ResponseRuleSettings', () => {
     await user.type(minutos, '30');
     await user.click(salvar());
     expect(updateTenantSettings).toHaveBeenCalledTimes(1);
-    const [patch] = updateTenantSettings.mock.calls[0];
+    const [patch] = updateTenantSettings.mock.calls[0]!;
     expect(patch.response_rule_enabled).toBe(true);
     expect(patch.response_rule_minutes).toBe(30);
     expect(patch.response_rule_max_transfers).toBe(3);

@@ -60,8 +60,8 @@ describe('planProviderCleanup', () => {
   it('waha sem sessionName usa a instance_key (é o que useWahaApi grava)', () => {
     const plan = planProviderCleanup('waha', 'vendas', { baseUrl: 'https://w.x' }, env);
     if (plan.kind !== 'requests') throw new Error('esperava requests');
-    expect(plan.requests[0].url).toBe('https://w.x/api/sessions/vendas');
-    expect(plan.requests[0].headers).toEqual({});
+    expect(plan.requests[0]!.url).toBe('https://w.x/api/sessions/vendas');
+    expect(plan.requests[0]!.headers).toEqual({});
   });
 });
 

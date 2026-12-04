@@ -613,7 +613,7 @@ describe('setAttendantPrice', () => {
   it('depois do preço novo, mudar a quantidade continua funcionando (proporcional, no preço novo)', async () => {
     const t = montar({ lojas: [loja(LOJA_1, 2)], sub: assinatura('active', [itemPlano(), itemAtendente(2)]) });
     const r = await setAttendantPrice(t.deps, CONTA, 5990, null);
-    t.tables.tenants.find((x: Row) => x.id === LOJA_1)!.atendentes_extra = 5;
+    t.tables.tenants!.find((x: Row) => x.id === LOJA_1)!.atendentes_extra = 5;
     const s = await syncAttendantItem(t.deps, CONTA);
     expect(s).toMatchObject({ state: 'synced', concedidos: 5, cobrados: 5, ops: ['set_quantity'] });
     expect(t.escritasEmItem().at(-1)).toEqual(['items.update', 'si_FAKEatendente', { quantity: 5, proration_behavior: 'create_prorations' }]);

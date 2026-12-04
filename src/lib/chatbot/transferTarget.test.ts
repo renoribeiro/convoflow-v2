@@ -11,7 +11,7 @@
  *      `assigned_profile_id IS NULL` no WHERE, que dono existente não é tocado,
  *      que inelegível nem procura a conversa, e que falha nunca lança.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   TRANSFER_ELIGIBLE_ROLES,
   assignConversationToTransferTarget,
@@ -166,9 +166,9 @@ const input: EngineInput = {
   message: 'oi',
 };
 
-const logger = (): LoggerLike & { warn: ReturnType<typeof vi.fn> } => ({
+const logger = (): LoggerLike & { warn: Mock<LoggerLike['warn']> } => ({
   info: vi.fn(),
-  warn: vi.fn(),
+  warn: vi.fn<LoggerLike['warn']>(),
   error: vi.fn(),
 });
 

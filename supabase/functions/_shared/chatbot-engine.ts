@@ -862,7 +862,7 @@ async function handleSessionReply(
   const tenantSettings = tenantRow?.settings ?? null;
 
   let nextNodeId: string | null = null;
-  let updatedVars = { ...session.variables };
+  const updatedVars = { ...session.variables };
 
   if (currentNode.node_type === 'ask_question') {
     const d = currentNode.data as { message?: string; save_to_variable?: string; validation?: QuestionValidation };

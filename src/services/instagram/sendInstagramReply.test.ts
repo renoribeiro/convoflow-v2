@@ -64,7 +64,7 @@ describe('sendInstagramReply', () => {
     const r = await sendInstagramReply({ ...base, client, adapter });
 
     expect(r).toEqual({ ok: true, messageRowId: 'row-1' });
-    const ins = calls[0];
+    const ins = calls[0]!;
     expect(ins.op).toBe('insert');
     expect(ins.payload).toEqual({
       tenant_id: 't-1', whatsapp_instance_id: 'ig-inst', contact_id: 'c-1', direction: 'outbound',

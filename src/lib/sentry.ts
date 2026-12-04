@@ -35,8 +35,8 @@ interface SentryScope {
 }
 
 // Sentry instance (dynamically loaded)
-let SentryInstance: any = null;
-let isInitialized = false;
+const SentryInstance: any = null;
+const isInitialized = false;
 
 /**
  * Initialize Sentry error monitoring

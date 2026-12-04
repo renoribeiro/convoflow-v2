@@ -133,7 +133,7 @@ describe('cronSecretLoader', () => {
       calls,
       rpc: async (fn: string) => {
         calls.push(fn);
-        return values[Math.min(calls.length - 1, values.length - 1)];
+        return values[Math.min(calls.length - 1, values.length - 1)]!;
       },
     };
   }

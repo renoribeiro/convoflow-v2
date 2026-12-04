@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -61,6 +61,10 @@ beforeEach(() => {
   estado.createFollowup.mockReset().mockResolvedValue({ id: 'f-1' });
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 async function abrirAgendado(user: ReturnType<typeof userEvent.setup>) {
   render(
     <MemoryRouter>
@@ -90,6 +94,11 @@ describe('Follow up agendado com template', () => {
   });
 
   it('grava o template e o número da lista', async () => {
+    // Data fixa no meio do mês: "amanhã" fica sempre no mês que o calendário
+    // abre. Com a data de verdade o teste falhava no último dia de cada mês
+    // (amanhã caía no mês seguinte e o clique ia num dia que já passou).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 10, 9, 0, 0));
     const user = userEvent.setup();
     await abrirAgendado(user);
     await user.click(screen.getByRole('button', { name: /Template aprovado/ }));

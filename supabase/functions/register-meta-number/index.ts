@@ -374,6 +374,7 @@ Deno.serve(async (req: Request) => {
 
   const { error: updateError } = await supabaseAdmin
     .from('whatsapp_instances')
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- mantido de propósito: @ts-expect-error falharia no Deno se a linha de baixo não tiver erro
     // @ts-ignore colunas fora dos tipos gerados (registered_elsewhere)
     .update(atualizar)
     .eq('id', instanceId);
@@ -382,6 +383,7 @@ Deno.serve(async (req: Request) => {
     const { error: regAtError } = await supabaseAdmin
       .from('whatsapp_instances')
       .update({
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- mantido de propósito: @ts-expect-error falharia no Deno se a linha de baixo não tiver erro
         // @ts-ignore registered_at may not yet be in generated types
         registered_at: now,
       })

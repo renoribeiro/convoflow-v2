@@ -161,7 +161,7 @@ describe('botões', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Limpar' }));
     expect(onChange).toHaveBeenCalledWith(DEFAULT_FILTER_STATE);
-    expect(onChange.mock.calls[0][0].tagIds).toEqual([]);
+    expect(onChange.mock.calls[0]![0].tagIds).toEqual([]);
     expect(onClose).not.toHaveBeenCalled();
   });
 });

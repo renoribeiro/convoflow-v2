@@ -26,7 +26,7 @@ const SHARED_DIR = path.join(FUNCTIONS_DIR, '_shared');
 
 /** `export function nome(` e `export async function nome(` de um módulo. */
 function exportedFunctions(source: string): string[] {
-  return [...source.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)].map((m) => m[1]);
+  return [...source.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)].map((m) => m[1]!);
 }
 
 /** Todos os nomes importados de qualquer `'../_shared/<x>.ts'` por uma edge function. */
@@ -34,8 +34,8 @@ function importedFromShared(source: string): Set<string> {
   const names = new Set<string>();
   const re = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*['"]\.\.\/_shared\/[^'"]+['"]/g;
   for (const m of source.matchAll(re)) {
-    for (const raw of m[1].split(',')) {
-      const name = raw.replace(/^\s*type\s+/, '').split(/\s+as\s+/)[0].trim();
+    for (const raw of m[1]!.split(',')) {
+      const name = raw.replace(/^\s*type\s+/, '').split(/\s+as\s+/)[0]!.trim();
       if (name) names.add(name);
     }
   }

@@ -26,12 +26,12 @@ function rotasDeclaradas(): string[] {
   // <Route path="x"> aninhado em <Route path="/dashboard">
   const dashboardBloco = app.slice(app.indexOf('path="/dashboard"'));
   for (const m of app.matchAll(/<Route\s+path="([^"]+)"/g)) {
-    const p = m[1];
+    const p = m[1]!;
     if (p === '*') continue;
     if (p.startsWith('/')) rotas.push(p);
   }
   for (const m of dashboardBloco.matchAll(/<Route\s+path="([^"]+)"/g)) {
-    const p = m[1];
+    const p = m[1]!;
     if (p === '*' || p.startsWith('/')) continue;
     rotas.push(`/dashboard/${p}`);
   }
@@ -42,7 +42,7 @@ function rotasDeclaradas(): string[] {
 const ROTAS = rotasDeclaradas();
 
 function rotaExiste(destino: string): boolean {
-  const caminho = destino.split('?')[0].split('#')[0].replace(/\/$/, '') || '/';
+  const caminho = destino.split('?')[0]!.split('#')[0]!.replace(/\/$/, '') || '/';
   return ROTAS.some((r) => {
     if (r === caminho) return true;
     if (!r.includes(':')) return false;
@@ -79,7 +79,7 @@ function arquivosAlcancaveis(): Set<string> {
       continue;
     }
     for (const m of texto.matchAll(/(?:from\s+|import\s*\(\s*)["']([^"']+)["']/g)) {
-      const alvo = resolverImport(m[1], f);
+      const alvo = resolverImport(m[1]!, f);
       if (alvo && !vistos.has(alvo)) {
         vistos.add(alvo);
         fila.push(alvo);
@@ -123,14 +123,14 @@ function destinosInternos(): Destino[] {
     };
 
     for (const m of texto.matchAll(/<(?:Link|NavLink)\b[^>]*?\sto="([^"]*)"/g)) {
-      registra(m.index!, m[1], '<Link to>');
+      registra(m.index!, m[1]!, '<Link to>');
     }
     for (const m of texto.matchAll(/navigate\(\s*['"]([^'"]*)['"]/g)) {
-      registra(m.index!, m[1], 'navigate()');
+      registra(m.index!, m[1]!, 'navigate()');
     }
     // breadcrumbs e itens de menu declarados como objeto
     for (const m of texto.matchAll(/href:\s*['"]([^'"]*)['"]/g)) {
-      registra(m.index!, m[1], 'href: em objeto');
+      registra(m.index!, m[1]!, 'href: em objeto');
     }
   }
   return achados;

@@ -23,7 +23,6 @@ import { useModules } from '@/hooks/useModules';
 import { toast } from 'sonner';
 import { Database } from '@/integrations/supabase/types';
 import { AuthDebug } from '@/components/debug/AuthDebug';
-import { SupabaseDebug } from '@/components/debug/SupabaseDebug';
 import { StorageDebug } from '@/components/debug/StorageDebug';
 
 type ModuleSettings = Database['public']['Tables']['module_settings']['Row'];
@@ -201,7 +200,6 @@ export const ModuleSettings: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* <AuthDebug /> */}
-      {/* <SupabaseDebug /> */}
       {/* <StorageDebug /> */}
       {/* Header com estatísticas */}
       <Card>

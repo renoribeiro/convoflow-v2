@@ -11,7 +11,7 @@ import { CASOS_DE_TEXTO_LIMPO } from './formatacao.casos';
 const linha = (texto: string): LinhaFormatada => {
   const linhas = analisarFormatacao(texto);
   expect(linhas).toHaveLength(1);
-  return linhas[0];
+  return linhas[0]!;
 };
 
 describe('textoSemFormatacao: os casos comuns com a suíte SQL', () => {
@@ -115,7 +115,7 @@ describe('analisarFormatacao: misturas e bordas', () => {
 
   it('HTML nunca vira outra coisa além de texto', () => {
     const linhas = analisarFormatacao('*<b>oi</b>*');
-    expect(linhas[0].trechos).toEqual([{ tipo: 'negrito', filhos: [{ tipo: 'texto', texto: '<b>oi</b>' }] }]);
+    expect(linhas[0]!.trechos).toEqual([{ tipo: 'negrito', filhos: [{ tipo: 'texto', texto: '<b>oi</b>' }] }]);
   });
 });
 

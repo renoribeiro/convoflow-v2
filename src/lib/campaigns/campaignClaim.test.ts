@@ -55,7 +55,7 @@ describe('claimExecution', () => {
     for (const status of ['sent', 'failed', 'processing', 'skipped']) {
       const rows: Row[] = [{ id: 'a', status }];
       expect((await claimExecution(fakeDb(rows), 'a')).result).toBe('taken');
-      expect(rows[0].status).toBe(status);
+      expect(rows[0]!.status).toBe(status);
     }
   });
 

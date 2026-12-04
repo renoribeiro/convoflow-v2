@@ -362,7 +362,7 @@ export type Database = {
           step_config: Json | null
           step_id: string
           step_type: string
-          tenant_id: string | null
+          tenant_id: string
         }
         Insert: {
           completed_at?: string | null
@@ -376,7 +376,7 @@ export type Database = {
           step_config?: Json | null
           step_id: string
           step_type: string
-          tenant_id?: string | null
+          tenant_id: string
         }
         Update: {
           completed_at?: string | null
@@ -390,7 +390,7 @@ export type Database = {
           step_config?: Json | null
           step_id?: string
           step_type?: string
-          tenant_id?: string | null
+          tenant_id?: string
         }
         Relationships: [
           {

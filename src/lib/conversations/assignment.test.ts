@@ -36,7 +36,7 @@ interface Chamada {
  * PostgreSQL. Devolve as chamadas para o teste afirmar o que foi pedido.
  */
 function criarBanco(estadoInicial: { assigned_profile_id: string | null }) {
-  const linha = { id: CONVERSA, tenant_id: LOJA, ...estadoInicial };
+  const linha: { id: string; tenant_id: string; assigned_profile_id: string | null; assigned_by?: string | null } = { id: CONVERSA, tenant_id: LOJA, ...estadoInicial };
   const chamadas: Chamada[] = [];
 
   const casa = (filtros: Chamada['filtros']) =>
@@ -144,12 +144,12 @@ describe('assumeConversation', () => {
     });
     // Uma escrita só, com a guarda no WHERE, e nenhuma leitura extra.
     expect(chamadas).toHaveLength(1);
-    expect(chamadas[0].filtros).toEqual([
+    expect(chamadas[0]!.filtros).toEqual([
       { op: 'eq', column: 'id', value: CONVERSA },
       { op: 'eq', column: 'tenant_id', value: LOJA },
       { op: 'is', column: 'assigned_profile_id', value: null },
     ]);
-    expect(chamadas[0].select).toBe('id');
+    expect(chamadas[0]!.select).toBe('id');
   });
 
   it('CONCORRÊNCIA: o segundo "Assumir" não sobrescreve e devolve quem ficou', async () => {
@@ -175,8 +175,8 @@ describe('assumeConversation', () => {
     expect(linha.assigned_by).toBe(MARIA);
     // O segundo fez a escrita guardada (0 linhas) e depois UMA leitura.
     expect(chamadas).toHaveLength(3);
-    expect(chamadas[2].patch).toBeUndefined();
-    expect(chamadas[2].filtros).toEqual([
+    expect(chamadas[2]!.patch).toBeUndefined();
+    expect(chamadas[2]!.filtros).toEqual([
       { op: 'eq', column: 'id', value: CONVERSA },
       { op: 'eq', column: 'tenant_id', value: LOJA },
     ]);
@@ -239,7 +239,7 @@ describe('transferConversation', () => {
     });
     // Transferir NÃO leva a guarda IS NULL — é para trocar de mãos mesmo.
     expect(chamadas).toHaveLength(1);
-    expect(chamadas[0].filtros.some((f) => f.op === 'is')).toBe(false);
+    expect(chamadas[0]!.filtros.some((f) => f.op === 'is')).toBe(false);
   });
 
   it('também atribui uma conversa sem responsável', async () => {

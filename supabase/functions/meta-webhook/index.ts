@@ -422,8 +422,10 @@ async function handleIncomingMessage(
         });
       });
     try {
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- mantido de propósito: @ts-expect-error falharia no Deno se a linha de baixo não tiver erro
       // @ts-ignore EdgeRuntime is a Supabase Edge runtime global
       if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) {
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- mantido de propósito: @ts-expect-error falharia no Deno se a linha de baixo não tiver erro
         // @ts-ignore
         EdgeRuntime.waitUntil(mediaPromise);
       } else {
@@ -863,8 +865,10 @@ function invokeChatbotEngine(
   // Deno tears the isolate down when the webhook response returns and cancels
   // the in-flight fetch — so the engine would never be invoked.
   try {
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- mantido de propósito: @ts-expect-error falharia no Deno se a linha de baixo não tiver erro
     // @ts-ignore EdgeRuntime is a Supabase Edge runtime global
     if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) {
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- mantido de propósito: @ts-expect-error falharia no Deno se a linha de baixo não tiver erro
       // @ts-ignore
       EdgeRuntime.waitUntil(enginePromise);
     }

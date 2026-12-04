@@ -652,6 +652,7 @@ Deno.serve(async (req: Request) => {
     if (Object.keys(gravar).length > 0) {
       const { error: gravarError } = await supabaseAdmin
         .from('whatsapp_instances')
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- mantido de propósito: @ts-expect-error falharia no Deno se a linha de baixo não tiver erro
         // @ts-ignore colunas fora dos tipos gerados (registered_elsewhere, saúde)
         .update(gravar)
         .eq('id', instance.id);
@@ -667,6 +668,7 @@ Deno.serve(async (req: Request) => {
     if (carimbarRegistradoEm) {
       const { error: carimboError } = await supabaseAdmin
         .from('whatsapp_instances')
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- mantido de propósito: @ts-expect-error falharia no Deno se a linha de baixo não tiver erro
         // @ts-ignore registered_at may not yet be in generated types
         .update({ registered_at: new Date().toISOString() })
         .eq('id', instance.id)
