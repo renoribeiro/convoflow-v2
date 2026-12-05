@@ -14,7 +14,7 @@ export const ValidationSchemas = {
   apiKey: z.string()
     .min(10, 'Chave API deve ter pelo menos 10 caracteres')
     .max(500, 'Chave API muito longa')
-    .regex(/^[a-zA-Z0-9_\-\.]+$/, 'Chave API contém caracteres inválidos'),
+    .regex(/^[a-zA-Z0-9_\-.]+$/, 'Chave API contém caracteres inválidos'),
 
   // Phone number validation
   phone: z.string()
@@ -35,7 +35,7 @@ export const ValidationSchemas = {
   instanceName: z.string()
     .min(3, 'Nome deve ter pelo menos 3 caracteres')
     .max(50, 'Nome muito longo')
-    .regex(/^[a-zA-Z0-9_\-]+$/, 'Nome pode conter apenas letras, números, _ e -'),
+    .regex(/^[a-zA-Z0-9_-]+$/, 'Nome pode conter apenas letras, números, _ e -'),
 
   // Message content validation
   messageContent: z.string()
@@ -52,7 +52,7 @@ export const ValidationSchemas = {
   contactName: z.string()
     .min(1, 'Nome é obrigatório')
     .max(100, 'Nome muito longo')
-    .regex(/^[\p{L}\p{N}\s\-\.]+$/u, 'Nome contém caracteres inválidos'),
+    .regex(/^[\p{L}\p{N}\s\-.]+$/u, 'Nome contém caracteres inválidos'),
 };
 
 // HTML sanitization
@@ -85,7 +85,7 @@ export class HtmlSanitizer {
 
     // Remove all HTML tags except allowed ones
     const allowedTagsRegex = new RegExp(
-      `<(?!\/?(?:${this.ALLOWED_TAGS.join('|')})\b)[^>]*>`,
+      `<(?!/?(?:${this.ALLOWED_TAGS.join('|')})\b)[^>]*>`,
       'gi'
     );
     sanitized = sanitized.replace(allowedTagsRegex, '');
@@ -117,7 +117,7 @@ export class HtmlSanitizer {
 // SQL injection prevention
 export class SqlSanitizer {
   private static readonly SQL_INJECTION_PATTERNS = [
-    /('|(\-\-)|(;)|(\||\|)|(\*|\*))/gi,
+    /('|(--)|(;)|(\||\|)|(\*|\*))/gi,
     /(exec(\s|\+)+(s|x)p\w+)/gi,
     /union[\s\w]*select/gi,
     /select[\s\w]*from/gi,
@@ -290,11 +290,11 @@ export class MediaValidator {
       const url = new URL(urlOrFilename);
       const pathname = url.pathname;
       const match = pathname.match(/\.([a-zA-Z0-9]+)$/);
-      return match ? match[1].toLowerCase() : null;
+      return match ? match[1]!.toLowerCase() : null;
     } catch {
       // Not a URL, try as filename
       const match = urlOrFilename.match(/\.([a-zA-Z0-9]+)$/);
-      return match ? match[1].toLowerCase() : null;
+      return match ? match[1]!.toLowerCase() : null;
     }
   }
 
@@ -328,7 +328,7 @@ export class MediaValidator {
 
     if (!mimes) return null;
 
-    const mime = mimes[0];
+    const mime = mimes[0]!;
     if (this.ALLOWED_IMAGE_TYPES.includes(mime)) return 'image';
     if (this.ALLOWED_VIDEO_TYPES.includes(mime)) return 'video';
     if (this.ALLOWED_AUDIO_TYPES.includes(mime)) return 'audio';
@@ -404,6 +404,8 @@ export class InputSanitizer {
 
     return input
       .slice(0, maxLength)
+      // Os caracteres de controle são de propósito: é o que esta linha remove.
+      // eslint-disable-next-line no-control-regex
       .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '') // Remove control characters
       .trim();
   }
@@ -428,7 +430,7 @@ export class InputSanitizer {
       // Remove tags HTML inteiras primeiro: sem isso, '<script>' vira 'script'
       // e acaba grudado no local part (test<script>@x.example -> testscript@x.example).
       .replace(/<[^>]*>/g, '')
-      .replace(/[^a-z0-9@._\-]/g, '') // Keep only valid email characters
+      .replace(/[^a-z0-9@._-]/g, '') // Keep only valid email characters
       .trim();
   }
 }

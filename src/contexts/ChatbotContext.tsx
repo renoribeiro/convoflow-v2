@@ -1,13 +1,13 @@
 
 import React, { createContext, useContext, ReactNode } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { useChatbots, useChatbotSettings, useChatbotAnalytics } from '@/hooks/useChatbots';
-import type { Chatbot, ChatbotSettings, ChatbotInteraction } from '@/types/chatbot.types';
+import { useChatbots, useChatbotSettings, useChatbotAnalytics, type ConfiguracaoDoChatbotLegada } from '@/hooks/useChatbots';
+import type { Chatbot, ChatbotInteraction } from '@/types/chatbot.types';
 
 interface ChatbotContextType {
   chatbots: Chatbot[];
   interactions: ChatbotInteraction[];
-  settings: ChatbotSettings;
+  settings: ConfiguracaoDoChatbotLegada;
   isLoading: boolean;
   
   // Chatbot operations
@@ -18,7 +18,7 @@ interface ChatbotContextType {
   toggleChatbotStatus: (id: string, isActive: boolean) => void;
   
   // Settings operations
-  updateSettings: (settings: Partial<ChatbotSettings>) => void;
+  updateSettings: (settings: Partial<ConfiguracaoDoChatbotLegada>) => void;
   
   // Analytics operations
   getChatbotAnalytics: (id: string) => Promise<any>;
@@ -120,7 +120,7 @@ export const ChatbotProvider = ({ children }: { children: ReactNode }) => {
     toggleChatbotStatusMutation({ id, isActive });
   };
 
-  const updateSettings = (newSettings: Partial<ChatbotSettings>) => {
+  const updateSettings = (newSettings: Partial<ConfiguracaoDoChatbotLegada>) => {
     updateSettingsMutation(newSettings);
   };
 

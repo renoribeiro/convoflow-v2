@@ -86,7 +86,7 @@ export class WahaProvider implements IWhatsAppProvider {
     ): Promise<any> {
         const { caption, mediaType, fileName } = options;
 
-        const endpointMap: Record<string, string> = {
+        const endpointMap: Record<typeof mediaType, string> = {
             image: '/api/sendImage',
             video: '/api/sendVideo',
             document: '/api/sendFile',

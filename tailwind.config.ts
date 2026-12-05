@@ -29,6 +29,11 @@ export default {
 		"./app/**/*.{ts,tsx}",
 		"./src/**/*.{ts,tsx}",
 	],
+	// Faxina dos erros, lote 12 (05/12/2026): três telas sem uso foram apagadas
+	// (AdvancedSettings, SystemMonitor, ChatbotsList) e eram as únicas com estas
+	// classes. Ficam aqui para o CSS do site sair idêntico. Tirar daqui é decisão
+	// separada (docs/FAXINA_ERROS.md, lista de decisões).
+	safelist: ["grid-cols-6", "bg-destructive/20", "xl:grid-cols-3"],
 	prefix: "",
 	theme: {
 		container: {

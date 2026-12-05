@@ -2,8 +2,48 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useTenant } from '@/contexts/TenantContext';
-import type { Chatbot, ChatbotSettings } from '@/types/chatbot.types';
+import type { Chatbot } from '@/types/chatbot.types';
+import type { Json, TablesInsert } from '@/integrations/supabase/types';
 import { logger } from '@/lib/logger';
+
+/**
+ * O formato que este hook monta de fato: o modelo antigo do chatbot (uma
+ * resposta por palavra chave), de antes dos fluxos. Não é o `Chatbot` de
+ * `@/types/chatbot.types`, que descreve gatilhos e respostas em lista. Nenhuma
+ * tela montada lê esses campos (ChatbotsList, ChatbotTester e ChatbotAnalytics
+ * não entram no site), então o hook continua entregando este formato com o
+ * nome `Chatbot`: a conversão abaixo é só de tipo. A troca de verdade está na
+ * lista de decisões de `docs/FAXINA_ERROS.md`.
+ */
+type ChatbotLegado = {
+  id: string;
+  name: string;
+  description: string;
+  type: 'keyword';
+  isActive: boolean;
+  triggers: { keywords: string[]; conditions: Json };
+  responses: { messages: { type: string; content: string; mediaUrl?: string | null }[] };
+  flow: { steps: unknown[]; conditions: unknown[] };
+  whatsappInstanceId?: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  version: number;
+  analytics: {
+    totalInteractions: number;
+    successRate: number;
+    averageResponseTime: number;
+    lastInteraction: string | null;
+  };
+};
+
+/** O que o hook lê e grava em `tenants.settings.chatbot` (modelo antigo, ver acima). */
+export type ConfiguracaoDoChatbotLegada = {
+  autoResponse: boolean;
+  responseDelay: number;
+  maxInteractionsPerDay: number;
+  enableAnalytics: boolean;
+  fallbackMessage: string;
+};
 
 // Transform database chatbot to frontend format
 const transformChatbot = (dbChatbot: any): Chatbot => {
@@ -38,11 +78,11 @@ const transformChatbot = (dbChatbot: any): Chatbot => {
       averageResponseTime: 0,
       lastInteraction: null
     }
-  };
+  } satisfies ChatbotLegado as unknown as Chatbot;
 };
 
 // Transform frontend chatbot to database format
-const transformToDatabase = (chatbot: Partial<Chatbot>) => {
+const transformToDatabase = (chatbot: Partial<ChatbotLegado>) => {
   return {
     name: chatbot.name,
     description: chatbot.description,
@@ -101,13 +141,13 @@ export const useChatbots = () => {
       }
 
       const dbData = {
-        ...transformToDatabase(chatbotData),
+        ...transformToDatabase(chatbotData as unknown as Partial<ChatbotLegado>),
         tenant_id: tenant.id
       };
 
       const { data, error } = await supabase
         .from('chatbots')
-        .insert(dbData)
+        .insert(dbData as TablesInsert<'chatbots'>)
         .select()
         .single();
 
@@ -138,7 +178,7 @@ export const useChatbots = () => {
   // Mutation to update a chatbot
   const updateChatbot = useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Chatbot> & { id: string }) => {
-      const dbData = transformToDatabase(updates);
+      const dbData = transformToDatabase(updates as unknown as Partial<ChatbotLegado>);
 
       const { data, error } = await supabase
         .from('chatbots')
@@ -245,7 +285,7 @@ export const useChatbots = () => {
       }
 
       const duplicatedData = {
-        ...transformToDatabase(originalChatbot),
+        ...transformToDatabase(originalChatbot as unknown as Partial<ChatbotLegado>),
         name: `${originalChatbot.name} (Cópia)`,
         tenant_id: tenant.id,
         is_active: false // Start duplicated chatbot as inactive
@@ -359,7 +399,7 @@ export const useChatbotSettings = () => {
     error
   } = useQuery({
     queryKey: ['chatbot-settings', tenant?.id],
-    queryFn: async (): Promise<ChatbotSettings> => {
+    queryFn: async (): Promise<ConfiguracaoDoChatbotLegada> => {
       if (!tenant?.id) {
         throw new Error('Tenant ID is required');
       }
@@ -391,7 +431,7 @@ export const useChatbotSettings = () => {
   });
 
   const updateSettings = useMutation({
-    mutationFn: async (newSettings: Partial<ChatbotSettings>) => {
+    mutationFn: async (newSettings: Partial<ConfiguracaoDoChatbotLegada>) => {
       if (!tenant?.id) {
         throw new Error('Tenant ID is required');
       }

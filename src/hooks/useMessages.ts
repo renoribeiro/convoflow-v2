@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useTenant } from '@/contexts/TenantContext';
+import type { TablesInsert } from '@/integrations/supabase/types';
 
 interface Message {
   id: string;
@@ -195,7 +196,9 @@ export const useSendMessage = () => {
           ...messageData,
           tenant_id: tenant.id,
           created_at: new Date().toISOString()
-        })
+          // `metadata` e `ad_referral` são objetos JSON montados aqui; o tipo
+          // `Record<string, unknown>` só não é reconhecido como `Json`.
+        } as TablesInsert<'messages'>)
         .select()
         .single();
 

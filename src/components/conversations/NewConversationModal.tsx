@@ -17,6 +17,7 @@ import { useMetaTemplates } from '@/hooks/useMetaTemplates';
 import { useToast } from '@/hooks/use-toast';
 import { useTenant } from '@/contexts/TenantContext';
 import { supabase } from '@/integrations/supabase/client';
+import type { TablesInsert } from '@/integrations/supabase/types';
 import { logger } from '@/lib/logger';
 import { WhatsAppAdapterError, type SendResult } from '@/services/whatsapp';
 import {
@@ -228,7 +229,8 @@ export const NewConversationModal = ({ onConversationCreated, icone = false, noV
         tenant_id: tenant!.id,
         whatsapp_instance_id: selecionada!.row.id,
         last_interaction_at: new Date().toISOString(),
-      })
+        // `external_id` é preenchido pelo gatilho trg_contacts_set_external_id.
+      } as TablesInsert<'contacts'>)
       .select('id')
       .single();
     if (!error && data) return data.id;

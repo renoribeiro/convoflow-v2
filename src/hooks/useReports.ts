@@ -286,7 +286,9 @@ export function useCreateReportSchedule() {
   const { tenant } = useTenant();
   
   return useMutation({
-    mutationFn: async (scheduleData: Partial<ReportSchedule>) => {
+    // `name` e `cron_expression` são obrigatórios no banco; a janela de
+    // agendamento (SchedulePayload) sempre manda os dois.
+    mutationFn: async (scheduleData: Partial<ReportSchedule> & Pick<ReportSchedule, 'name' | 'cron_expression'>) => {
       if (!tenant?.id) throw new Error(CONTA_NAO_CARREGADA);
 
       const { data, error } = await supabase

@@ -202,7 +202,7 @@ export function matchOption(
 
   const asIndex = Number(t);
   if (Number.isInteger(asIndex) && asIndex >= 1 && asIndex <= options.length) {
-    return options[asIndex - 1];
+    return options[asIndex - 1]!;
   }
   return (
     options.find(
@@ -236,7 +236,7 @@ export function resolveNextNodeId(
   );
   if (byDefault) return byDefault.target_node_id;
 
-  return outgoing.length === 1 ? outgoing[0].target_node_id : null;
+  return outgoing.length === 1 ? outgoing[0]!.target_node_id : null;
 }
 
 /** A node type that pauses the flow waiting for user input. */
@@ -324,7 +324,7 @@ export function isOutOfHours(
     6: null,
   };
 
-  const schedule =
+  const schedule: Record<string, { start: string; end: string } | null> =
     (bh.schedule as Record<string, { start: string; end: string } | null> | undefined) ??
     DEFAULT_SCHEDULE;
 
@@ -660,7 +660,7 @@ export async function processChatbotMessage(
     .eq('tenant_id', tenant_id)
     .eq('is_active', true)
     .eq('is_published', true)
-    .eq('builder_version', 2) as Promise<{ data: ChatbotRow[] | null; error: unknown }>);
+    .eq('builder_version', 2) as unknown as Promise<{ data: ChatbotRow[] | null; error: unknown }>);
 
   if (botsErr || !chatbots?.length) {
     logger.info('No active v2 chatbots for tenant', { tenant_id });
@@ -691,7 +691,7 @@ export async function processChatbotMessage(
     .eq('contact_id', contact_id)
     .eq('tenant_id', tenant_id)
     .eq('direction', 'inbound')
-    .limit(2) as Promise<{ data: { id: string }[] | null; error: unknown }>);
+    .limit(2) as unknown as Promise<{ data: { id: string }[] | null; error: unknown }>);
   // If msgCountRow has 2+ rows the current message was already persisted, so
   // priorInboundCount >= 1 means it's not first contact.
   const priorInboundCount = Math.max(0, (msgCountRow?.length ?? 0) - 1);
@@ -716,7 +716,7 @@ export async function processChatbotMessage(
       .from('chatbot_triggers')
       .select('*')
       .eq('chatbot_id', bot.id)
-      .eq('is_active', true) as Promise<{ data: TriggerRow[] | null; error: unknown }>);
+      .eq('is_active', true) as unknown as Promise<{ data: TriggerRow[] | null; error: unknown }>);
 
     if (!triggers?.length) continue;
 
@@ -849,7 +849,7 @@ async function handleSessionReply(
   const { data: edges } = await (supabase
     .from('chatbot_edges')
     .select('id, chatbot_id, source_node_id, target_node_id, source_handle')
-    .eq('chatbot_id', session.chatbot_id) as Promise<{ data: ChatbotEdge[] | null; error: unknown }>);
+    .eq('chatbot_id', session.chatbot_id) as unknown as Promise<{ data: ChatbotEdge[] | null; error: unknown }>);
 
   const allEdges = edges ?? [];
 
@@ -1003,12 +1003,12 @@ async function continueFlow(
   const { data: nodes } = await (supabase
     .from('chatbot_nodes')
     .select('id, chatbot_id, tenant_id, node_type, position_x, position_y, data')
-    .eq('chatbot_id', session.chatbot_id) as Promise<{ data: ChatbotNode[] | null; error: unknown }>);
+    .eq('chatbot_id', session.chatbot_id) as unknown as Promise<{ data: ChatbotNode[] | null; error: unknown }>);
 
   const { data: edges } = await (supabase
     .from('chatbot_edges')
     .select('id, chatbot_id, source_node_id, target_node_id, source_handle')
-    .eq('chatbot_id', session.chatbot_id) as Promise<{ data: ChatbotEdge[] | null; error: unknown }>);
+    .eq('chatbot_id', session.chatbot_id) as unknown as Promise<{ data: ChatbotEdge[] | null; error: unknown }>);
 
   const nodeMap = new Map<string, ChatbotNode>(
     (nodes ?? []).map((n) => [n.id, n]),
@@ -1349,7 +1349,7 @@ export async function sendBotMessage(
     // ('official') provider it resolves the access token from Vault via the
     // get_instance_meta_token RPC. The token is NOT in connection_config.
     const { ProviderFactory } = await import('./provider-factory.ts');
-    const provider = await ProviderFactory.getProvider(instance, supabase as unknown as Parameters<typeof ProviderFactory.getProvider>[1]);
+    const provider = await ProviderFactory.getProvider(instance as Parameters<typeof ProviderFactory.getProvider>[0], supabase as unknown as Parameters<typeof ProviderFactory.getProvider>[1]);
     await provider.sendMessage(input.phone, text);
   } catch (err) {
     logger.error('Failed to send bot message via provider', {

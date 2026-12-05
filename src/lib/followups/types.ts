@@ -22,7 +22,8 @@ export type IndividualFollowup = IndividualFollowupRow & {
   /** Status efetivo (overdue calculado) — espelha public.v_followups. */
   effective_status?: FollowupStatus;
 };
-export type CreateFollowupData = TablesInsert<'individual_followups'>;
+/** `tenant_id` fica de fora: quem põe é `createFollowup`, com a Loja aberta. */
+export type CreateFollowupData = Omit<TablesInsert<'individual_followups'>, 'tenant_id'>;
 export type UpdateFollowupData = TablesUpdate<'individual_followups'>;
 
 export interface FollowupStats {

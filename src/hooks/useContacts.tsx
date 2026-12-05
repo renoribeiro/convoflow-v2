@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import type { TablesInsert } from '@/integrations/supabase/types';
 import { useToast } from '@/hooks/use-toast';
 import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
 
@@ -83,7 +84,8 @@ export function useContacts() {
     try {
       const { data, error } = await supabase
         .from('contacts')
-        .insert([contactData])
+        // `external_id` é preenchido pelo gatilho trg_contacts_set_external_id.
+        .insert([contactData] as TablesInsert<'contacts'>[])
         .select()
         .single();
 

@@ -39,7 +39,10 @@ export type TipoDeDestaque = 'negrito' | 'italico' | 'riscado';
 export type TrechoFormatado =
   | { tipo: 'texto'; texto: string }
   | { tipo: TipoDeDestaque; filhos: TrechoFormatado[] }
-  | { tipo: 'mono' | 'codigo'; texto: string };
+  // Um membro para cada tipo: com 'mono' | 'codigo' juntos, o TypeScript não
+  // conseguia separar os casos depois de `t.tipo === 'codigo'`.
+  | { tipo: 'mono'; texto: string }
+  | { tipo: 'codigo'; texto: string };
 
 export type LinhaFormatada =
   | { tipo: 'paragrafo' | 'citacao' | 'item'; trechos: TrechoFormatado[] }

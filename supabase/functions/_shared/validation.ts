@@ -32,7 +32,7 @@ export function validatePhoneNumber(phone: string): ValidationResult<string> {
     return { success: false, error: 'Phone number is required' };
   }
   
-  const cleaned = phone.replace(/\s+/g, '').replace(/[()\-]/g, '');
+  const cleaned = phone.replace(/\s+/g, '').replace(/[()-]/g, '');
   
   if (!ValidationSchemas.phoneNumber.pattern.test(cleaned)) {
     return { success: false, error: ValidationSchemas.phoneNumber.message };
