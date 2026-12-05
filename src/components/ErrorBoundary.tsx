@@ -36,7 +36,7 @@ class ErrorBoundary extends Component<Props, State> {
     };
   }
 
-  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+  override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     const { onError, level = 'component' } = this.props;
 
     // Add breadcrumb for debugging
@@ -96,7 +96,7 @@ class ErrorBoundary extends Component<Props, State> {
     window.location.href = '/';
   };
 
-  render() {
+  override render() {
     if (this.state.hasError) {
       const { fallback, showDetails = false, level = 'component' } = this.props;
       const { error, errorInfo, errorId } = this.state;

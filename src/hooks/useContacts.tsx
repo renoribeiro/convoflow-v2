@@ -27,12 +27,12 @@ export interface Contact {
   updated_at: string;
   stage?: {
     name: string;
-    color: string;
-  };
+    color: string | null;
+  } | null;
   source?: {
     name: string;
     type: string;
-  };
+  } | null;
   tags?: Array<{
     id: string;
     name: string;

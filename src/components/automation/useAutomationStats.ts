@@ -27,7 +27,7 @@ export function useAutomationStats() {
 
   const byFlow = useMemo(() => {
     const map = new Map<string, FlowStat>();
-    for (const r of rows as { flow_id: string; status: string; started_at: string }[]) {
+    for (const r of rows as unknown as { flow_id: string; status: string; started_at: string }[]) {
       if (!r.flow_id) continue;
       const cur = map.get(r.flow_id) ?? { ...EMPTY };
       cur.executions++;

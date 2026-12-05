@@ -29,7 +29,7 @@ export const EtiquetasManagerSheet = ({ open, onOpenChange }: EtiquetasManagerSh
   const { tags, isLoading, createTag, updateTag, deleteTag } = useTags();
 
   const [name, setName] = useState('');
-  const [color, setColor] = useState<string>(TAG_COLORS[0]);
+  const [color, setColor] = useState<string>(TAG_COLORS[0]!);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Tag | null>(null);
 
@@ -38,7 +38,7 @@ export const EtiquetasManagerSheet = ({ open, onOpenChange }: EtiquetasManagerSh
 
   const resetForm = () => {
     setName('');
-    setColor(TAG_COLORS[0]);
+    setColor(TAG_COLORS[0]!);
     setEditingId(null);
   };
 

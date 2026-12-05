@@ -79,7 +79,7 @@ const TransferAgentPanel: React.FC<Props> = ({ data, onChange }) => {
     order: { column: 'first_name', ascending: true },
     enabled: !!tenant?.id,
   });
-  const profiles = eligible as EligibleProfile[];
+  const profiles = eligible as unknown as EligibleProfile[];
 
   const storedId = data.assign_to === 'specific_user' ? data.user_id ?? null : null;
   const storedIsEligible = useMemo(
@@ -98,8 +98,8 @@ const TransferAgentPanel: React.FC<Props> = ({ data, onChange }) => {
     enabled: lookupStored,
     silent: true,
   });
-  const stored = (storedRows as StoredProfile[]).find((p) => p.tenant_id === tenant?.id)
-    ?? (storedRows as StoredProfile[])[0];
+  const stored = (storedRows as unknown as StoredProfile[]).find((p) => p.tenant_id === tenant?.id)
+    ?? (storedRows as unknown as StoredProfile[])[0];
   const storedUnavailable = lookupStored;
 
   const validate = (d: TransferAgentNodeData) => {

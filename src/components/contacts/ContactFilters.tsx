@@ -9,6 +9,14 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { X, Search } from 'lucide-react';
 import { useSupabaseQuery } from '@/hooks/useSupabaseQuery';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { Tables } from '@/integrations/supabase/types';
+
+// As linhas dos selects abaixo, conferidas coluna por coluna com o banco de
+// produção. O select é texto livre, então o tipo vem daqui.
+type EtapaDaLista = Pick<Tables<'funnel_stages'>, 'id' | 'name' | 'color'>;
+type OrigemDaLista = Pick<Tables<'lead_sources'>, 'id' | 'name'>;
+type EtiquetaDaLista = Pick<Tables<'tags'>, 'id' | 'name' | 'color'>;
 
 interface ContactFiltersProps {
   filters: {
@@ -31,14 +39,14 @@ export const ContactFilters = ({ filters, onFiltersChange, searchByHandle = fals
     select: 'id, name, color',
     orderBy: [{ column: 'order', ascending: true }],
     staleTime: 5 * 60 * 1000 // 5 minutos
-  });
+  }) as unknown as UseQueryResult<EtapaDaLista[]>;
 
   const { data: sourcesData = [], isLoading: sourcesLoading } = useSupabaseQuery({
     table: 'lead_sources',
     queryKey: ['lead-sources'],
     select: 'id, name',
     staleTime: 5 * 60 * 1000
-  });
+  }) as unknown as UseQueryResult<OrigemDaLista[]>;
 
   const { data: tagsData = [], isLoading: tagsLoading } = useSupabaseQuery({
     table: 'tags',
@@ -46,7 +54,7 @@ export const ContactFilters = ({ filters, onFiltersChange, searchByHandle = fals
     select: 'id, name, color',
     orderBy: [{ column: 'name', ascending: true }],
     staleTime: 5 * 60 * 1000
-  });
+  }) as unknown as UseQueryResult<EtiquetaDaLista[]>;
 
   // Processar dados para obter valores únicos
   const sources = sourcesData || [];
@@ -160,7 +168,7 @@ export const ContactFilters = ({ filters, onFiltersChange, searchByHandle = fals
                 {filters.tags.map((tagId) => {
                   const tag = availableTags.find(t => t.id === tagId);
                   return tag ? (
-                    <Badge key={tagId} variant="default" className="text-xs" style={{ backgroundColor: tag.color }}>
+                    <Badge key={tagId} variant="default" className="text-xs" style={{ backgroundColor: tag.color! }}>
                       {tag.name}
                       <button onClick={() => removeTag(tagId)} className="ml-1">
                         <X className="w-3 h-3" />
@@ -176,7 +184,7 @@ export const ContactFilters = ({ filters, onFiltersChange, searchByHandle = fals
                     variant="outline"
                     className={`text-xs cursor-pointer hover:bg-muted ${CLASSE_DA_TINTA}`}
                     onClick={() => addTag(tag.id)}
-                    style={{ borderColor: tag.color, ...estiloDaTinta(tag.color) }}
+                    style={{ borderColor: tag.color!, ...estiloDaTinta(tag.color) }}
                   >
                     {tag.name}
                   </Badge>

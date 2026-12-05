@@ -73,7 +73,7 @@ export function acharLinks(texto: string): Array<{ inicio: number; fim: number }
   while ((m = LINK.exec(texto)) !== null) {
     const antes = texto.slice(0, m.index);
     let fim = m.index + m[0].length;
-    while (fim > m.index && SINAIS.includes(texto[fim - 1]) && antes.includes(texto[fim - 1])) fim--;
+    while (fim > m.index && SINAIS.includes(texto[fim - 1]!) && antes.includes(texto[fim - 1]!)) fim--;
     // "https://" sozinho, depois de tirar os sinais, não é link.
     if (/^https?:\/\/.+/.test(texto.slice(m.index, fim))) achados.push({ inicio: m.index, fim });
   }
@@ -132,7 +132,7 @@ function lerTrechos(l: Leitura, inicio: number, fim: number): TrechoFormatado[] 
 
   let i = inicio;
   while (i < fim) {
-    const c = l.texto[i];
+    const c = l.texto[i]!;
 
     if (c === '`' && l.texto.startsWith(TRIPLA, i) && i + 3 < fim && podeAbrir(l, i, 3)) {
       const j = acharFechamento(l, i, TRIPLA, fim);
@@ -177,7 +177,7 @@ function lerTrechos(l: Leitura, inicio: number, fim: number): TrechoFormatado[] 
 /** Corta os trechos nas quebras de linha (um ``` de várias linhas vira um pedaço por linha). */
 function quebrarEmLinhas(trechos: TrechoFormatado[]): TrechoFormatado[][] {
   const linhas: TrechoFormatado[][] = [[]];
-  const atual = () => linhas[linhas.length - 1];
+  const atual = () => linhas[linhas.length - 1]!;
 
   for (const t of trechos) {
     if (t.tipo === 'texto' || t.tipo === 'mono' || t.tipo === 'codigo') {
@@ -214,7 +214,7 @@ function tipoDaLinha(trechos: TrechoFormatado[]): LinhaFormatada {
   if (CITACAO.test(primeiro.texto)) return { tipo: 'citacao', trechos: semPrefixo(2) };
   if (ITEM.test(primeiro.texto)) return { tipo: 'item', trechos: semPrefixo(2) };
   const n = NUMERADO.exec(primeiro.texto);
-  if (n) return { tipo: 'numerado', numero: n[1], trechos: semPrefixo(n[0].length) };
+  if (n) return { tipo: 'numerado', numero: n[1]!, trechos: semPrefixo(n[0].length) };
   return { tipo: 'paragrafo', trechos };
 }
 

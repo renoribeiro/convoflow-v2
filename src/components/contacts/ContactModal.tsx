@@ -21,12 +21,25 @@ import { instagramHandle } from '@/lib/instagram/contactProfile';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { useQueryClient } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { Tables } from '@/integrations/supabase/types';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
 import { toast } from 'sonner';
 import { TAG_PALETTE } from '@/lib/cores/paletaDeEtiquetas';
 import { diferencaDeEtiquetas } from '@/lib/etiquetas/diferencaDeEtiquetas';
 import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
+
+// As linhas dos selects abaixo, conferidas coluna por coluna com o banco de
+// produção. O select é texto livre, então o tipo vem daqui.
+type EtapaDaLista = Pick<Tables<'funnel_stages'>, 'id' | 'name' | 'color'>;
+type OrigemDaLista = Pick<Tables<'lead_sources'>, 'id' | 'name'>;
+type EtiquetaDaLista = Pick<Tables<'tags'>, 'id' | 'name' | 'color'>;
+// O contato com a etapa e as etiquetas (contact_tags.tag_id é NOT NULL com FK).
+type ContatoDoModal = Tables<'contacts'> & {
+  stage: Pick<Tables<'funnel_stages'>, 'id' | 'name' | 'color'> | null;
+  contact_tags: { tag_id: string; tags: Pick<Tables<'tags'>, 'id' | 'name' | 'color'> }[];
+};
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -130,7 +143,7 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
     `,
     filters: contactId ? [{ column: 'id', operator: 'eq', value: contactId }] : [],
     enabled: !!contactId && isOpen,
-  });
+  }) as unknown as UseQueryResult<ContatoDoModal[]>;
 
   const contact = contactData?.[0];
   // As etiquetas que o contato tem agora: a comparação do salvar parte daqui.
@@ -151,7 +164,7 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
     select: 'id, name, color',
     orderBy: [{ column: 'order', ascending: true }],
     enabled: isOpen,
-  });
+  }) as unknown as UseQueryResult<EtapaDaLista[]>;
 
   // Query para buscar fontes de lead
   const { data: leadSources = [], isLoading: leadSourcesLoading } = useSupabaseQuery({
@@ -160,7 +173,7 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
     select: 'id, name',
     orderBy: [{ column: 'name', ascending: true }],
     enabled: isOpen,
-  });
+  }) as unknown as UseQueryResult<OrigemDaLista[]>;
 
   // Query para buscar todas as tags
   const { data: allTags = [], isLoading: tagsLoading } = useSupabaseQuery({
@@ -169,7 +182,7 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
     select: 'id, name, color',
     orderBy: [{ column: 'name', ascending: true }],
     enabled: isOpen,
-  });
+  }) as unknown as UseQueryResult<EtiquetaDaLista[]>;
 
   // Mutation para criar/atualizar contato. Sem inputSchema: o formulário já
   // validou, e o payload leva NULL em campo vazio, que os schemas de entidade
@@ -495,7 +508,7 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
                       {stages.map((stage) => (
                         <SelectItem key={stage.id} value={stage.id.toString()}>
                           <div className="flex items-center gap-2">
-                            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: stage.color }} />
+                            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: stage.color! }} />
                             {stage.name}
                           </div>
                         </SelectItem>
@@ -551,7 +564,7 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
                             key={tagId}
                             variant="secondary"
                             className={`flex items-center gap-1 px-2 py-1 ${CLASSE_DA_TINTA}`}
-                            style={{ backgroundColor: tag.color + '20', borderColor: tag.color, ...estiloDaTinta(tag.color) }}
+                            style={{ backgroundColor: tag.color + '20', borderColor: tag.color!, ...estiloDaTinta(tag.color) }}
                           >
                             {nomeDaEtiqueta}
                             <button
@@ -586,7 +599,7 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
                             <div className="flex items-center gap-2">
                               <div 
                                 className="w-3 h-3 rounded-full" 
-                                style={{ backgroundColor: tag.color }}
+                                style={{ backgroundColor: tag.color! }}
                               />
                               {tag.name}
                             </div>

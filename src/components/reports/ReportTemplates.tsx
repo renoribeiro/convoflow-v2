@@ -16,7 +16,7 @@ import { ViewTemplateModal } from './ViewTemplateModal';
 import { DeleteConfirmationModal } from './DeleteConfirmationModal';
 
 // Mapeamento de ícones por tipo de relatório
-const getIconByType = (type: string) => {
+const getIconByType = (type: string | null) => {
   switch (type) {
     case 'chart': return BarChart3;
     case 'table': return FileText;
@@ -26,8 +26,11 @@ const getIconByType = (type: string) => {
   }
 };
 
+// O que a tela lê de report_templates.config (coluna jsonb).
+type ConfigDoModelo = { sections?: { title?: string }[] };
+
 // Mapeamento de cores por categoria
-const getColorByCategory = (category: string) => {
+const getColorByCategory = (category: string | null) => {
   switch (category?.toLowerCase()) {
     case 'performance': return 'bg-info/10 text-info';
     case 'financial':
@@ -250,7 +253,7 @@ export const ReportTemplates = ({ onCriar }: ReportTemplatesProps = {}) => {
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Criado em:</span>
                       <span className="font-medium">
-                        {new Date(template.created_at).toLocaleDateString('pt-BR')}
+                        {new Date(template.created_at!).toLocaleDateString('pt-BR')}
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
@@ -259,18 +262,18 @@ export const ReportTemplates = ({ onCriar }: ReportTemplatesProps = {}) => {
                     </div>
                   </div>
 
-                  {template.config?.sections && (
+                  {(template.config as ConfigDoModelo | null)?.sections && (
                     <div className="space-y-2">
                       <p className="text-sm font-medium">Seções configuradas:</p>
                       <div className="flex flex-wrap gap-1">
-                        {template.config.sections.slice(0, 3).map((section: any, index: number) => (
+                        {(template.config as ConfigDoModelo).sections!.slice(0, 3).map((section: any, index: number) => (
                           <Badge key={index} variant="secondary" className="text-xs">
                             {section.title}
                           </Badge>
                         ))}
-                        {template.config.sections.length > 3 && (
+                        {(template.config as ConfigDoModelo).sections!.length > 3 && (
                           <Badge variant="secondary" className="text-xs">
-                            +{template.config.sections.length - 3} mais
+                            +{(template.config as ConfigDoModelo).sections!.length - 3} mais
                           </Badge>
                         )}
                       </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -73,7 +74,9 @@ const Automation = () => {
     table: 'automation_flows',
     queryKey: ['automation-flows'],
     select: 'id, name, description, active, trigger_type, trigger_config, steps, created_at, updated_at',
-  });
+    // O select é texto livre: o tipo da linha vem da interface acima, conferida
+    // coluna por coluna com o banco de produção.
+  }) as unknown as UseQueryResult<AutomationFlow[]>;
 
   const deleteFlowMutation = useSupabaseMutation({ table: 'automation_flows', operation: 'delete', invalidateQueries: [['automation-flows']], successMessage: 'Automação excluída com sucesso!' });
   const toggleFlowMutation = useSupabaseMutation({ table: 'automation_flows', operation: 'update', invalidateQueries: [['automation-flows']], successMessage: 'Situação da automação atualizado!' });

@@ -559,7 +559,7 @@ export const useConversations = ({
       const conversations = data || [];
       const hasMore = conversations.length === pageSize;
       const nextCursor = hasMore && conversations.length > 0
-        ? conversations[conversations.length - 1].last_message_at
+        ? conversations[conversations.length - 1]!.last_message_at
         : undefined;
 
       // A prévia vem desnormalizada na própria linha da conversa: nenhuma query
@@ -625,7 +625,7 @@ export const useConversations = ({
       const paginasCarregadas = query.state.data?.pages.length ?? 1;
       return 1000 * 30 * Math.max(1, paginasCarregadas);
     },
-    initialPageParam: null
+    initialPageParam: null as string | null
   });
 };
 

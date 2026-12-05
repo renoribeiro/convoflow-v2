@@ -90,7 +90,7 @@ export function useFollowupMutations(): UseFollowupMutationsReturn {
         .from('individual_followups')
         .update(data)
         .eq('id', id)
-        .eq('tenant_id', tenant?.id)
+        .eq('tenant_id', tenant?.id as string)
 
       if (updateError) throw updateError
       await refreshFollowups()
@@ -109,7 +109,7 @@ export function useFollowupMutations(): UseFollowupMutationsReturn {
         .from('individual_followups')
         .delete()
         .eq('id', id)
-        .eq('tenant_id', tenant?.id)
+        .eq('tenant_id', tenant?.id as string)
 
       if (deleteError) throw deleteError
       await refreshFollowups()

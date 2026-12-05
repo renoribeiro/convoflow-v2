@@ -29,7 +29,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
     
     followups.forEach(followup => {
       if (followup.scheduled_at) {
-        const dateKey = followup.scheduled_at.split('T')[0];
+        const dateKey = followup.scheduled_at.split('T')[0]!;
         if (!grouped[dateKey]) {
           grouped[dateKey] = [];
         }
@@ -56,7 +56,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
       days.push({
         date: prevDate,
         isCurrentMonth: false,
-        dateString: prevDate.toISOString().split('T')[0]
+        dateString: prevDate.toISOString().split('T')[0]!
       });
     }
     
@@ -66,7 +66,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
       days.push({
         date: currentDateObj,
         isCurrentMonth: true,
-        dateString: currentDateObj.toISOString().split('T')[0]
+        dateString: currentDateObj.toISOString().split('T')[0]!
       });
     }
     
@@ -87,7 +87,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
 
   const goToToday = () => {
     setCurrentDate(new Date());
-    setSelectedDate(new Date().toISOString().split('T')[0]);
+    setSelectedDate(new Date().toISOString().split('T')[0]!);
   };
 
   const getPriorityColor = (priority: string) => {

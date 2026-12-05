@@ -5,6 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useSupabaseQuerySingle } from '@/hooks/useSupabaseQuery';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { Tables } from '@/integrations/supabase/types';
 import { useSupabaseMutation } from '@/hooks/useSupabaseMutation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
@@ -30,7 +32,8 @@ export function ProfileSettings() {
     select: '*',
     filters: [{ column: 'user_id', operator: 'eq', value: user?.id }],
     enabled: !!user?.id,
-  });
+    // select '*': a linha inteira de profiles, conferida com o banco.
+  }) as unknown as UseQueryResult<Tables<'profiles'>>;
 
   // Mutação para atualizar perfil
   const updateProfileMutation = useSupabaseMutation({

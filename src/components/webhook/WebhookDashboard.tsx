@@ -76,8 +76,8 @@ export function WebhookDashboard() {
       if (error) throw error;
 
       const totalEvents = data.length;
-      const successEvents = data.filter(log => log.http_status >= 200 && log.http_status < 300).length;
-      const errorEvents = data.filter(log => log.http_status >= 400).length;
+      const successEvents = data.filter(log => log.http_status! >= 200 && log.http_status! < 300).length;
+      const errorEvents = data.filter(log => log.http_status! >= 400).length;
       const eventsLastHour = data.filter(log => 
         new Date(log.created_at) > new Date(Date.now() - 60 * 60 * 1000)
       ).length;
@@ -108,7 +108,7 @@ export function WebhookDashboard() {
         .limit(50);
 
       if (error) throw error;
-      setLogs(data || []);
+      setLogs((data || []) as WebhookLog[]);
     } catch (error) {
       logger.error('Erro ao carregar os últimos avisos', { error: error instanceof Error ? error.message : String(error) });
       toast.error('Não foi possível carregar os últimos avisos. Recarregue a página.');
@@ -142,7 +142,7 @@ export function WebhookDashboard() {
         const instance = instanceMap.get(instanceName)!;
         instance.event_count++;
         
-        if (log.http_status >= 400) {
+        if (log.http_status! >= 400) {
           instance.error_count++;
         }
         

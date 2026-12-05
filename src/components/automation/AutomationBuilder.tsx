@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useSupabaseQuery } from '@/hooks/useSupabaseQuery';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { Tables } from '@/integrations/supabase/types';
 import { useQuickReplies } from '@/hooks/useQuickReplies';
 import { useSupabaseMutation } from '@/hooks/useSupabaseMutation';
 import { useToast } from '@/hooks/use-toast';
@@ -153,7 +155,8 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
     table: 'funnel_stages',
     queryKey: ['funnel-stages'],
     select: 'id, name, color',
-  });
+    // Select de texto livre: a linha vem de Tables<>, conferida com o banco.
+  }) as unknown as UseQueryResult<Pick<Tables<'funnel_stages'>, 'id' | 'name' | 'color'>[]>;
 
   const saveFlowMutation = useSupabaseMutation({
     table: 'automation_flows',

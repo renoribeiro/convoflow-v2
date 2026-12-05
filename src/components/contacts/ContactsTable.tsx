@@ -174,7 +174,7 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
     };
 
     // Aplicar filtros
-    const filters_array = [];
+    const filters_array: { column: string; operator: 'eq'; value: string }[] = [];
 
     // Filtro de estágio
     if (filters.stage && filters.stage !== 'all' && filters.stage !== '') {
@@ -568,9 +568,9 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
       header: 'Última Interação',
       hideBelow: '2xl',
       cell: (contact) =>
-        contact.conversations && contact.conversations.length > 0 && contact.conversations[0].last_message_at ? (
+        contact.conversations && contact.conversations.length > 0 && contact.conversations[0]!.last_message_at ? (
           <span className="text-sm text-muted-foreground">
-            {formatDistanceToNow(new Date(contact.conversations[0].last_message_at), {
+            {formatDistanceToNow(new Date(contact.conversations[0]!.last_message_at), {
               locale: ptBR,
               addSuffix: true
             })}

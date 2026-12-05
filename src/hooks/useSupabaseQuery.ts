@@ -5,6 +5,10 @@ import { motivoDoErro, tituloDoErro } from '@/lib/errors/mensagemDoErro';
 import { useToast } from '@/hooks/use-toast';
 import { useTenant } from '@/contexts/TenantContext';
 import { logger } from '@/lib/logger';
+import type { Database } from '@/integrations/supabase/types';
+
+// O nome da tabela chega como texto: o tipo de cada linha é de quem chama.
+type NomeDeTabela = keyof Database['public']['Tables'];
 
 /**
  * Tabelas que NÃO devem ser filtradas por tenant_id automaticamente.
@@ -93,7 +97,7 @@ export function useSupabaseQuery(options: UseSupabaseQueryOptions) {
     queryKey: finalQueryKey,
     queryFn: async () => {
       try {
-        let query = supabase.from(table).select(select);
+        let query = supabase.from(table as NomeDeTabela).select(select);
 
         if (!isTenantAgnostic) {
           if (!tenant?.id) {
@@ -201,7 +205,7 @@ export function useSupabaseQuerySingle(options: UseSupabaseQueryOptions) {
   return useQuery({
     queryKey: [options.table, 'single', options.filters, tenant?.id],
     queryFn: async () => {
-      let query = supabase.from(options.table).select(options.select || colunasPadrao(options.table));
+      let query = supabase.from(options.table as NomeDeTabela).select(options.select || colunasPadrao(options.table));
 
       if (!isTenantAgnostic) {
         if (!tenant?.id) {
@@ -281,8 +285,8 @@ export function useSupabaseCount(
     queryKey: ['count', table, filters, tenant?.id],
     queryFn: async () => {
       let query = supabase
-        .from(table)
-        .select('*', { count: 'exact', head: true });
+        .from(table as NomeDeTabela)
+        .select('*' as string, { count: 'exact', head: true });
 
       if (!isTenantAgnostic) {
         if (!tenant?.id) {

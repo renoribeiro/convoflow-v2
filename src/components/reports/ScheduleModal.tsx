@@ -125,8 +125,8 @@ export const ScheduleModal = ({ open, onOpenChange, schedule, onSave }: Schedule
     // Para simplificar, vamos assumir alguns padrões comuns
     const parts = cronExpr.split(' ');
     if (parts.length >= 5) {
-      const hour = parseInt(parts[1]) || 9;
-      const minute = parseInt(parts[0]) || 0;
+      const hour = parseInt(parts[1]!) || 9;
+      const minute = parseInt(parts[0]!) || 0;
       const time = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
       
       // Detectar frequência baseada no padrão
@@ -135,7 +135,7 @@ export const ScheduleModal = ({ open, onOpenChange, schedule, onSave }: Schedule
       } else if (parts[2] === '*' && parts[3] === '*' && parts[4] !== '*') {
         return { frequency: 'weekly' as const, time, dayOfWeek: parts[4] };
       } else if (parts[2] !== '*' && parts[3] === '*' && parts[4] === '*') {
-        return { frequency: 'monthly' as const, time, dayOfMonth: parseInt(parts[2]) };
+        return { frequency: 'monthly' as const, time, dayOfMonth: parseInt(parts[2]!) };
       }
     }
     return { frequency: 'weekly' as const, time: '09:00' };

@@ -62,8 +62,8 @@ const exampleStart = (timezone: string): Date => {
     const label = formatLocalMoment(d, timezone);
     if (label.startsWith('sexta')) {
       // 17:50 local = ajusta pela diferença entre o horário local mostrado e 17:50.
-      const [, hhmm] = label.split(' ');
-      const [h, m] = hhmm.split(':').map(Number);
+      const [, hhmm] = label.split(' ') as [string, string];
+      const [h, m] = hhmm.split(':').map(Number) as [number, number];
       return new Date(d.getTime() + ((17 - h) * 60 + (50 - m)) * 60_000);
     }
   }

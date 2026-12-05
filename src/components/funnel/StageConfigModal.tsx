@@ -19,6 +19,8 @@ import { useTenant } from '@/contexts/TenantContext';
 import { supabase } from '@/integrations/supabase/client';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import { useQueryClient } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { Tables } from '@/integrations/supabase/types';
 import { CORES_DE_ETAPA, corDaEtapa } from '@/lib/funnel/corDaEtapa';
 
 interface Stage {
@@ -97,7 +99,8 @@ export const StageConfigModal = ({ isOpen, onClose }: StageConfigModalProps) => 
     select: 'id, name, color, order',
     orderBy: [{ column: 'order', ascending: true }],
     enabled: isOpen
-  });
+    // Select de texto livre: a linha vem de Tables<>, conferida com o banco.
+  }) as unknown as UseQueryResult<Pick<Tables<'funnel_stages'>, 'id' | 'name' | 'color' | 'order'>[]>;
 
   // Mutation para criar estágio
   const createStageMutation = useSupabaseMutation({
@@ -181,7 +184,7 @@ export const StageConfigModal = ({ isOpen, onClose }: StageConfigModalProps) => 
           const { error } = await supabase
             .from('funnel_stages')
             .update({ order: i + 1 })
-            .eq('id', reorderedStages[i].id);
+            .eq('id', reorderedStages[i]!.id);
           if (error) throw error;
         }
         await queryClient.invalidateQueries({ queryKey: ['funnel_stages'] });

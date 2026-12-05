@@ -16,7 +16,7 @@ const deTabela = (table: string) => (supabase as any).from(table);
 interface UseEnhancedSupabaseMutationOptions {
   table: string;
   operation: 'insert' | 'update' | 'delete' | 'upsert';
-  invalidateQueries?: string[][];
+  invalidateQueries?: unknown[][];
   successMessage?: string;
   errorMessage?: string;
   onSuccess?: (data: any) => void;
@@ -174,7 +174,7 @@ export function useEnhancedSupabaseMutation(options: UseEnhancedSupabaseMutation
   const { toast } = useToast();
   const { tenant } = useTenant();
 
-  const mutationOptions: UseMutationOptions = {
+  const mutationOptions: UseMutationOptions<unknown, Error, { data: unknown; options?: MutationOptions }> = {
     mutationFn: async ({ data, options: mutationOptions }: { data: any; options?: MutationOptions }) => {
       const startTime = Date.now();
       const operationId = `${operation}_${table}_${Date.now()}`;

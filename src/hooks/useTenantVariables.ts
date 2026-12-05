@@ -32,13 +32,13 @@ export function useTenantVariables() {
   const customVariables = useMemo(() => {
     const set = new Set<string>();
 
-    for (const r of nodeRows as { node_type: string; data: Record<string, unknown> | null }[]) {
+    for (const r of nodeRows as unknown as { node_type: string; data: Record<string, unknown> | null }[]) {
       const d = r?.data ?? {};
       const raw = r?.node_type === 'ask_question' ? d['save_to_variable'] : d['variable_name'];
       if (typeof raw === 'string' && raw.trim() !== '') set.add(raw.trim());
     }
 
-    for (const r of regRows as { name: string }[]) {
+    for (const r of regRows as unknown as { name: string }[]) {
       if (typeof r?.name === 'string' && r.name.trim() !== '') set.add(r.name.trim());
     }
 

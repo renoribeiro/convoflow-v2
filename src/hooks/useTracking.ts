@@ -156,13 +156,13 @@ export function useLeadTracking(options?: {
   
   if (options?.dateRange && options.dateRange.from && options.dateRange.to) {
     filters.push(
-      { column: 'created_at', operator: 'gte', value: options.dateRange.from },
-      { column: 'created_at', operator: 'lte', value: options.dateRange.to }
+      { column: 'created_at', operator: 'gte' as const, value: options.dateRange.from },
+      { column: 'created_at', operator: 'lte' as const, value: options.dateRange.to }
     );
   }
   
   if (options?.utmCampaign) {
-    filters.push({ column: 'utm_campaign', operator: 'eq', value: options.utmCampaign });
+    filters.push({ column: 'utm_campaign', operator: 'eq' as const, value: options.utmCampaign });
   }
   
   return useSupabaseQuery({
@@ -182,7 +182,7 @@ export function useLeadTracking(options?: {
 // Hook para buscar eventos de tracking
 export function useTrackingEvents(leadTrackingId?: string) {
   const filters = leadTrackingId 
-    ? [{ column: 'lead_tracking_id', operator: 'eq', value: leadTrackingId }]
+    ? [{ column: 'lead_tracking_id', operator: 'eq' as const, value: leadTrackingId }]
     : [];
     
   return useSupabaseQuery({

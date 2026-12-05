@@ -103,7 +103,7 @@ export const useMessages = ({ contactId, pageSize = 50, enabled = true }: UseMes
       const messages = data || [];
       const hasMore = messages.length === pageSize;
       const nextCursor = hasMore && messages.length > 0 
-        ? messages[messages.length - 1].created_at 
+        ? messages[messages.length - 1]!.created_at 
         : undefined;
 
       return {
@@ -119,7 +119,7 @@ export const useMessages = ({ contactId, pageSize = 50, enabled = true }: UseMes
     refetchOnWindowFocus: true,
     refetchOnMount: true,
     refetchInterval: 1000 * 10, // Polling a cada 10s como fallback do Realtime
-    initialPageParam: null
+    initialPageParam: null as string | null
   });
 };
 

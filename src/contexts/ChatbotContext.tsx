@@ -135,7 +135,7 @@ export const ChatbotProvider = ({ children }: { children: ReactNode }) => {
       );
 
       if (matchedTrigger && chatbot.responses.length > 0) {
-        return chatbot.responses[0].message;
+        return chatbot.responses[0]!.message;
       }
 
       return settings.fallbackMessage;

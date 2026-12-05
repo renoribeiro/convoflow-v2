@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { Tables } from '@/integrations/supabase/types';
 import { CHART_STATUS } from '@/lib/chartColors';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,6 +40,22 @@ import {
   Filter
 } from 'lucide-react';
 
+// As linhas de cada select abaixo, conferidas coluna por coluna com o banco de
+// produção. O select é texto livre, então o tipo vem daqui.
+type Execucao = Pick<
+  Tables<'automation_executions'>,
+  'id' | 'flow_id' | 'status' | 'started_at' | 'completed_at' | 'current_step'
+> & { automation_flows: Pick<Tables<'automation_flows'>, 'name' | 'trigger_type'> };
+type LogDePasso = Pick<
+  Tables<'automation_step_logs'>,
+  'id' | 'execution_id' | 'step_type' | 'status' | 'started_at' | 'completed_at'
+> & {
+  automation_executions: Pick<Tables<'automation_executions'>, 'flow_id'> & {
+    automation_flows: Pick<Tables<'automation_flows'>, 'name'>;
+  };
+};
+type FluxoDaLista = Pick<Tables<'automation_flows'>, 'id' | 'name' | 'active'>;
+
 interface AutomationAnalyticsProps {
   flowId?: string;
 }
@@ -64,7 +82,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
     `,
     // useSupabaseQuery recebe uma lista de filtros, não um objeto.
     filter: flowId ? [{ column: 'flow_id', operator: 'eq', value: flowId }] : undefined
-  });
+  }) as unknown as UseQueryResult<Execucao[]>;
   
   // Query para buscar logs de steps
   const { data: stepLogs = [] } = useSupabaseQuery({
@@ -89,14 +107,14 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
       operator: 'eq',
       value: flowId
     }] : undefined
-  });
+  }) as unknown as UseQueryResult<LogDePasso[]>;
   
   // Query para buscar fluxos para seleção
   const { data: flows = [] } = useSupabaseQuery({
     table: 'automation_flows',
     queryKey: ['automation-flows-list'],
     select: 'id, name, active'
-  });
+  }) as unknown as UseQueryResult<FluxoDaLista[]>;
   
   // Calcular métricas
   const totalExecutions = executions.length;
@@ -110,7 +128,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
   
   // Dados para gráficos
   const executionsByDay = executions.reduce((acc, execution) => {
-    const date = new Date(execution.started_at).toLocaleDateString('pt-BR');
+    const date = new Date(execution.started_at!).toLocaleDateString('pt-BR');
     acc[date] = (acc[date] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
@@ -119,11 +137,11 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
     date,
     executions: count,
     completed: executions.filter(e => 
-      new Date(e.started_at).toLocaleDateString('pt-BR') === date && 
+      new Date(e.started_at!).toLocaleDateString('pt-BR') === date && 
       e.status === 'completed'
     ).length,
     failed: executions.filter(e => 
-      new Date(e.started_at).toLocaleDateString('pt-BR') === date && 
+      new Date(e.started_at!).toLocaleDateString('pt-BR') === date && 
       e.status === 'failed'
     ).length
   }));
@@ -157,7 +175,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
   const averageExecutionTime = executions
     .filter(e => e.completed_at)
     .reduce((acc, e) => {
-      const duration = new Date(e.completed_at!).getTime() - new Date(e.started_at).getTime();
+      const duration = new Date(e.completed_at!).getTime() - new Date(e.started_at!).getTime();
       return acc + duration;
     }, 0) / Math.max(completedExecutions, 1);
   
@@ -383,7 +401,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
               </>
             )}
             {executions.slice(0, 10).map((execution) => {
-              const getStatusIcon = (status: string) => {
+              const getStatusIcon = (status: string | null) => {
                 switch (status) {
                   case 'completed':
                     return <CheckCircle className="h-4 w-4 text-status-success" />;
@@ -396,7 +414,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
                 }
               };
 
-              const getStatusColor = (status: string) => {
+              const getStatusColor = (status: string | null) => {
                 switch (status) {
                   case 'completed':
                     return 'bg-status-success/15 text-status-success';
@@ -416,7 +434,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
                     <div>
                       <p className="font-medium">{execution.automation_flows.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        Iniciado em {new Date(execution.started_at).toLocaleString('pt-BR')}
+                        Iniciado em {new Date(execution.started_at!).toLocaleString('pt-BR')}
                       </p>
                     </div>
                   </div>
@@ -433,7 +451,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
                       <span className="text-sm text-muted-foreground">
                         {formatDuration(
                           new Date(execution.completed_at).getTime() - 
-                          new Date(execution.started_at).getTime()
+                          new Date(execution.started_at!).getTime()
                         )}
                       </span>
                     )}

@@ -12,6 +12,8 @@ import { situacaoDoFunil } from '@/lib/funnel/estadoVazio';
 import { EstadoVazioFunil } from './EstadoVazioFunil';
 import { useToast } from '@/hooks/use-toast';
 import { useSupabaseQuery } from '@/hooks/useSupabaseQuery';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { Tables } from '@/integrations/supabase/types';
 import { useSupabaseMutation } from '@/hooks/useSupabaseMutation';
 import { useLojaContactLastMessage } from '@/hooks/useLojaStats';
 import { useContactLinkIndex } from '@/hooks/useContactLinks';
@@ -19,6 +21,15 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { contactChannel, contactIdentifier, type ContactIdentity } from '@/lib/contacts/identity';
 import { contactDisplayName } from '@/lib/instagram/contactProfile';
 import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
+
+// As linhas dos selects abaixo, conferidas coluna por coluna com o banco de
+// produção. O select é texto livre, então o tipo vem daqui.
+type EtapaDoFunil = Pick<Tables<'funnel_stages'>, 'id' | 'name' | 'color' | 'order'>;
+type ContatoDoFunil = Pick<
+  Tables<'contacts'>,
+  'id' | 'name' | 'email' | 'phone' | 'channel' | 'username' | 'lead_source_id' | 'current_stage_id' | 'created_at'
+>;
+type OrigemDoFunil = Pick<Tables<'lead_sources'>, 'id' | 'name'>;
 
 interface Lead {
   id: string;
@@ -60,19 +71,19 @@ export const FunnelBoard = () => {
     select: 'id, name, color, order',
     orderBy: [{ column: 'order', ascending: true }],
     staleTime: 5 * 60 * 1000
-  });
+  }) as unknown as UseQueryResult<EtapaDoFunil[]>;
 
   // Buscar contatos simples primeiro
   const { data: contactsData = [], isLoading: contactsLoading } = useSupabaseQuery({
     table: 'contacts',
     select: 'id, name, email, phone, channel, username, lead_source_id, current_stage_id, created_at'
-  });
+  }) as unknown as UseQueryResult<ContatoDoFunil[]>;
 
   // Buscar lead_sources separadamente
   const { data: leadSourcesData = [] } = useSupabaseQuery({
     table: 'lead_sources',
     select: 'id, name'
-  });
+  }) as unknown as UseQueryResult<OrigemDoFunil[]>;
 
   // Último contato por lead: só o INSTANTE da última mensagem, por contato, da
   // Loja inteira (loja_contact_last_message, migração 20260914000001). Antes

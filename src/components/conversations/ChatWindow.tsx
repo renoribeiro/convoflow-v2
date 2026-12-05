@@ -362,7 +362,7 @@ export const ChatWindow = ({
   // escreve de novo.
   const lastInboundMessageId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].direction === 'inbound') return messages[i].id as string;
+      if (messages[i]!.direction === 'inbound') return messages[i]!.id as string;
     }
     return null;
   }, [messages]);
@@ -554,7 +554,7 @@ export const ChatWindow = ({
   const lastInboundAt = useMemo(() => {
     const inbound = messages.filter((m) => m.direction === 'inbound');
     if (!inbound.length) return null;
-    return new Date(inbound[inbound.length - 1].created_at);
+    return new Date(inbound[inbound.length - 1]!.created_at);
   }, [messages]);
   const outsideMetaWindow = useMemo(() => {
     if (!capabilities?.requiresTemplateOutsideWindow) return false;

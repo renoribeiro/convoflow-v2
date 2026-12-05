@@ -145,7 +145,7 @@ export function useFollowupSequences() {
         .from('followup_sequences')
         .delete()
         .eq('id', id)
-        .eq('tenant_id', tenant?.id)
+        .eq('tenant_id', tenant?.id as string)
       if (error) throw error
       await fetchSequences()
       toast.success('Sequência excluída')
@@ -162,7 +162,7 @@ export function useFollowupSequences() {
         .from('followup_sequences')
         .update({ is_active: isActive })
         .eq('id', id)
-        .eq('tenant_id', tenant?.id)
+        .eq('tenant_id', tenant?.id as string)
       if (error) throw error
       await fetchSequences()
       return true

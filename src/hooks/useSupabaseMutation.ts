@@ -5,6 +5,10 @@ import { useTenant } from '@/contexts/TenantContext';
 import { colunasPadrao } from '@/lib/db/colunasFechadas';
 import { motivoDoErro, tituloDoErro } from '@/lib/errors/mensagemDoErro';
 import { logger } from '@/lib/logger';
+import type { Database } from '@/integrations/supabase/types';
+
+// O nome da tabela chega como texto: o tipo de cada linha é de quem chama.
+type NomeDeTabela = keyof Database['public']['Tables'];
 
 interface UseSupabaseMutationOptions {
   table: string;
@@ -54,12 +58,12 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
               ? data.map(item => ({ ...item, tenant_id: tenant.id }))
               : { ...data, tenant_id: tenant.id };
           }
-          query = supabase.from(table).insert(insertData);
+          query = supabase.from(table as NomeDeTabela).insert(insertData);
           break;
         case 'update':
           // Filtros primeiro, colunas no fim: whatsapp_instances não aceita `*`
           // do navegador (src/lib/db/colunasFechadas.ts).
-          query = supabase.from(table).update(data);
+          query = supabase.from(table as NomeDeTabela).update(data);
           if (mutationOptions?.filter) {
             const { column, operator, value } = mutationOptions.filter;
             switch (operator) {
@@ -98,7 +102,7 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
           query = query.select(colunasPadrao(table));
           break;
         case 'delete':
-          query = supabase.from(table).delete();
+          query = supabase.from(table as NomeDeTabela).delete();
           if (mutationOptions?.filter) {
             const { column, operator, value } = mutationOptions.filter;
             switch (operator) {
@@ -143,7 +147,7 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
               ? data.map(item => ({ ...item, tenant_id: tenant.id }))
               : { ...data, tenant_id: tenant.id };
           }
-          query = supabase.from(table).upsert(upsertData);
+          query = supabase.from(table as NomeDeTabela).upsert(upsertData);
           break;
         default:
           throw new Error(`Operação não suportada: ${operation}`);
