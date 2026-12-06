@@ -50,16 +50,17 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
       let query;
 
       switch (operation) {
-        case 'insert':
+        case 'insert': {
           // Adicionar tenant_id automaticamente se não for a tabela profiles, tenants ou affiliates
           let insertData = data;
           if (tenant?.id && table !== 'profiles' && table !== 'tenants' && table !== 'affiliates') {
-            insertData = Array.isArray(data) 
+            insertData = Array.isArray(data)
               ? data.map(item => ({ ...item, tenant_id: tenant.id }))
               : { ...data, tenant_id: tenant.id };
           }
           query = supabase.from(table as NomeDeTabela).insert(insertData);
           break;
+        }
         case 'update':
           // Filtros primeiro, colunas no fim: whatsapp_instances não aceita `*`
           // do navegador (src/lib/db/colunasFechadas.ts).
@@ -139,16 +140,17 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
             }
           }
           break;
-        case 'upsert':
+        case 'upsert': {
           // Adicionar tenant_id automaticamente se não for a tabela profiles, tenants ou affiliates
           let upsertData = data;
           if (tenant?.id && table !== 'profiles' && table !== 'tenants' && table !== 'affiliates') {
-            upsertData = Array.isArray(data) 
+            upsertData = Array.isArray(data)
               ? data.map(item => ({ ...item, tenant_id: tenant.id }))
               : { ...data, tenant_id: tenant.id };
           }
           query = supabase.from(table as NomeDeTabela).upsert(upsertData);
           break;
+        }
         default:
           throw new Error(`Operação não suportada: ${operation}`);
       }

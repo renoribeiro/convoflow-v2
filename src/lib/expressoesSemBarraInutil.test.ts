@@ -1,7 +1,9 @@
 /**
  * Faxina dos erros, lote 11: as expressões regulares que tinham barra inútil
  * (lint `no-useless-escape`). Um teste por expressão, escrito ANTES de tirar
- * a barra e rodado de novo DEPOIS, com o mesmo resultado. A prova completa
+ * a barra e rodado de novo DEPOIS, com o mesmo resultado. (Os casos de
+ * src/lib/validation.ts saíram com o arquivo, apagado em 05/12/2026 por não
+ * ter uso no site.) A prova completa
  * (todo caractere Unicode, toda dupla ASCII e 300 mil textos aleatórios,
  * antiga contra nova) está descrita em docs/FAXINA_ERROS.md.
  */
@@ -12,31 +14,9 @@ vi.hoisted(() => {
   (globalThis as { Deno?: unknown }).Deno ??= { env: { get: () => undefined } };
 });
 
-import {
-  ValidationSchemas,
-  HtmlSanitizer,
-  SqlSanitizer,
-  InputSanitizer,
-} from '@/lib/validation';
 import { CommonSchemas } from '@/lib/validations/common';
 
 describe('expressões regulares sem barra inútil (mesmo comportamento)', () => {
-  it('validation.ts apiKey: letras, números, sublinhado, hífen e ponto', () => {
-    expect(ValidationSchemas.apiKey.safeParse('abc_DEF-123.456').success).toBe(true);
-    expect(ValidationSchemas.apiKey.safeParse('abc_DEF-123/456').success).toBe(false);
-    expect(ValidationSchemas.apiKey.safeParse('abc_DEF-123 456').success).toBe(false);
-  });
-
-  it('validation.ts instanceName: letras, números, sublinhado e hífen', () => {
-    expect(ValidationSchemas.instanceName.safeParse('loja_centro-2').success).toBe(true);
-    expect(ValidationSchemas.instanceName.safeParse('loja.centro').success).toBe(false);
-  });
-
-  it('validation.ts contactName: letras de qualquer língua, números, espaço, hífen e ponto', () => {
-    expect(ValidationSchemas.contactName.safeParse('Ana-Maria São João Jr.').success).toBe(true);
-    expect(ValidationSchemas.contactName.safeParse('Ana@Maria').success).toBe(false);
-  });
-
   it('common.ts name: mesma regra; o \\- tem de ficar', () => {
     expect(CommonSchemas.name.safeParse('Ana-Maria São João Jr.').success).toBe(true);
     expect(CommonSchemas.name.safeParse('Ana_Maria').success).toBe(false);
@@ -47,22 +27,27 @@ describe('expressões regulares sem barra inútil (mesmo comportamento)', () => 
     expect(() => new RegExp(semABarra, 'u')).toThrow(SyntaxError);
   });
 
-  it('validation.ts HtmlSanitizer: tira as marcas HTML', () => {
-    // O "\b" dessa expressão está num texto (template) e vira o caractere de
-    // retrocesso, então até as marcas da lista saem. Comportamento antigo, mantido.
-    expect(HtmlSanitizer.sanitize('<div>oi</div>')).toBe('oi');
-    expect(HtmlSanitizer.sanitize('<b>oi</b>')).toBe('oi');
-  });
-
-  it('validation.ts SqlSanitizer: dois hífens seguidos contam, um só não', () => {
-    expect(SqlSanitizer.containsSqlInjection('nome composto')).toBe(false);
-    expect(SqlSanitizer.containsSqlInjection('nome-composto')).toBe(false);
-    expect(SqlSanitizer.containsSqlInjection('x -- y')).toBe(true);
-  });
-
-  it('validation.ts sanitizeEmail: fica só o que vale num e-mail, hífen incluído', () => {
-    expect(InputSanitizer.sanitizeEmail(' Ana-Maria+x@Exemplo.com.br ')).toBe('ana-mariax@exemplo.com.br');
-  });
+  it('common.ts name: a expressão antiga (com \\.) e a nova aceitam exatamente o mesmo', () => {
+    // A antiga montada como texto, para o lint não reclamar dela aqui.
+    const antiga = new RegExp('^[\\p{L}\\p{N}\\s\\-\\.]+$', 'u');
+    const aceita = (t: string) => CommonSchemas.name.safeParse(t).success;
+    // Todo caractere Unicode, um por vez.
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      const c = String.fromCodePoint(cp);
+      if (antiga.test(c) !== aceita(c)) throw new Error(`diferença no U+${cp.toString(16)}`);
+    }
+    // Toda dupla de caracteres ASCII visíveis e espaço.
+    for (let a = 32; a < 127; a++) {
+      for (let b = 32; b < 127; b++) {
+        const t = String.fromCharCode(a, b);
+        if (antiga.test(t) !== aceita(t)) throw new Error(`diferença em ${JSON.stringify(t)}`);
+      }
+    }
+    expect(aceita('a.b')).toBe(true);
+    expect(aceita('.')).toBe(true);
+    expect(aceita('a\nb')).toBe(true); // \s inclui quebra de linha, como antes
+  }, 60_000);
 
   it('_shared/validation.ts validatePhoneNumber: tira parênteses e hífen', async () => {
     // Import por caminho em variável: o arquivo é do servidor (Deno) e não deve

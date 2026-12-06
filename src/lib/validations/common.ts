@@ -20,7 +20,7 @@ export const CommonSchemas = {
   name: z.string()
     .min(1, 'Nome é obrigatório')
     .max(100, 'Nome deve ter no máximo 100 caracteres')
-    .regex(/^[\p{L}\p{N}\s\-\.]+$/u, 'Nome contém caracteres inválidos'),
+    .regex(/^[\p{L}\p{N}\s\-.]+$/u, 'Nome contém caracteres inválidos'),
   
   // Text content validation
   textContent: z.string()

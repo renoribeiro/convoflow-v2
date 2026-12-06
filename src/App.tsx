@@ -6,7 +6,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { ChatbotProvider } from "@/contexts/ChatbotContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantProvider } from "@/contexts/TenantContext";
 import { PortaDeEntrada } from '@/components/auth/PortaDeEntrada';
@@ -113,236 +112,234 @@ const App = () => (
     <TooltipProvider>
       <AuthProvider>
         <TenantProvider>
-          <ChatbotProvider>
-            <Toaster />
-            <Sonner />
-            {/* React Router 7: a troca de tela vai dentro de startTransition
-                (a tela atual fica um instante enquanto a nova baixa, depois
-                vem o esqueleto). Era o aviso v7_startTransition, ligado no 6
-                antes da troca de versão. */}
-            <BrowserRouter>
-              <Routes>
-                {/* Public Routes */}
-                <Route path="/" element={<LandingPage />} />
-                <Route path="/auth" element={<Auth />} />
-                {/* Convite, nova senha e "Esqueci minha senha" caem aqui. Rota
-                    PUBLICA de proposito: quem chega ainda nao tem senha para
-                    logar, so o link ou o codigo do e-mail. */}
-                <Route path="/definir-senha" element={<DefinirSenha />} />
-                <Route path="/login" element={<Login />} />
-                {/* Cadastro pelo site (teste grátis, entrega 2). Com a chave
-                    PUBLIC_SIGNUP_ENABLED desligada (src/lib/signup/release.ts),
-                    /cadastro e /register levam ao login e a página nem é
-                    baixada. A trava de verdade é o secret da edge function
-                    public-signup: sem ele, ninguém se cadastra. */}
-                <Route path="/cadastro" element={
-                  PUBLIC_SIGNUP_ENABLED ? (
+          <Toaster />
+          <Sonner />
+          {/* React Router 7: a troca de tela vai dentro de startTransition
+              (a tela atual fica um instante enquanto a nova baixa, depois
+              vem o esqueleto). Era o aviso v7_startTransition, ligado no 6
+              antes da troca de versão. */}
+          <BrowserRouter>
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/auth" element={<Auth />} />
+              {/* Convite, nova senha e "Esqueci minha senha" caem aqui. Rota
+                  PUBLICA de proposito: quem chega ainda nao tem senha para
+                  logar, so o link ou o codigo do e-mail. */}
+              <Route path="/definir-senha" element={<DefinirSenha />} />
+              <Route path="/login" element={<Login />} />
+              {/* Cadastro pelo site (teste grátis, entrega 2). Com a chave
+                  PUBLIC_SIGNUP_ENABLED desligada (src/lib/signup/release.ts),
+                  /cadastro e /register levam ao login e a página nem é
+                  baixada. A trava de verdade é o secret da edge function
+                  public-signup: sem ele, ninguém se cadastra. */}
+              <Route path="/cadastro" element={
+                PUBLIC_SIGNUP_ENABLED ? (
+                  <Suspense fallback={<PageLoadingSkeleton />}>
+                    <Cadastro />
+                  </Suspense>
+                ) : (
+                  <Navigate to={LOGIN_PATH} replace />
+                )
+              } />
+              <Route path="/register" element={<Navigate to={signupEntryPath()} replace />} />
+              <Route path={API_DOCS_PATH} element={
+                API_ADDON_RELEASED ? (
+                  <Suspense fallback={<PageLoadingSkeleton />}>
+                    <ApiDocs />
+                  </Suspense>
+                ) : (
+                  <Navigate to="/" replace />
+                )
+              } />
+              <Route path="/terms-of-service" element={<TermsOfService />} />
+              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+              <Route path="/exclusao-de-dados" element={<DataDeletion />} />
+
+              {/* Protected Dashboard Routes */}
+              {/* PortaDeEntrada: sessão, cadastro pendente, manutenção e
+                  pagamento numa espera só, com um esqueleto só (lote 6f,
+                  B14). As regras estão em src/lib/access/entrada.ts. */}
+              <Route path="/dashboard" element={
+                <PortaDeEntrada>
+                  <DashboardLayout />
+                </PortaDeEntrada>
+              }>
+                {/* Toda rota do painel passa pela TelaGuard, que lê o registro
+                    único de telas (src/lib/access/telas.ts): módulo ligado e
+                    capacidade do cargo. Quem não alcança vê "Você não tem
+                    acesso a esta tela", e não é mais jogado para outra página. */}
+                <Route index element={
+                  <TelaGuard chave="">
                     <Suspense fallback={<PageLoadingSkeleton />}>
-                      <Cadastro />
+                      <Index />
                     </Suspense>
-                  ) : (
-                    <Navigate to={LOGIN_PATH} replace />
-                  )
+                  </TelaGuard>
                 } />
-                <Route path="/register" element={<Navigate to={signupEntryPath()} replace />} />
-                <Route path={API_DOCS_PATH} element={
-                  API_ADDON_RELEASED ? (
+                <Route path="conversations" element={
+                  <TelaGuard chave="conversations">
                     <Suspense fallback={<PageLoadingSkeleton />}>
-                      <ApiDocs />
+                      <Conversations />
                     </Suspense>
-                  ) : (
-                    <Navigate to="/" replace />
-                  )
+                  </TelaGuard>
                 } />
-                <Route path="/terms-of-service" element={<TermsOfService />} />
-                <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-                <Route path="/exclusao-de-dados" element={<DataDeletion />} />
+                <Route path="contacts" element={
+                  <TelaGuard chave="contacts">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Contacts />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="funnel" element={
+                  <TelaGuard chave="funnel">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Funnel />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="tracking" element={
+                  <TelaGuard chave="tracking">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Tracking />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="reports" element={
+                  <TelaGuard chave="reports">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Reports />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="chatbots" element={
+                  <TelaGuard chave="chatbots">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Chatbots />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="chatbots/:id/builder" element={
+                  <TelaGuard chave="chatbots">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <ChatbotFlowBuilder />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="campaigns" element={
+                  <TelaGuard chave="campaigns">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Campaigns />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                {/* Templates: sem módulo e sem capacidade no registro, de
+                    propósito: é consulta só de leitura do que a Meta já
+                    aprovou, e o atendente é quem precisa dela antes de
+                    responder. A edge function list-whatsapp-templates já
+                    confere a Conta de quem chama e não exige cargo. */}
+                <Route path="templates" element={
+                  <TelaGuard chave="templates">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Templates />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="followups" element={
+                  <TelaGuard chave="followups">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Followups />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="automation" element={
+                  <TelaGuard chave="automation">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Automation />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="whatsapp-numbers" element={
+                  <TelaGuard chave="whatsapp-numbers">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <WhatsAppNumbers />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="settings" element={
+                  <TelaGuard chave="settings">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Settings />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="admin" element={
+                  <TelaGuard chave="admin">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <AdminDashboard />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="admin/users" element={
+                  <TelaGuard chave="admin/users">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <UsersPage />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="admin/usage-limits" element={
+                  <TelaGuard chave="admin/usage-limits">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <UsageLimitsPage />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                {/* Equipe exige store.admin (Gestor, Gerente, Superadmin): o
+                    Gestor administra a equipe da Loja dele (convida os
+                    atendentes: 2 por Loja, mais com o ConvoFlow). */}
+                <Route path="team" element={
+                  <TelaGuard chave="team">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <TeamPage />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="store-comparison" element={
+                  <TelaGuard chave="store-comparison">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <StoreComparison />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="profile" element={
+                  <TelaGuard chave="profile">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <ProfileSettings />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="notifications" element={
+                  <TelaGuard chave="notifications">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Notifications />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                {/* Ajuda: sem módulo e sem capacidade de propósito, a
+                    documentação abre para qualquer sessão, como settings,
+                    profile e notifications. */}
+                <Route path="help" element={
+                  <TelaGuard chave="help">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <Help />
+                    </Suspense>
+                  </TelaGuard>
+                } />
 
-                {/* Protected Dashboard Routes */}
-                {/* PortaDeEntrada: sessão, cadastro pendente, manutenção e
-                    pagamento numa espera só, com um esqueleto só (lote 6f,
-                    B14). As regras estão em src/lib/access/entrada.ts. */}
-                <Route path="/dashboard" element={
-                  <PortaDeEntrada>
-                    <DashboardLayout />
-                  </PortaDeEntrada>
-                }>
-                  {/* Toda rota do painel passa pela TelaGuard, que lê o registro
-                      único de telas (src/lib/access/telas.ts): módulo ligado e
-                      capacidade do cargo. Quem não alcança vê "Você não tem
-                      acesso a esta tela", e não é mais jogado para outra página. */}
-                  <Route index element={
-                    <TelaGuard chave="">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Index />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="conversations" element={
-                    <TelaGuard chave="conversations">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Conversations />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="contacts" element={
-                    <TelaGuard chave="contacts">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Contacts />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="funnel" element={
-                    <TelaGuard chave="funnel">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Funnel />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="tracking" element={
-                    <TelaGuard chave="tracking">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Tracking />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="reports" element={
-                    <TelaGuard chave="reports">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Reports />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="chatbots" element={
-                    <TelaGuard chave="chatbots">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Chatbots />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="chatbots/:id/builder" element={
-                    <TelaGuard chave="chatbots">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <ChatbotFlowBuilder />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="campaigns" element={
-                    <TelaGuard chave="campaigns">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Campaigns />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  {/* Templates: sem módulo e sem capacidade no registro, de
-                      propósito: é consulta só de leitura do que a Meta já
-                      aprovou, e o atendente é quem precisa dela antes de
-                      responder. A edge function list-whatsapp-templates já
-                      confere a Conta de quem chama e não exige cargo. */}
-                  <Route path="templates" element={
-                    <TelaGuard chave="templates">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Templates />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="followups" element={
-                    <TelaGuard chave="followups">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Followups />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="automation" element={
-                    <TelaGuard chave="automation">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Automation />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="whatsapp-numbers" element={
-                    <TelaGuard chave="whatsapp-numbers">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <WhatsAppNumbers />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="settings" element={
-                    <TelaGuard chave="settings">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Settings />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="admin" element={
-                    <TelaGuard chave="admin">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <AdminDashboard />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="admin/users" element={
-                    <TelaGuard chave="admin/users">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <UsersPage />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="admin/usage-limits" element={
-                    <TelaGuard chave="admin/usage-limits">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <UsageLimitsPage />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  {/* Equipe exige store.admin (Gestor, Gerente, Superadmin): o
-                      Gestor administra a equipe da Loja dele (convida os
-                      atendentes: 2 por Loja, mais com o ConvoFlow). */}
-                  <Route path="team" element={
-                    <TelaGuard chave="team">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <TeamPage />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="store-comparison" element={
-                    <TelaGuard chave="store-comparison">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <StoreComparison />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="profile" element={
-                    <TelaGuard chave="profile">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <ProfileSettings />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  <Route path="notifications" element={
-                    <TelaGuard chave="notifications">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Notifications />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
-                  {/* Ajuda: sem módulo e sem capacidade de propósito, a
-                      documentação abre para qualquer sessão, como settings,
-                      profile e notifications. */}
-                  <Route path="help" element={
-                    <TelaGuard chave="help">
-                      <Suspense fallback={<PageLoadingSkeleton />}>
-                        <Help />
-                      </Suspense>
-                    </TelaGuard>
-                  } />
+              </Route>
 
-                </Route>
-
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </BrowserRouter>
-          </ChatbotProvider>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
         </TenantProvider>
       </AuthProvider>
     </TooltipProvider>

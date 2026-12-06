@@ -138,43 +138,6 @@ export function useReportTemplate(id: string) {
   });
 }
 
-// Hook para gerar relatório
-export function useGenerateReport() {
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: async ({ templateId, config }: { templateId: string; config: any }) => {
-      const { data, error } = await supabase
-        .from('report_executions')
-        .insert({
-          template_id: templateId,
-          status: 'pending',
-          created_at: new Date().toISOString()
-        })
-        .select()
-        .single();
-      
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      toast({
-        title: 'Relatório gerado',
-        description: 'O relatório foi gerado com sucesso.',
-      });
-      queryClient.invalidateQueries({ queryKey: ['report-executions'] });
-    },
-    onError: (error) => {
-      toast({
-        title: 'Não foi possível gerar o relatório',
-        description: 'Ocorreu um erro ao gerar o relatório.',
-        variant: 'destructive',
-      });
-    },
-  });
-}
-
 // Hook para deletar template
 export function useDeleteReportTemplate() {
   const { toast } = useToast();

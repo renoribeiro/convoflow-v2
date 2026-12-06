@@ -113,8 +113,8 @@ export const useActiveBotSessions = () => {
  *
  * Separado do mapa de sessões de propósito: embutir `chatbots(name)` na query
  * das sessões custaria uma busca por linha a cada 30 s; aqui são duas colunas
- * de uma tabela minúscula, cacheadas 5 min (faixa `chatbots`, invalidada pelo
- * próprio `useChatbots` quando alguém renomeia).
+ * de uma tabela minúscula, cacheadas 5 min (faixa `chatbots`, invalidada
+ * inteira pelo `useChatbotFlow` quando alguém renomeia).
  */
 export const useChatbotNames = () => {
   const { tenant } = useTenant();

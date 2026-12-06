@@ -101,10 +101,6 @@ vi.mock('@/hooks/useMaintenanceMode', () => ({
     unreadable: false, refetch: () => {},
   }),
 }));
-vi.mock('@/contexts/ChatbotContext', () => ({
-  ChatbotProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useChatbot: () => ({}),
-}));
 
 // ------------------------------------------------- sessão, cargo e acesso --
 vi.mock('@/contexts/AuthContext', () => ({

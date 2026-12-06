@@ -1092,7 +1092,7 @@ export const useConversationByContact = (contactId: string) => {
         return null;
       }
 
-      let query = supabase
+      const query = supabase
         .from('conversations')
         .select(`
           id,
@@ -1222,6 +1222,14 @@ export const groupConversationsByStatus = (conversations: Conversation[]) => {
   };
 };
 
+/** Frases que a pessoa lê quando a conversa nova não pode ser criada. */
+export const CONTATO_NAO_EXISTE = 'Esse contato não existe mais.';
+export const CONVERSA_NOVA_VAZIA =
+  'A conversa nova não voltou do servidor. Recarregue a página e tente de novo.';
+
+/** Erro com motivo conhecido: o aviso mostra a própria mensagem. */
+class ErroAoCriarConversa extends Error {}
+
 // Hook para criar uma nova conversa
 export const useCreateConversation = () => {
   const queryClient = useQueryClient();
@@ -1261,6 +1269,12 @@ export const useCreateConversation = () => {
         throw contactError;
       }
 
+      // Contato apagado, ou de outra Loja: sem isto o código tropeçava no
+      // `contact.whatsapp_instance_id` e a pessoa via só o aviso genérico.
+      if (!contact) {
+        throw new ErroAoCriarConversa(CONTATO_NAO_EXISTE);
+      }
+
       // Criar nova conversa
       const { data: newConversation, error } = await supabase
         .from('conversations')
@@ -1280,6 +1294,10 @@ export const useCreateConversation = () => {
         throw error;
       }
 
+      if (!newConversation) {
+        throw new ErroAoCriarConversa(CONVERSA_NOVA_VAZIA);
+      }
+
       return newConversation.id;
     },
     onSuccess: (conversationId) => {
@@ -1295,7 +1313,10 @@ export const useCreateConversation = () => {
       console.error('Error creating conversation:', error);
       toast({
         title: 'Não foi possível criar a conversa',
-        description: 'Ocorreu um erro ao criar a conversa. Tente novamente.',
+        description:
+          error instanceof ErroAoCriarConversa
+            ? error.message
+            : 'Ocorreu um erro ao criar a conversa. Tente novamente.',
         variant: 'destructive',
       });
     },
