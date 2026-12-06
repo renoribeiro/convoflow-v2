@@ -111,10 +111,11 @@ export function useFollowupSequences() {
    */
   const updateSequence = async (id: string, values: SequenceFormValues): Promise<boolean> => {
     try {
-      const { error } = await (supabase as any).rpc('update_followup_sequence', {
+      const { error } = await supabase.rpc('update_followup_sequence', {
         p_sequence_id: id,
         p_name: values.name,
-        p_description: values.description ?? null,
+        // O tipo gerado não marca argumento que aceita null; o banco recebe NULL.
+        p_description: (values.description ?? null) as string,
         p_is_active: values.is_active,
         p_stop_on_reply: values.stop_on_reply,
         p_steps: values.steps.map((st) => ({

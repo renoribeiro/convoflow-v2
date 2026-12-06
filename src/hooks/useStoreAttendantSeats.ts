@@ -30,9 +30,9 @@ export function useStoreAttendantSeats(options?: { tenantId?: string | null; ena
     queryKey: [QUERY_KEYS.ATTENDANT_SEATS, profile?.id ?? null, alvo],
     enabled,
     queryFn: async (): Promise<StoreSeats[]> => {
-      // Cast local: função nova, fora dos tipos gerados.
-      const { data, error } = await (supabase as any).rpc('store_attendant_seats', {
-        p_tenant_id: alvo,
+      const { data, error } = await supabase.rpc('store_attendant_seats', {
+        // O tipo gerado não marca argumento que aceita null; o banco recebe NULL.
+        p_tenant_id: alvo as string | undefined,
       });
       if (error) throw new Error(FALHA_LEITURA);
       return parseSeatsRows(data);
@@ -57,10 +57,11 @@ export function useSetStoreExtraAttendants() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { storeId: string; extra: number; note?: string }) => {
-      const { data, error } = await (supabase as any).rpc('set_store_extra_attendants', {
+      const { data, error } = await supabase.rpc('set_store_extra_attendants', {
         p_store_id: input.storeId,
         p_extra: input.extra,
-        p_note: input.note ?? null,
+        // O tipo gerado não marca argumento que aceita null; o banco recebe NULL.
+        p_note: (input.note ?? null) as string | undefined,
       });
       if (error) {
         const code = typeof error.code === 'string' ? error.code : '';

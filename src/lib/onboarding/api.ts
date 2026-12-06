@@ -32,7 +32,7 @@ export async function fetchOnboardingState(userId: string): Promise<OnboardingSt
 export async function saveOnboardingState(userId: string, state: OnboardingState): Promise<void> {
   const { error } = await supabase
     .from('user_onboarding')
-    .upsert({ user_id: userId, state: state as unknown as Json }, { onConflict: 'user_id' });
+    .upsert({ user_id: userId, state: state as unknown as NonNullable<Json> }, { onConflict: 'user_id' });
   if (error) throw error;
 }
 

@@ -27,7 +27,7 @@ export function useLimitesDaPlataforma(habilitado = true) {
     enabled: habilitado,
     retry: false,
     queryFn: async (): Promise<LimitesDaPlataforma | null> => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('limites_da_plataforma')
         .select('*')
         .eq('id', true)

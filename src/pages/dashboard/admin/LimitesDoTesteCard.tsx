@@ -76,7 +76,7 @@ export function LimitesDoTesteCard() {
         if (!Number.isInteger(n) || n < 0) throw new Error(`Use um número inteiro em "${ROTULOS[c]}".`);
         patch[c] = n;
       }
-      const { error } = await supabase.rpc('definir_limites_da_plataforma' as never, { p_limites: patch } as never);
+      const { error } = await supabase.rpc('definir_limites_da_plataforma', { p_limites: patch });
       if (error) throw error;
     },
     onSuccess: () => {

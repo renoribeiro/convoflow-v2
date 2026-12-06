@@ -120,9 +120,9 @@ export const PaywallScreen = () => {
     enabled: perguntarConta,
     retry: false,
     queryFn: async (): Promise<string | null> => {
-      const { data, error } = await supabase.rpc('teste_gratis_disponivel' as never, {
+      const { data, error } = await supabase.rpc('teste_gratis_disponivel', {
         p_tenant_id: contaId as string,
-      } as never);
+      });
       if (error) throw error;
       return typeof data === 'string' ? data : null;
     },

@@ -10,10 +10,55 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.12 (cd3cf9e)"
+    PostgrestVersion: "12.2.12"
   }
   public: {
     Tables: {
+      account_attendant_price_events: {
+        Row: {
+          actor_user_id: string | null
+          created_at: string
+          id: string
+          note: string | null
+          preco_antes: number | null
+          preco_depois: number
+          price_id_antes: string | null
+          price_id_depois: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          preco_antes?: number | null
+          preco_depois: number
+          price_id_antes?: string | null
+          price_id_depois: string
+          tenant_id: string
+        }
+        Update: {
+          actor_user_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          preco_antes?: number | null
+          preco_depois?: number
+          price_id_antes?: string | null
+          price_id_depois?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_attendant_price_events_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       affiliate_referrals: {
         Row: {
           affiliate_id: string
@@ -25,6 +70,7 @@ export type Database = {
           tenant_id: string
           total_commission_paid: number | null
         }
+        ComputedFields: never
         Insert: {
           affiliate_id: string
           created_at?: string
@@ -75,6 +121,7 @@ export type Database = {
           stripe_account_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_status?: string
           affiliate_id: string
@@ -124,6 +171,7 @@ export type Database = {
           total_referrals: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           affiliate_code: string
           commission_rate_first_month?: number | null
@@ -171,6 +219,7 @@ export type Database = {
           threshold_value: number
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           condition_operator?: string | null
           cooldown_period?: number | null
@@ -205,8 +254,167 @@ export type Database = {
         }
         Relationships: []
       }
+      api_chaves: {
+        Row: {
+          aceite_em: string
+          aceite_versao: string
+          conta_id: string
+          criada_em: string
+          criada_por: string
+          dono_profile_id: string
+          dono_user_id: string
+          escopos: string[]
+          expira_em: string
+          hash: string
+          id: string
+          lojas: string[] | null
+          nome: string
+          prefixo: string
+          revogada_em: string | null
+          revogada_por: string | null
+          ultimo_uso_em: string | null
+          ultimo_uso_ip: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          aceite_em?: string
+          aceite_versao: string
+          conta_id: string
+          criada_em?: string
+          criada_por: string
+          dono_profile_id: string
+          dono_user_id: string
+          escopos: string[]
+          expira_em: string
+          hash: string
+          id?: string
+          lojas?: string[] | null
+          nome: string
+          prefixo: string
+          revogada_em?: string | null
+          revogada_por?: string | null
+          ultimo_uso_em?: string | null
+          ultimo_uso_ip?: string | null
+        }
+        Update: {
+          aceite_em?: string
+          aceite_versao?: string
+          conta_id?: string
+          criada_em?: string
+          criada_por?: string
+          dono_profile_id?: string
+          dono_user_id?: string
+          escopos?: string[]
+          expira_em?: string
+          hash?: string
+          id?: string
+          lojas?: string[] | null
+          nome?: string
+          prefixo?: string
+          revogada_em?: string | null
+          revogada_por?: string | null
+          ultimo_uso_em?: string | null
+          ultimo_uso_ip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_chaves_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "api_chaves_dono_profile_id_fkey"
+            columns: ["dono_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      api_limite_uso: {
+        Row: {
+          chave: string
+          expira_em: string
+          n: number
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          expira_em: string
+          n: number
+        }
+        Update: {
+          chave?: string
+          expira_em?: string
+          n?: number
+        }
+        Relationships: []
+      }
+      api_registro: {
+        Row: {
+          canal: string
+          chave_id: string | null
+          conta_id: string | null
+          criado_em: string
+          duracao_ms: number | null
+          filtros: NonNullable<Json>
+          id: number
+          ip: string | null
+          linhas: number | null
+          metodo: string
+          midia_ids: string[] | null
+          resultado: string | null
+          rota: string
+          status: number
+        }
+        ComputedFields: never
+        Insert: {
+          canal: string
+          chave_id?: string | null
+          conta_id?: string | null
+          criado_em?: string
+          duracao_ms?: number | null
+          filtros?: NonNullable<Json>
+          id?: never
+          ip?: string | null
+          linhas?: number | null
+          metodo: string
+          midia_ids?: string[] | null
+          resultado?: string | null
+          rota: string
+          status: number
+        }
+        Update: {
+          canal?: string
+          chave_id?: string | null
+          conta_id?: string | null
+          criado_em?: string
+          duracao_ms?: number | null
+          filtros?: NonNullable<Json>
+          id?: never
+          ip?: string | null
+          linhas?: number | null
+          metodo?: string
+          midia_ids?: string[] | null
+          resultado?: string | null
+          rota?: string
+          status?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_registro_chave_id_fkey"
+            columns: ["chave_id"]
+            isOneToOne: false
+            referencedRelation: "api_chaves"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       auth_email_failures: {
         Row: {
+          alertado_em: string | null
           created_at: string
           detail: string | null
           error_code: string | null
@@ -215,7 +423,9 @@ export type Database = {
           reason: string
           source: string
         }
+        ComputedFields: never
         Insert: {
+          alertado_em?: string | null
           created_at?: string
           detail?: string | null
           error_code?: string | null
@@ -225,6 +435,7 @@ export type Database = {
           source: string
         }
         Update: {
+          alertado_em?: string | null
           created_at?: string
           detail?: string | null
           error_code?: string | null
@@ -249,6 +460,7 @@ export type Database = {
           tenant_id: string | null
           trigger_data: Json | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           contact_id?: string | null
@@ -313,6 +525,7 @@ export type Database = {
           trigger_type: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           created_at?: string | null
@@ -364,6 +577,7 @@ export type Database = {
           step_type: string
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           error_message?: string | null
@@ -432,6 +646,7 @@ export type Database = {
           tenant_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_paid_cents: number
           amount_refunded_cents?: number
@@ -483,7 +698,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
       bug_reports: {
@@ -500,6 +715,7 @@ export type Database = {
           user_id: string
           user_role: string
         }
+        ComputedFields: never
         Insert: {
           attachment_type?: string | null
           attachment_url?: string | null
@@ -555,6 +771,7 @@ export type Database = {
           sent_at: string | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           contact_id: string
@@ -617,6 +834,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           campaign_id: string
@@ -695,10 +913,10 @@ export type Database = {
       campaign_imports: {
         Row: {
           campaign_id: string | null
-          contacts: Json
+          contacts: NonNullable<Json>
           created_at: string
           created_by: string | null
-          errors: Json
+          errors: NonNullable<Json>
           file_name: string
           file_url: string | null
           id: string
@@ -708,12 +926,13 @@ export type Database = {
           total_rows: number
           valid_rows: number
         }
+        ComputedFields: never
         Insert: {
           campaign_id?: string | null
-          contacts?: Json
+          contacts?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
-          errors?: Json
+          errors?: NonNullable<Json>
           file_name: string
           file_url?: string | null
           id?: string
@@ -725,10 +944,10 @@ export type Database = {
         }
         Update: {
           campaign_id?: string | null
-          contacts?: Json
+          contacts?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
-          errors?: Json
+          errors?: NonNullable<Json>
           file_name?: string
           file_url?: string | null
           id?: string
@@ -763,6 +982,7 @@ export type Database = {
           message_text: string
           weight: number | null
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
@@ -805,6 +1025,7 @@ export type Database = {
           total_sent: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           conversion_rate?: number
@@ -865,6 +1086,7 @@ export type Database = {
           name: string
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string | null
@@ -902,6 +1124,7 @@ export type Database = {
           target_node_id: string
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           chatbot_id: string
           created_at?: string
@@ -957,7 +1180,7 @@ export type Database = {
         Row: {
           chatbot_id: string
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           id: string
           node_type: Database["public"]["Enums"]["chatbot_node_type"]
           position_x: number
@@ -965,10 +1188,11 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           chatbot_id: string
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           node_type: Database["public"]["Enums"]["chatbot_node_type"]
           position_x?: number
@@ -979,7 +1203,7 @@ export type Database = {
         Update: {
           chatbot_id?: string
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           node_type?: Database["public"]["Enums"]["chatbot_node_type"]
           position_x?: number
@@ -1017,9 +1241,10 @@ export type Database = {
           status: Database["public"]["Enums"]["chatbot_session_status"]
           tenant_id: string
           updated_at: string
-          variables: Json
+          variables: NonNullable<Json>
           whatsapp_instance_id: string | null
         }
+        ComputedFields: never
         Insert: {
           awaiting_input?: boolean
           chatbot_id: string
@@ -1032,7 +1257,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["chatbot_session_status"]
           tenant_id: string
           updated_at?: string
-          variables?: Json
+          variables?: NonNullable<Json>
           whatsapp_instance_id?: string | null
         }
         Update: {
@@ -1047,7 +1272,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["chatbot_session_status"]
           tenant_id?: string
           updated_at?: string
-          variables?: Json
+          variables?: NonNullable<Json>
           whatsapp_instance_id?: string | null
         }
         Relationships: [
@@ -1096,8 +1321,9 @@ export type Database = {
           is_active: boolean
           tenant_id: string
           trigger_type: Database["public"]["Enums"]["chatbot_trigger_type"]
-          trigger_value: Json
+          trigger_value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           chatbot_id: string
           created_at?: string
@@ -1105,7 +1331,7 @@ export type Database = {
           is_active?: boolean
           tenant_id: string
           trigger_type: Database["public"]["Enums"]["chatbot_trigger_type"]
-          trigger_value?: Json
+          trigger_value?: NonNullable<Json>
         }
         Update: {
           chatbot_id?: string
@@ -1114,7 +1340,7 @@ export type Database = {
           is_active?: boolean
           tenant_id?: string
           trigger_type?: Database["public"]["Enums"]["chatbot_trigger_type"]
-          trigger_value?: Json
+          trigger_value?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -1142,6 +1368,7 @@ export type Database = {
           name: string
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           chatbot_id: string
           created_at?: string
@@ -1197,6 +1424,7 @@ export type Database = {
           variables: Json | null
           whatsapp_instance_id: string | null
         }
+        ComputedFields: never
         Insert: {
           builder_version?: number
           conditions?: Json | null
@@ -1270,6 +1498,7 @@ export type Database = {
           payment_id: string | null
           referral_id: string | null
         }
+        ComputedFields: never
         Insert: {
           affiliate_id: string
           base_amount: number
@@ -1335,6 +1564,7 @@ export type Database = {
           stripe_transfer_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           affiliate_id: string
           amount: number
@@ -1379,6 +1609,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1397,6 +1628,7 @@ export type Database = {
           role: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           role?: string | null
@@ -1421,7 +1653,7 @@ export type Database = {
         Row: {
           by_profile_id: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: number
           instagram_contact_id: string
           kind: string
@@ -1429,10 +1661,11 @@ export type Database = {
           tenant_id: string
           whatsapp_contact_id: string
         }
+        ComputedFields: never
         Insert: {
           by_profile_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: never
           instagram_contact_id: string
           kind: string
@@ -1443,7 +1676,7 @@ export type Database = {
         Update: {
           by_profile_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: never
           instagram_contact_id?: string
           kind?: string
@@ -1462,6 +1695,7 @@ export type Database = {
           tenant_id: string
           whatsapp_contact_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           instagram_contact_id: string
@@ -1515,6 +1749,7 @@ export type Database = {
           created_at: string
           tag_id: string
         }
+        ComputedFields: never
         Insert: {
           contact_id: string
           created_at?: string
@@ -1549,7 +1784,7 @@ export type Database = {
           created_at: string
           current_flow_step_id_temp: string | null
           current_stage_id: string | null
-          custom_fields: Json
+          custom_fields: NonNullable<Json>
           email: string | null
           external_id: string
           first_message: string | null
@@ -1576,13 +1811,14 @@ export type Database = {
           username: string | null
           whatsapp_instance_id: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           channel?: string
           created_at?: string
           current_flow_step_id_temp?: string | null
           current_stage_id?: string | null
-          custom_fields?: Json
+          custom_fields?: NonNullable<Json>
           email?: string | null
           external_id: string
           first_message?: string | null
@@ -1615,7 +1851,7 @@ export type Database = {
           created_at?: string
           current_flow_step_id_temp?: string | null
           current_stage_id?: string | null
-          custom_fields?: Json
+          custom_fields?: NonNullable<Json>
           email?: string | null
           external_id?: string
           first_message?: string | null
@@ -1684,6 +1920,7 @@ export type Database = {
           tenant_id: string
           to_profile_id: string | null
         }
+        ComputedFields: never
         Insert: {
           by_profile_id?: string | null
           conversation_id: string
@@ -1720,6 +1957,7 @@ export type Database = {
           first_at: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id: string
           first_at?: string
@@ -1756,6 +1994,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           credit?: number
@@ -1814,6 +2053,7 @@ export type Database = {
           updated_at: string | null
           whatsapp_instance_id: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string | null
           assigned_by?: string | null
@@ -1918,6 +2158,7 @@ export type Database = {
           valid_from: string | null
           valid_until: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -1954,9 +2195,25 @@ export type Database = {
         }
         Relationships: []
       }
+      documentos_com_teste: {
+        Row: {
+          documento_hash: string
+          registrado_em: string
+        }
+        ComputedFields: never
+        Insert: {
+          documento_hash: string
+          registrado_em?: string
+        }
+        Update: {
+          documento_hash?: string
+          registrado_em?: string
+        }
+        Relationships: []
+      }
       evolution_api_instances: {
         Row: {
-          api_key: string
+          api_key: string | null
           company_id: string
           connection_status: string | null
           created_at: string | null
@@ -1966,8 +2223,9 @@ export type Database = {
           qr_code: string | null
           server_url: string
         }
+        ComputedFields: never
         Insert: {
-          api_key: string
+          api_key?: string | null
           company_id: string
           connection_status?: string | null
           created_at?: string | null
@@ -1978,7 +2236,7 @@ export type Database = {
           server_url: string
         }
         Update: {
-          api_key?: string
+          api_key?: string | null
           company_id?: string
           connection_status?: string | null
           created_at?: string | null
@@ -2010,6 +2268,7 @@ export type Database = {
           updated_at: string
           whatsapp_instance_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -2069,6 +2328,7 @@ export type Database = {
           order: number
           sequence_id: string
         }
+        ComputedFields: never
         Insert: {
           conditions?: Json | null
           created_at?: string
@@ -2114,6 +2374,7 @@ export type Database = {
           next_run_at: string | null
           sequence_id: string
           status: string
+          steps_snapshot: Json | null
           stopped_at: string | null
           stopped_reason: string | null
           tenant_id: string
@@ -2121,6 +2382,7 @@ export type Database = {
           waiting_on_followup_id: string | null
           whatsapp_instance_id: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           contact_id: string
@@ -2131,6 +2393,7 @@ export type Database = {
           next_run_at?: string | null
           sequence_id: string
           status?: string
+          steps_snapshot?: Json | null
           stopped_at?: string | null
           stopped_reason?: string | null
           tenant_id: string
@@ -2148,6 +2411,7 @@ export type Database = {
           next_run_at?: string | null
           sequence_id?: string
           status?: string
+          steps_snapshot?: Json | null
           stopped_at?: string | null
           stopped_reason?: string | null
           tenant_id?: string
@@ -2225,6 +2489,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           created_at?: string
@@ -2288,6 +2553,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -2339,6 +2605,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string
@@ -2410,6 +2677,7 @@ export type Database = {
           updated_at: string
           whatsapp_instance_id: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           attempts?: number
@@ -2547,6 +2815,7 @@ export type Database = {
           tenant_id: string
           token_expires_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           instance_id: string
@@ -2581,6 +2850,7 @@ export type Database = {
           mid: string
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           kind: string
@@ -2611,6 +2881,7 @@ export type Database = {
           meta_ts: string | null
           recorded_at: string
         }
+        ComputedFields: never
         Insert: {
           message_id: string
           meta_ts?: string | null
@@ -2646,6 +2917,7 @@ export type Database = {
           tenant_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string | null
           committed_at?: string | null
@@ -2699,6 +2971,7 @@ export type Database = {
           updated_at: string
           vault_secret_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           instance_id: string
@@ -2738,7 +3011,7 @@ export type Database = {
           error_message: string | null
           failed_at: string | null
           id: string
-          job_data: Json
+          job_data: NonNullable<Json>
           job_type: string
           max_attempts: number
           priority: number
@@ -2748,6 +3021,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -2755,7 +3029,7 @@ export type Database = {
           error_message?: string | null
           failed_at?: string | null
           id?: string
-          job_data?: Json
+          job_data?: NonNullable<Json>
           job_type: string
           max_attempts?: number
           priority?: number
@@ -2772,7 +3046,7 @@ export type Database = {
           error_message?: string | null
           failed_at?: string | null
           id?: string
-          job_data?: Json
+          job_data?: NonNullable<Json>
           job_type?: string
           max_attempts?: number
           priority?: number
@@ -2792,6 +3066,33 @@ export type Database = {
           },
         ]
       }
+      lead_novo_pendente: {
+        Row: {
+          contact_id: string
+          criado_em: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id: string
+          criado_em?: string
+          tenant_id: string
+        }
+        Update: {
+          contact_id?: string
+          criado_em?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_novo_pendente_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: true
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lead_sources: {
         Row: {
           created_at: string
@@ -2803,6 +3104,7 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2859,6 +3161,7 @@ export type Database = {
           utm_source: string | null
           utm_term: string | null
         }
+        ComputedFields: never
         Insert: {
           browser?: string | null
           city?: string | null
@@ -2933,6 +3236,46 @@ export type Database = {
           },
         ]
       }
+      limites_da_plataforma: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          cadastro_por_dia: number
+          cadastro_por_hora: number
+          id: boolean
+          teste_contatos_campanha: number
+          teste_lojas: number
+          teste_mensagens_dia: number
+          teste_numeros: number
+          teste_numeros_qr: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          cadastro_por_dia?: number
+          cadastro_por_hora?: number
+          id?: boolean
+          teste_contatos_campanha?: number
+          teste_lojas?: number
+          teste_mensagens_dia?: number
+          teste_numeros?: number
+          teste_numeros_qr?: number
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          cadastro_por_dia?: number
+          cadastro_por_hora?: number
+          id?: boolean
+          teste_contatos_campanha?: number
+          teste_lojas?: number
+          teste_mensagens_dia?: number
+          teste_numeros?: number
+          teste_numeros_qr?: number
+        }
+        Relationships: []
+      }
       mass_message_campaigns: {
         Row: {
           audience_config: Json | null
@@ -2979,6 +3322,7 @@ export type Database = {
           updated_at: string
           whatsapp_instance_id: string
         }
+        ComputedFields: never
         Insert: {
           audience_config?: Json | null
           audience_type?: string | null
@@ -3110,6 +3454,7 @@ export type Database = {
           tenant_id: string
           whatsapp_instance_id: string
         }
+        ComputedFields: never
         Insert: {
           ad_referral?: Json | null
           campaign_id?: string | null
@@ -3208,17 +3553,18 @@ export type Database = {
           filters: Json | null
           id: string
           metric_key: string
-          metric_value: Json
+          metric_value: NonNullable<Json>
           tenant_id: string
           time_range: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           expires_at: string
           filters?: Json | null
           id?: string
           metric_key: string
-          metric_value?: Json
+          metric_value?: NonNullable<Json>
           tenant_id: string
           time_range?: string | null
         }
@@ -3228,7 +3574,7 @@ export type Database = {
           filters?: Json | null
           id?: string
           metric_key?: string
-          metric_value?: Json
+          metric_value?: NonNullable<Json>
           tenant_id?: string
           time_range?: string | null
         }
@@ -3255,6 +3601,7 @@ export type Database = {
           sort_order: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -3281,6 +3628,25 @@ export type Database = {
         }
         Relationships: []
       }
+      nfse_alertas: {
+        Row: {
+          chave: string
+          criado_em: string
+          titulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          criado_em?: string
+          titulo: string
+        }
+        Update: {
+          chave?: string
+          criado_em?: string
+          titulo?: string
+        }
+        Relationships: []
+      }
       nfse_config: {
         Row: {
           ambiente_ativo: string
@@ -3296,6 +3662,7 @@ export type Database = {
           prefeitura_producao_lida_em: string | null
           prefeitura_producao_situacao_rfb: number | null
         }
+        ComputedFields: never
         Insert: {
           ambiente_ativo?: string
           atualizado_em?: string
@@ -3336,12 +3703,13 @@ export type Database = {
           valor_anterior: string | null
           valor_novo: string | null
         }
+        ComputedFields: never
         Insert: {
           alterado_em?: string
           alterado_por?: string | null
           alterado_por_nome?: string | null
           campo: string
-          id?: number
+          id?: never
           valor_anterior?: string | null
           valor_novo?: string | null
         }
@@ -3350,7 +3718,7 @@ export type Database = {
           alterado_por?: string | null
           alterado_por_nome?: string | null
           campo?: string
-          id?: number
+          id?: never
           valor_anterior?: string | null
           valor_novo?: string | null
         }
@@ -3361,8 +3729,8 @@ export type Database = {
           alertas_sefin: Json | null
           ambiente: string
           cancelada_em: string | null
-          chave_acesso: string | null
           charge_id: string
+          chave_acesso: string | null
           created_at: string
           descricao: string | null
           email_enviado_em: string | null
@@ -3390,12 +3758,13 @@ export type Database = {
           verificar_antes_de_reenviar: boolean
           xml_path: string | null
         }
+        ComputedFields: never
         Insert: {
           alertas_sefin?: Json | null
           ambiente: string
           cancelada_em?: string | null
-          chave_acesso?: string | null
           charge_id: string
+          chave_acesso?: string | null
           created_at?: string
           descricao?: string | null
           email_enviado_em?: string | null
@@ -3427,8 +3796,8 @@ export type Database = {
           alertas_sefin?: Json | null
           ambiente?: string
           cancelada_em?: string | null
-          chave_acesso?: string | null
           charge_id?: string
+          chave_acesso?: string | null
           created_at?: string
           descricao?: string | null
           email_enviado_em?: string | null
@@ -3470,7 +3839,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
       notifications: {
@@ -3488,6 +3857,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action_label?: string | null
           action_url?: string | null
@@ -3536,6 +3906,7 @@ export type Database = {
           unit: string | null
           value: number
         }
+        ComputedFields: never
         Insert: {
           additional_data?: Json | null
           id?: string
@@ -3580,6 +3951,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           affiliate_id?: string | null
           avatar_url?: string | null
@@ -3663,6 +4035,7 @@ export type Database = {
           updated_by: string | null
           updated_by_name: string | null
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -3718,6 +4091,7 @@ export type Database = {
           id: string
           key: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at: string
@@ -3734,7 +4108,7 @@ export type Database = {
       }
       report_data: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           expires_at: string | null
           generated_at: string | null
           id: string
@@ -3744,8 +4118,9 @@ export type Database = {
           template_id: string | null
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
-          data?: Json
+          data?: NonNullable<Json>
           expires_at?: string | null
           generated_at?: string | null
           id?: string
@@ -3756,7 +4131,7 @@ export type Database = {
           tenant_id: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           expires_at?: string | null
           generated_at?: string | null
           id?: string
@@ -3802,6 +4177,7 @@ export type Database = {
           template_id: string | null
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           error_message?: string | null
           executed_at?: string | null
@@ -3864,6 +4240,7 @@ export type Database = {
           tenant_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -3921,7 +4298,7 @@ export type Database = {
       report_templates: {
         Row: {
           category: string | null
-          config: Json
+          config: NonNullable<Json>
           created_at: string | null
           created_by: string | null
           description: string | null
@@ -3933,9 +4310,10 @@ export type Database = {
           updated_at: string | null
           usage_count: number | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
-          config?: Json
+          config?: NonNullable<Json>
           created_at?: string | null
           created_by?: string | null
           description?: string | null
@@ -3949,7 +4327,7 @@ export type Database = {
         }
         Update: {
           category?: string | null
-          config?: Json
+          config?: NonNullable<Json>
           created_at?: string | null
           created_by?: string | null
           description?: string | null
@@ -3982,6 +4360,7 @@ export type Database = {
           query: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string | null
@@ -4027,6 +4406,7 @@ export type Database = {
           uptime: number | null
           version: string | null
         }
+        ComputedFields: never
         Insert: {
           dependencies?: Json | null
           description?: string | null
@@ -4077,6 +4457,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cleaned_at?: string | null
           company_name: string
@@ -4125,6 +4506,54 @@ export type Database = {
           },
         ]
       }
+      store_attendant_seat_events: {
+        Row: {
+          account_id: string | null
+          actor_user_id: string | null
+          created_at: string
+          extra_antes: number
+          extra_depois: number
+          id: string
+          incluidos: number
+          note: string | null
+          store_id: string
+          usados: number
+        }
+        ComputedFields: never
+        Insert: {
+          account_id?: string | null
+          actor_user_id?: string | null
+          created_at?: string
+          extra_antes: number
+          extra_depois: number
+          id?: string
+          incluidos: number
+          note?: string | null
+          store_id: string
+          usados: number
+        }
+        Update: {
+          account_id?: string | null
+          actor_user_id?: string | null
+          created_at?: string
+          extra_antes?: number
+          extra_depois?: number
+          id?: string
+          incluidos?: number
+          note?: string | null
+          store_id?: string
+          usados?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_attendant_seat_events_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stripe_config: {
         Row: {
           connect_client_id: string | null
@@ -4138,6 +4567,7 @@ export type Database = {
           updated_at: string
           webhook_secret: string | null
         }
+        ComputedFields: never
         Insert: {
           connect_client_id?: string | null
           created_at?: string
@@ -4195,6 +4625,7 @@ export type Database = {
           updated_at: string | null
           webhook_event_id: string | null
         }
+        ComputedFields: never
         Insert: {
           affiliate_id?: string | null
           amount: number
@@ -4262,17 +4693,18 @@ export type Database = {
           error_message: string | null
           event_type: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           processed: boolean
           processed_at: string | null
           stripe_event_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
           event_type: string
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           processed?: boolean
           processed_at?: string | null
           stripe_event_id: string
@@ -4282,7 +4714,7 @@ export type Database = {
           error_message?: string | null
           event_type?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed?: boolean
           processed_at?: string | null
           stripe_event_id?: string
@@ -4308,6 +4740,7 @@ export type Database = {
           tenant_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           amount?: number | null
           cancel_at_period_end?: boolean | null
@@ -4382,6 +4815,7 @@ export type Database = {
           title: string
           triggered_at: string | null
         }
+        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
           acknowledged_by?: string | null
@@ -4438,6 +4872,7 @@ export type Database = {
           timestamp: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           component?: string | null
           id?: string
@@ -4479,6 +4914,7 @@ export type Database = {
           threshold_value: number | null
           unit: string | null
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           dimensions?: Json | null
@@ -4519,6 +4955,7 @@ export type Database = {
           sort_order: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -4552,19 +4989,20 @@ export type Database = {
           key: string
           updated_at: string
           updated_by: string | null
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Update: {
           key?: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -4578,6 +5016,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string
@@ -4616,6 +5055,7 @@ export type Database = {
           source: string
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_user_id?: string | null
@@ -4669,6 +5109,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           cep: string
           city: string
@@ -4724,7 +5165,7 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
       tenant_module_settings: {
@@ -4738,6 +5179,7 @@ export type Database = {
           tenant_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           activated_at?: string | null
           created_at?: string | null
@@ -4787,6 +5229,16 @@ export type Database = {
           affiliate_code: string | null
           affiliate_id: string | null
           agent_signature_enabled: boolean
+          api_addon_ate: string | null
+          api_addon_cobrado: boolean
+          api_addon_manual: boolean
+          api_addon_manual_em: string | null
+          api_addon_manual_por: string | null
+          atendente_extra_preco_centavos: number | null
+          atendente_extra_price_id: string | null
+          atendentes_extra: number
+          atendentes_extra_cobrados: number | null
+          atendentes_incluidos: number
           bug_report_enabled: boolean
           chip_mode: string
           created_at: string
@@ -4814,10 +5266,21 @@ export type Database = {
           trial_ends_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           affiliate_code?: string | null
           affiliate_id?: string | null
           agent_signature_enabled?: boolean
+          api_addon_ate?: string | null
+          api_addon_cobrado?: boolean
+          api_addon_manual?: boolean
+          api_addon_manual_em?: string | null
+          api_addon_manual_por?: string | null
+          atendente_extra_preco_centavos?: number | null
+          atendente_extra_price_id?: string | null
+          atendentes_extra?: number
+          atendentes_extra_cobrados?: number | null
+          atendentes_incluidos?: number
           bug_report_enabled?: boolean
           chip_mode?: string
           created_at?: string
@@ -4849,6 +5312,16 @@ export type Database = {
           affiliate_code?: string | null
           affiliate_id?: string | null
           agent_signature_enabled?: boolean
+          api_addon_ate?: string | null
+          api_addon_cobrado?: boolean
+          api_addon_manual?: boolean
+          api_addon_manual_em?: string | null
+          api_addon_manual_por?: string | null
+          atendente_extra_preco_centavos?: number | null
+          atendente_extra_price_id?: string | null
+          atendentes_extra?: number
+          atendentes_extra_cobrados?: number | null
+          atendentes_incluidos?: number
           bug_report_enabled?: boolean
           chip_mode?: string
           created_at?: string
@@ -4904,6 +5377,7 @@ export type Database = {
           tenant_id: string
           timestamp: string | null
         }
+        ComputedFields: never
         Insert: {
           contact_id?: string | null
           event_data?: Json | null
@@ -4963,6 +5437,7 @@ export type Database = {
           utm_source: string | null
           utm_term: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -5007,16 +5482,17 @@ export type Database = {
           description: string | null
           id: string
           limit_name: string
-          limit_value: Json
+          limit_value: NonNullable<Json>
           role: Database["public"]["Enums"]["user_role"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
           id?: string
           limit_name: string
-          limit_value?: Json
+          limit_value?: NonNullable<Json>
           role: Database["public"]["Enums"]["user_role"]
           updated_at?: string
         }
@@ -5025,7 +5501,7 @@ export type Database = {
           description?: string | null
           id?: string
           limit_name?: string
-          limit_value?: Json
+          limit_value?: NonNullable<Json>
           role?: Database["public"]["Enums"]["user_role"]
           updated_at?: string
         }
@@ -5042,6 +5518,7 @@ export type Database = {
           session_id: string | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_type: string
@@ -5074,17 +5551,18 @@ export type Database = {
       }
       user_onboarding: {
         Row: {
-          state: Json
+          state: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
         Update: {
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -5102,6 +5580,7 @@ export type Database = {
           webhook_url: string
           whatsapp_instance_id: string
         }
+        ComputedFields: never
         Insert: {
           attempt_number: number
           created_at?: string | null
@@ -5143,15 +5622,16 @@ export type Database = {
           event_type: string
           id: string
           max_attempts: number
-          payload: Json
+          payload: NonNullable<Json>
           response_status: number | null
           scheduled_at: string
           status: string
-          teste: boolean
           tenant_id: string
+          teste: boolean
           updated_at: string
           webhook_id: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -5160,12 +5640,12 @@ export type Database = {
           event_type: string
           id?: string
           max_attempts?: number
-          payload?: Json
+          payload?: NonNullable<Json>
           response_status?: number | null
           scheduled_at?: string
           status?: string
-          teste?: boolean
           tenant_id: string
+          teste?: boolean
           updated_at?: string
           webhook_id: string
         }
@@ -5177,12 +5657,12 @@ export type Database = {
           event_type?: string
           id?: string
           max_attempts?: number
-          payload?: Json
+          payload?: NonNullable<Json>
           response_status?: number | null
           scheduled_at?: string
           status?: string
-          teste?: boolean
           tenant_id?: string
+          teste?: boolean
           updated_at?: string
           webhook_id?: string
         }
@@ -5217,6 +5697,7 @@ export type Database = {
           processing_time_ms: number | null
           retry_count: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_context?: Json | null
@@ -5266,6 +5747,7 @@ export type Database = {
           webhook_url: string | null
           whatsapp_instance_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           destination?: string | null
@@ -5328,6 +5810,7 @@ export type Database = {
           updated_at: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           events?: string[]
@@ -5366,6 +5849,7 @@ export type Database = {
           pin: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           instance_id: string
           pin: string
@@ -5410,6 +5894,7 @@ export type Database = {
           qr_code: string | null
           quality_rating: string | null
           registered_at: string | null
+          registered_elsewhere: boolean
           restriction_info: Json | null
           status: string | null
           tenant_id: string
@@ -5421,6 +5906,7 @@ export type Database = {
           webhook_retry_count: number | null
           webhook_url: string | null
         }
+        ComputedFields: never
         Insert: {
           account_review_status?: string | null
           assigned_profile_id?: string | null
@@ -5444,6 +5930,7 @@ export type Database = {
           qr_code?: string | null
           quality_rating?: string | null
           registered_at?: string | null
+          registered_elsewhere?: boolean
           restriction_info?: Json | null
           status?: string | null
           tenant_id: string
@@ -5478,6 +5965,7 @@ export type Database = {
           qr_code?: string | null
           quality_rating?: string | null
           registered_at?: string | null
+          registered_elsewhere?: boolean
           restriction_info?: Json | null
           status?: string | null
           tenant_id?: string
@@ -5520,6 +6008,7 @@ export type Database = {
           page_updated: string | null
           summary: string | null
         }
+        ComputedFields: never
         Insert: {
           detected_at?: string
           document_key: string
@@ -5574,6 +6063,7 @@ export type Database = {
           updated_at: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           clean_text?: string | null
           created_at?: string
@@ -5619,6 +6109,7 @@ export type Database = {
           oldest_alert: string | null
           severity: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       campaign_performance_daily: {
@@ -5632,6 +6123,7 @@ export type Database = {
           tenant_id: string | null
           utm_campaign: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "lead_tracking_tenant_id_fkey"
@@ -5653,6 +6145,7 @@ export type Database = {
           tenant_id: string | null
           utm_campaign: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "lead_tracking_tenant_id_fkey"
@@ -5671,6 +6164,7 @@ export type Database = {
           stage_order: number | null
           tenant_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "contacts_tenant_id_fkey"
@@ -5691,6 +6185,7 @@ export type Database = {
           status: string | null
           uptime: number | null
         }
+        ComputedFields: never
         Insert: {
           data_freshness?: never
           error_count?: number | null
@@ -5720,6 +6215,7 @@ export type Database = {
           tenant_id: string | null
           visitors: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "lead_tracking_tenant_id_fkey"
@@ -5739,6 +6235,7 @@ export type Database = {
           tenant_id: string | null
           total_reports: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "report_data_tenant_id_fkey"
@@ -5758,6 +6255,7 @@ export type Database = {
           tenant_id: string | null
           total_reports: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "report_data_tenant_id_fkey"
@@ -5782,6 +6280,7 @@ export type Database = {
           type: string | null
           usage_count: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "report_templates_tenant_id_fkey"
@@ -5802,6 +6301,7 @@ export type Database = {
           source: string | null
           tenant_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "lead_tracking_tenant_id_fkey"
@@ -5823,6 +6323,7 @@ export type Database = {
           service_name: string | null
           std_deviation: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       system_metrics_hourly_filtered: {
@@ -5836,6 +6337,7 @@ export type Database = {
           service_name: string | null
           std_deviation: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       tenant_active_modules: {
@@ -5853,6 +6355,7 @@ export type Database = {
           sort_order: number | null
           tenant_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "tenant_module_settings_tenant_id_fkey"
@@ -5873,6 +6376,7 @@ export type Database = {
           total_revenue: number | null
           unique_sources: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "lead_tracking_tenant_id_fkey"
@@ -5893,6 +6397,7 @@ export type Database = {
           total_revenue: number | null
           unique_sources: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "lead_tracking_tenant_id_fkey"
@@ -5911,6 +6416,7 @@ export type Database = {
           revenue: number | null
           tenant_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "lead_tracking_tenant_id_fkey"
@@ -5961,6 +6467,7 @@ export type Database = {
           updated_at: string | null
           whatsapp_instance_id: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           attempts?: number | null
@@ -6098,7 +6605,7 @@ export type Database = {
         Returns: undefined
       }
       admin_users_activity: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           account_name: string
           conversations_30d: number
@@ -6115,7 +6622,7 @@ export type Database = {
         }[]
       }
       admin_users_list: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           email: string
@@ -6128,6 +6635,223 @@ export type Database = {
           role: Database["public"]["Enums"]["user_role"]
           status: string
           tenant_id: string
+        }[]
+      }
+      alerta_falha_webhook_stripe: {
+        Args: { p_evento?: string; p_tipo: string }
+        Returns: boolean
+      }
+      api_addon_estado: {
+        Args: { p_conta: string }
+        Returns: {
+          ate: string
+          ativo: boolean
+          motivo: string
+        }[]
+      }
+      api_addon_liberar_manual: {
+        Args: { p_conta: string; p_ligar: boolean }
+        Returns: undefined
+      }
+      api_chave_criar: {
+        Args: {
+          p_aceite_versao: string
+          p_escopos: string[]
+          p_lojas: string[]
+          p_nome: string
+          p_validade_dias: number
+        }
+        Returns: {
+          chave: string
+          expira_em: string
+          id: string
+          prefixo: string
+        }[]
+      }
+      api_chave_revogar: { Args: { p_id: string }; Returns: undefined }
+      api_chave_usar: {
+        Args: { p_hash: string; p_ip: string }
+        Returns: {
+          chave_id: string
+          conta_id: string
+          detalhe: string
+          dono_user_id: string
+          escopos: string[]
+          lojas: string[]
+          restante_dia: number
+          restante_minuto: number
+          resultado: string
+        }[]
+      }
+      api_chaves_listar: {
+        Args: { p_conta?: string }
+        Returns: {
+          criada_em: string
+          dono_nome: string
+          escopos: string[]
+          estado: string
+          expira_em: string
+          id: string
+          lojas: string[]
+          nome: string
+          prefixo: string
+          revogada_em: string
+          ultimo_uso_em: string
+          ultimo_uso_ip: string
+        }[]
+      }
+      api_escopo_da_conta: { Args: { p_conta: string }; Returns: string[] }
+      api_limite_tomar: {
+        Args: { p_chave: string; p_conta: string }
+        Returns: {
+          motivo: string
+          permitido: boolean
+          restante_dia: number
+          restante_minuto: number
+        }[]
+      }
+      api_limpeza: { Args: Record<PropertyKey, never>; Returns: undefined }
+      api_v1_contatos: {
+        Args: {
+          p_apos_id: string
+          p_apos_ts: string
+          p_atualizado_desde: string
+          p_busca: string
+          p_etapa: string
+          p_etiqueta: string
+          p_limite: number
+          p_lojas: string[]
+        }
+        Returns: {
+          atualizado_em: string
+          canal: string
+          criado_em: string
+          email: string
+          etapa_id: string
+          etapa_nome: string
+          etiquetas: string[]
+          id: string
+          loja_id: string
+          nome: string
+          telefone: string
+          ultima_interacao_em: string
+          usuario: string
+        }[]
+      }
+      api_v1_conversas: {
+        Args: {
+          p_apos_id: string
+          p_apos_ts: string
+          p_arquivada: boolean
+          p_ate: string
+          p_atendente: string
+          p_com_texto: boolean
+          p_desde: string
+          p_limite: number
+          p_lojas: string[]
+        }
+        Returns: {
+          arquivada: boolean
+          atendente_id: string
+          atendente_nome: string
+          canal: string
+          contato_id: string
+          contato_nome: string
+          criada_em: string
+          id: string
+          loja_id: string
+          nao_lidas: number
+          ultima_mensagem_direcao: string
+          ultima_mensagem_em: string
+          ultima_mensagem_texto: string
+          ultima_mensagem_tipo: string
+        }[]
+      }
+      api_v1_equipe: {
+        Args: { p_lojas: string[] }
+        Returns: {
+          ativo: boolean
+          cargo: string
+          id: string
+          loja_id: string
+          nome: string
+        }[]
+      }
+      api_v1_funil: {
+        Args: { p_lojas: string[] }
+        Returns: {
+          contatos: number
+          etapa_id: string
+          final: boolean
+          loja_id: string
+          nome: string
+          ordem: number
+        }[]
+      }
+      api_v1_lojas: {
+        Args: { p_lojas: string[] }
+        Returns: {
+          id: string
+          nome: string
+          tipo: string
+        }[]
+      }
+      api_v1_mensagens: {
+        Args: {
+          p_apos_id: string
+          p_apos_ts: string
+          p_ate: string
+          p_conversa: string
+          p_desde: string
+          p_limite: number
+          p_lojas: string[]
+        }
+        Returns: {
+          autor_id: string
+          conversa_id: string
+          criada_em: string
+          direcao: string
+          enviada_por_bot: boolean
+          id: string
+          loja_id: string
+          status: string
+          tem_midia: boolean
+          texto: string
+          tipo: string
+        }[]
+      }
+      api_v1_metricas: {
+        Args: { p_ate: string; p_desde: string; p_lojas: string[] }
+        Returns: {
+          aguardando_humano: number
+          conversas: number
+          conversas_com_bot: number
+          duracao_mediana_min: number
+          loja_id: string
+          mensagens_mediana: number
+          primeira_resposta_bot_mediana_min: number
+          primeira_resposta_humana_mediana_min: number
+          sem_resposta_humana: number
+        }[]
+      }
+      api_v1_midia: {
+        Args: { p_ids: string[]; p_lojas: string[] }
+        Returns: {
+          direction: string
+          evolution_message_id: string
+          id: string
+          media_url: string
+          tenant_id: string
+        }[]
+      }
+      aviso_de_espera_pendentes: {
+        Args: { p_now?: string }
+        Returns: {
+          contact_id: string
+          conversation_id: string
+          phone: string
+          tenant_id: string
+          whatsapp_instance_id: string
         }[]
       }
       business_minutes_between: {
@@ -6145,8 +6869,18 @@ export type Database = {
         Returns: string
       }
       can_manage_profile: { Args: { target_id: string }; Returns: boolean }
-      cleanup_expired_cache: { Args: never; Returns: undefined }
-      cleanup_monitoring_data: { Args: never; Returns: undefined }
+      chatbot_sem_conversa_humana: {
+        Args: { p_contact_id: string; p_tenant_id: string }
+        Returns: boolean
+      }
+      cleanup_expired_cache: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_monitoring_data: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       cleanup_old_system_metrics: {
         Args: { days_to_keep?: number }
         Returns: number
@@ -6156,6 +6890,15 @@ export type Database = {
         Args: { p_error_message?: string; p_job_id: string; p_success: boolean }
         Returns: boolean
       }
+      conta_acesso: {
+        Args: { p_tenant_id: string }
+        Returns: {
+          source: string
+          unlocked: boolean
+        }[]
+      }
+      conta_de_cobranca: { Args: { p_tenant_id: string }; Returns: string }
+      conta_em_teste: { Args: { p_tenant_id: string }; Returns: boolean }
       contact_has_conversation: {
         Args: { p_contact_id: string }
         Returns: boolean
@@ -6225,10 +6968,20 @@ export type Database = {
           role: string
         }[]
       }
-      conversation_transfer_allowed: { Args: never; Returns: boolean }
-      conversation_visibility_level: { Args: never; Returns: string }
+      conversation_transfer_allowed: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      conversation_visibility_level: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       conversation_visible_to_caller: {
         Args: { p_conversation_id: string }
+        Returns: boolean
+      }
+      cpf_cnpj_valido: {
+        Args: { p_documento: string; p_tipo: string }
         Returns: boolean
       }
       create_instagram_instance: {
@@ -6243,12 +6996,36 @@ export type Database = {
         Returns: Json
       }
       cron_worker_kick: { Args: { p_function: string }; Returns: number }
-      cron_worker_secret: { Args: never; Returns: string }
-      current_capability_role: { Args: never; Returns: string }
-      current_profile_id: { Args: never; Returns: string }
+      cron_worker_secret: { Args: Record<PropertyKey, never>; Returns: string }
+      current_capability_role: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
       current_user_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["user_role"]
+      }
+      definir_limites_da_plataforma: {
+        Args: { p_limites: Json }
+        Returns: {
+          atualizado_em: string
+          atualizado_por: string | null
+          cadastro_por_dia: number
+          cadastro_por_hora: number
+          id: boolean
+          teste_contatos_campanha: number
+          teste_lojas: number
+          teste_mensagens_dia: number
+          teste_numeros: number
+          teste_numeros_qr: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "limites_da_plataforma"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       delete_whatsapp_instance: {
         Args: { p_instance_id: string }
@@ -6256,7 +7033,7 @@ export type Database = {
       }
       dequeue_next_job:
         | {
-            Args: never
+            Args: Record<PropertyKey, never>
             Returns: {
               company_id: string
               id: string
@@ -6276,6 +7053,12 @@ export type Database = {
             }[]
           }
       descendant_profile_ids: { Args: { root_id: string }; Returns: string[] }
+      documento_hash: { Args: { p_documento: string }; Returns: string }
+      documento_teve_teste: { Args: { p_tenant_id: string }; Returns: boolean }
+      emails_dos_superadmins: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       emit_webhook_event: {
         Args: { p_event_type: string; p_payload: Json; p_tenant_id: string }
         Returns: undefined
@@ -6300,8 +7083,22 @@ export type Database = {
             }
             Returns: string
           }
-      evaluate_alert_rules: { Args: never; Returns: undefined }
-      finalize_completed_campaigns: { Args: never; Returns: number }
+      evaluate_alert_rules: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      exigir_conta_com_acesso: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      exigir_limite_do_teste: {
+        Args: { p_quantidade?: number; p_recurso: string; p_tenant_id: string }
+        Returns: undefined
+      }
+      finalize_completed_campaigns: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fire_automation_trigger: {
         Args: {
           p_contact_id: string
@@ -6311,10 +7108,20 @@ export type Database = {
         }
         Returns: undefined
       }
-      flip_overdue_followups: { Args: never; Returns: number }
-      gerente_child_store_ids: { Args: never; Returns: string[] }
+      flip_overdue_followups: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      funnel_criar_etapas_padrao: {
+        Args: { p_tenant_id: string }
+        Returns: number
+      }
+      gerente_child_store_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       get_admin_users_data: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_url: string
           created_at: string
@@ -6333,7 +7140,7 @@ export type Database = {
         }[]
       }
       get_auth_users_for_admin: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           email: string
@@ -6343,12 +7150,15 @@ export type Database = {
         }[]
       }
       get_current_user_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["user_role"]
       }
-      get_current_user_tenant_id: { Args: never; Returns: string }
+      get_current_user_tenant_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_database_performance_metrics: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           description: string
           metric_name: string
@@ -6371,8 +7181,12 @@ export type Database = {
         Args: { p_instance_id: string }
         Returns: string
       }
+      get_instance_provider_credentials: {
+        Args: { p_instance_id: string }
+        Returns: Json
+      }
       get_materialized_view_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           is_populated: boolean
           last_refresh: string
@@ -6381,7 +7195,10 @@ export type Database = {
           view_name: string
         }[]
       }
-      get_my_child_tenant_ids: { Args: never; Returns: string[] }
+      get_my_child_tenant_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       get_stripe_transaction_stats: {
         Args: {
           p_end_date?: string
@@ -6415,6 +7232,7 @@ export type Database = {
         Args: { p_campaign_id: string }
         Returns: undefined
       }
+      inicio_do_dia_brasilia: { Args: { p_agora?: string }; Returns: string }
       instagram_connect_access: {
         Args: { p_tenant_id: string }
         Returns: string
@@ -6490,7 +7308,10 @@ export type Database = {
       }
       instagram_parse_ts: { Args: { p_value: string }; Returns: string }
       instagram_reply_window: { Args: { p_contact_id: string }; Returns: Json }
-      instagram_token_renewal_cron_secret: { Args: never; Returns: string }
+      instagram_token_renewal_cron_secret: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       instagram_token_renewal_kick: {
         Args: {
           p_dry_run?: boolean
@@ -6525,21 +7346,27 @@ export type Database = {
         Args: { p_instance_id: string }
         Returns: number
       }
-      is_account_manager_safe: { Args: never; Returns: boolean }
-      is_agencia: { Args: never; Returns: boolean }
-      is_agencia_safe: { Args: never; Returns: boolean }
-      is_atendente: { Args: never; Returns: boolean }
-      is_atendente_safe: { Args: never; Returns: boolean }
-      is_enterprise_safe: { Args: never; Returns: boolean }
-      is_gerente: { Args: never; Returns: boolean }
-      is_gerente_safe: { Args: never; Returns: boolean }
-      is_gestor: { Args: never; Returns: boolean }
-      is_gestor_safe: { Args: never; Returns: boolean }
-      is_loja: { Args: never; Returns: boolean }
-      is_loja_safe: { Args: never; Returns: boolean }
+      is_account_manager_safe: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      is_agencia: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_agencia_safe: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_atendente: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_atendente_safe: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_enterprise_safe: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_gerente: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_gerente_safe: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_gestor: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_gestor_safe: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_loja: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_loja_safe: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_my_descendant: { Args: { target_id: string }; Returns: boolean }
-      is_super_admin: { Args: never; Returns: boolean }
-      is_super_admin_safe: { Args: never; Returns: boolean }
+      is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_super_admin_safe: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       is_tenant_in_my_descendants: {
         Args: { target_tenant_id: string }
         Returns: boolean
@@ -6548,6 +7375,21 @@ export type Database = {
       is_within_service_window: {
         Args: { p_instance_id: string; p_phone: string }
         Returns: boolean
+      }
+      lead_novo_corpo: {
+        Args: {
+          p_lead_id: string
+          p_loja: string
+          p_mensagem: string
+          p_nome: string
+          p_quando: string
+          p_telefone: string
+        }
+        Returns: Json
+      }
+      lead_novo_do_contato: {
+        Args: { p_contact_id: string; p_mensagem: string }
+        Returns: Json
       }
       loja_attendant_metrics: {
         Args: { p_tenant_id: string }
@@ -6669,7 +7511,7 @@ export type Database = {
         Returns: boolean
       }
       maintenance_state: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active: boolean
           ends_at: string
@@ -6679,10 +7521,17 @@ export type Database = {
           starts_at: string
         }[]
       }
-      mark_all_notifications_as_read: { Args: never; Returns: undefined }
+      mark_all_notifications_as_read: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       mark_notification_as_read: {
         Args: { notification_id: string }
         Returns: undefined
+      }
+      mensagem_limite_do_teste: {
+        Args: { p_limite: number; p_quantidade: number; p_recurso: string }
+        Returns: string
       }
       meta_signup_check: {
         Args: { p_phone_number_id: string; p_tenant_id: string }
@@ -6705,9 +7554,48 @@ export type Database = {
         Args: { p_liberada: boolean }
         Returns: boolean
       }
-      nfse_definir_p_tot_trib_sn: {
-        Args: { p_valor: number }
-        Returns: number
+      nfse_definir_p_tot_trib_sn: { Args: { p_valor: number }; Returns: number }
+      nfse_reservar_numero: {
+        Args: { p_ambiente: string; p_charge: string }
+        Returns: {
+          alertas_sefin: Json | null
+          ambiente: string
+          cancelada_em: string | null
+          charge_id: string
+          chave_acesso: string | null
+          created_at: string
+          descricao: string | null
+          email_enviado_em: string | null
+          email_resend_id: string | null
+          email_tentativas: number
+          emitida_em: string | null
+          evento_cancelamento_path: string | null
+          id: string
+          id_dps: string | null
+          leiaute_dps: string | null
+          leiaute_trocado_em: string | null
+          numero_dps: number
+          numero_nfse: string | null
+          pdf_path: string | null
+          proxima_tentativa_em: string | null
+          serie: string
+          status: string
+          tenant_id: string | null
+          tentativas: number
+          travada_ate: string | null
+          ultimo_erro_codigo: string | null
+          ultimo_erro_mensagem: string | null
+          updated_at: string
+          valor_centavos: number | null
+          verificar_antes_de_reenviar: boolean
+          xml_path: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "notas_fiscais"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       normalize_ad_referral: {
         Args: { p_referral: Json }
@@ -6722,11 +7610,10 @@ export type Database = {
           utm_source: string
         }[]
       }
-      funnel_criar_etapas_padrao: {
-        Args: { p_tenant_id: string }
-        Returns: number
+      notify_overdue_followups: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
-      notify_overdue_followups: { Args: never; Returns: undefined }
       onboarding_checklist: { Args: { p_tenant_id: string }; Returns: Json }
       process_chatbot_variables: {
         Args: {
@@ -6765,7 +7652,10 @@ export type Database = {
         }
         Returns: Json
       }
-      promote_scheduled_campaigns: { Args: never; Returns: undefined }
+      promote_scheduled_campaigns: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       public_signup_failed: {
         Args: { p_code: string; p_detail: string; p_lead_id: string }
         Returns: undefined
@@ -6773,6 +7663,18 @@ export type Database = {
       public_signup_invited: {
         Args: { p_lead_id: string; p_user_id: string }
         Returns: undefined
+      }
+      public_signup_registrar: {
+        Args: {
+          p_company_name: string
+          p_email: string
+          p_first_name: string
+          p_last_name: string
+          p_phone: string
+          p_privacy_version: string
+          p_terms_version: string
+        }
+        Returns: string
       }
       public_signup_start: {
         Args: { p_lead_id: string; p_slug: string }
@@ -6791,6 +7693,16 @@ export type Database = {
         }
         Returns: Json
       }
+      receber_mensagem_whatsapp: {
+        Args: {
+          p_evolution_message_id?: string
+          p_message_content: string
+          p_nome?: string
+          p_phone: string
+          p_whatsapp_instance_id: string
+        }
+        Returns: Json
+      }
       recompute_campaign_metrics: {
         Args: { p_campaign_id: string }
         Returns: undefined
@@ -6803,12 +7715,9 @@ export type Database = {
         Args: { p_reason: string; p_source: string }
         Returns: undefined
       }
-      reenviar_entrega: {
-        Args: { p_entrega: string }
-        Returns: Json
-      }
+      reenviar_entrega: { Args: { p_entrega: string }; Returns: Json }
       refresh_all_materialized_views: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           error_message: string
           success: boolean
@@ -6819,8 +7728,22 @@ export type Database = {
         Args: { view_name: string }
         Returns: boolean
       }
-      refresh_monitoring_views: { Args: never; Returns: undefined }
-      refresh_tracking_views: { Args: never; Returns: undefined }
+      refresh_monitoring_views: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      refresh_tracking_views: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      registrar_documento_do_teste: {
+        Args: { p_conta: string }
+        Returns: undefined
+      }
+      rename_store: {
+        Args: { p_name: string; p_store_id: string }
+        Returns: Json
+      }
       renomear_numero: {
         Args: { p_instance_id: string; p_nome: string }
         Returns: string
@@ -6885,7 +7808,10 @@ export type Database = {
         Args: { p_tenant_id: string }
         Returns: Record<string, unknown>[]
       }
-      rotation_sweep_after_bot: { Args: never; Returns: number }
+      rotation_sweep_after_bot: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       schedule_campaign_messages: {
         Args: { p_campaign_id: string }
         Returns: number
@@ -6928,6 +7854,14 @@ export type Database = {
         Args: { p_instance_id: string; p_token: string }
         Returns: string
       }
+      set_instance_provider_credentials: {
+        Args: { p_credentials: Json; p_instance_id: string }
+        Returns: string
+      }
+      set_store_extra_attendants: {
+        Args: { p_extra: number; p_note?: string; p_store_id: string }
+        Returns: Json
+      }
       set_tenant_settings: {
         Args: { p_patch: Json; p_tenant_id: string }
         Returns: Json
@@ -6936,6 +7870,21 @@ export type Database = {
       signup_tenant_is_disposable: {
         Args: { p_tenant_id: string }
         Returns: boolean
+      }
+      store_attendant_seats: {
+        Args: { p_tenant_id?: string }
+        Returns: {
+          account_id: string
+          ativos: number
+          extra: number
+          incluidos: number
+          limite: number
+          livres: number
+          pendentes: number
+          store_id: string
+          store_name: string
+          usados: number
+        }[]
       }
       tenant_access_state: {
         Args: { p_tenant_id: string }
@@ -6953,12 +7902,39 @@ export type Database = {
           last_name: string
         }[]
       }
+      tenants_sem_envio_com_followup: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      teste_gratis_disponivel: {
+        Args: { p_tenant_id: string }
+        Returns: string
+      }
+      teste_limite: {
+        Args: { p_quantidade?: number; p_recurso: string; p_tenant_id: string }
+        Returns: Json
+      }
       update_affiliate_totals: {
         Args: { p_affiliate_id: string }
         Returns: undefined
       }
+      update_followup_sequence: {
+        Args: {
+          p_description: string
+          p_is_active: boolean
+          p_name: string
+          p_sequence_id: string
+          p_steps: Json
+          p_stop_on_reply: boolean
+        }
+        Returns: undefined
+      }
       update_message_status: {
         Args: { p_api_message_id: string; p_status: string }
+        Returns: boolean
+      }
+      usuario_em_conta_sem_acesso: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       whatsapp_instance_delete_check: {

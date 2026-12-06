@@ -33,8 +33,7 @@ export function useRenameStore() {
 
   return useMutation({
     mutationFn: async ({ storeId, name }: { storeId: string; name: string }): Promise<RenamedStore> => {
-      // Cast local: função nova, fora dos tipos gerados.
-      const { data, error } = await (supabase as any).rpc('rename_store', {
+      const { data, error } = await supabase.rpc('rename_store', {
         p_store_id: storeId,
         p_name: name,
       });
