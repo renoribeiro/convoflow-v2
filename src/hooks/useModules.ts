@@ -5,6 +5,7 @@ import { Database } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRole, useTenant } from '@/contexts/TenantContext';
+import { useAgentesIaLiberado } from '@/hooks/useAgentesIaLiberado';
 
 type ModuleSettings = Database['public']['Tables']['module_settings']['Row'];
 
@@ -18,7 +19,7 @@ export const useModules = () => {
   // perguntava de novo ao servidor quem é o usuário e qual o cargo dele, e só
   // depois buscava os módulos: três idas em fila na entrada do painel (lote
   // 6f, B14).
-  const { loading: perfilCarregando } = useTenant();
+  const { loading: perfilCarregando, profile } = useTenant();
   const role = useRole();
   const isSuperAdmin = role === 'superadmin';
 
@@ -182,9 +183,18 @@ export const useModules = () => {
   const isLoading = isLoadingAll || (!!user && perfilCarregando);
   const error = allModulesError;
 
+  // Recurso em piloto, liberado Loja por Loja (src/lib/access/telas.ts,
+  // `liberacao`). Mora aqui, junto dos módulos, porque é a mesma pergunta
+  // ("esta parte do produto está ligada para mim?"). A liberação é da Conta ou
+  // da Loja do PRÓPRIO perfil, não da Loja aberta: o Gerente vê o menu se alguma
+  // Loja da Conta foi liberada, e a página diz qual Loja ainda não foi.
+  const agentesIa = useAgentesIaLiberado(profile?.tenant_id ?? null);
+
   return {
     // Estados
     isSuperAdmin,
+    agentesIaLiberado: agentesIa.liberado,
+    carregandoLiberacoes: agentesIa.carregando,
     isLoading,
     error,
     

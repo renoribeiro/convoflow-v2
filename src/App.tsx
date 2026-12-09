@@ -36,6 +36,7 @@ const TELAS_DO_PAINEL = {
   templates: () => import("./pages/Templates"),
   followups: () => import("./pages/Followups"),
   automation: () => import("./pages/Automation"),
+  'ai-agents': () => import("./pages/AgentesIa"),
   settings: () => import("./pages/Settings"),
   notifications: () => import("./pages/Notifications"),
   help: () => import("./pages/Help"),
@@ -56,6 +57,7 @@ const Campaigns = React.lazy(TELAS_DO_PAINEL.campaigns);
 const Templates = React.lazy(TELAS_DO_PAINEL.templates);
 const Followups = React.lazy(TELAS_DO_PAINEL.followups);
 const Automation = React.lazy(TELAS_DO_PAINEL.automation);
+const AgentesIa = React.lazy(TELAS_DO_PAINEL['ai-agents']);
 const Settings = React.lazy(TELAS_DO_PAINEL.settings);
 const ProfileSettings = React.lazy(() => import("@/components/settings/ProfileSettings").then(module => ({ default: module.ProfileSettings })));
 const Notifications = React.lazy(TELAS_DO_PAINEL.notifications);
@@ -255,6 +257,13 @@ const App = () => (
                   <TelaGuard chave="automation">
                     <Suspense fallback={<PageLoadingSkeleton />}>
                       <Automation />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="ai-agents" element={
+                  <TelaGuard chave="ai-agents">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <AgentesIa />
                     </Suspense>
                   </TelaGuard>
                 } />

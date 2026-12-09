@@ -21,7 +21,7 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import Stripe from 'https://esm.sh/stripe@14.14.0?target=deno';
+import Stripe from 'npm:stripe@14.14.0';
 import {
   buildCorsHeaders,
   SecureError,
@@ -161,7 +161,7 @@ Deno.serve(async (req: Request) => {
 
     // 5) Stripe: a assinatura viva é a fonte da verdade, não o nosso banco.
     const stripe = new Stripe(stripeSecret, {
-      apiVersion: '2024-12-18.acacia',
+      apiVersion: '2024-12-18.acacia' as Stripe.LatestApiVersion,
       httpClient: Stripe.createFetchHttpClient(),
     });
 

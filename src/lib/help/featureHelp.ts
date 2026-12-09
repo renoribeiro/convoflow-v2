@@ -1069,6 +1069,132 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     category: 'tela',
     area: 'Marketing',
   },
+  // ------------------------------------------------------ Agentes de IA (fase 1)
+  // Ocultas na página de Ajuda até o piloto: a tela só aparece para o
+  // superadmin e para a Loja liberada (docs/RUNBOOK_agentes_ia.md). O painel
+  // lateral da própria tela continua mostrando.
+  'page:ai-agents': {
+    title: 'Agentes de IA',
+    whatItDoes:
+      'Um Agente de IA é um assistente virtual que responde os clientes da Loja no WhatsApp com o que você ensinar a ele. Não confunda com o Atendente, que é uma pessoa da equipe. Por enquanto você monta e salva os agentes, mas nenhum deles responde: a IA ainda não foi escolhida.',
+    howToConfigure: [
+      'Escolha a Loja no topo da tela. Cada agente é de uma Loja.',
+      'Clique em "Criar novo agente" e preencha o passo 1, "Quem é". O agente nasce desligado.',
+      'Siga os passos: o que ele sabe, onde e quando responde, e o follow up. Cada passo tem o próprio botão "Salvar".',
+      'No passo 6, "Testar e ligar", confira as regras que todo agente segue. O teste e o botão "Ligar" chegam quando a IA for escolhida.',
+    ],
+    example:
+      'Crie a "Ana", de atendimento, com tom amigável. Cole o horário e os serviços da Loja e envie o PDF da tabela de preços. Marque o número principal e deixe pronta a passagem para a equipe quando o cliente pedir uma pessoa.',
+    tips: [
+      'Gerente e Gestor criam, mudam e apagam agentes. O Atendente vê como estão, sem mudar nada.',
+      'Como Gerente, escolha a Loja no seletor do topo antes: na visão da Conta a página pede uma Loja.',
+      'Os Agentes de IA estão em teste e aparecem só nas Lojas liberadas pelo ConvoFlow.',
+      'Apagar um agente apaga tudo o que ele sabe, inclusive os arquivos enviados, e não dá para desfazer.',
+    ],
+    category: 'tela',
+    area: 'Marketing',
+    oculta: true,
+  },
+
+  'page:ai-agents-quem': {
+    title: 'Agentes de IA › Quem é',
+    whatItDoes:
+      'Define como o agente se apresenta: o nome que o cliente vê, o trabalho dele (atendimento, vendas ou agendamento) e o jeito de falar. Salvar este passo cria o agente, sempre desligado.',
+    howToConfigure: [
+      'Escreva o nome, de 2 a 60 letras.',
+      'Escolha o trabalho: atendimento tira dúvidas, vendas apresenta produtos e leva até a compra com a equipe, agendamento ajuda a marcar dia e horário.',
+      'Escolha o jeito de falar. O exemplo ao lado de cada opção mostra como soa.',
+      'Clique em "Criar agente". Os outros passos abrem em seguida.',
+    ],
+    tips: ['O agente sempre diz que é o assistente virtual da Loja. Ele nunca se passa por pessoa.'],
+    category: 'tela',
+    area: 'Marketing',
+    oculta: true,
+  },
+
+  'page:ai-agents-sabe': {
+    title: 'Agentes de IA › O que ele sabe',
+    whatItDoes:
+      'É tudo o que o agente pode usar para responder. O que não estiver aqui ele não inventa: passa a conversa para a equipe. Cabem 30 páginas de texto por agente, e o contador no topo mostra quanto já foi usado.',
+    howToConfigure: [
+      'Em "Texto livre", escreva como explicaria para alguém novo na equipe e clique em "Adicionar texto".',
+      'Em "Pergunta e resposta", escreva a dúvida do cliente e a resposta da Loja e clique em "Adicionar pergunta".',
+      'Em "Arquivo", clique em "Escolher arquivo" e envie um PDF, um Word (.docx) ou um texto (.txt) de até 10 MB. O ConvoFlow lê o texto e guarda o original só para a sua Loja.',
+      'Para tirar algo, use a lixeira ao lado do item. Arquivo removido some também do armazenamento.',
+    ],
+    example: 'Pergunta "Vocês entregam no sábado?" com a resposta "Sim, das 9h às 13h, para pedidos feitos até sexta."',
+    tips: [
+      'Uma página é cerca de 3 mil letras. Imagens e tabelas desenhadas não contam: o agente só lê o texto.',
+      'PDF escaneado (foto da página) não tem texto para ler. Word antigo (.doc) também não entra: salve como .docx.',
+      'Preço, desconto e prazo só valem se estiverem escritos aqui, do jeito que estão. O agente não promete nada além disso.',
+    ],
+    category: 'tela',
+    area: 'Marketing',
+    oculta: true,
+  },
+
+  'page:ai-agents-aprender': {
+    title: 'Agentes de IA › Aprender com a equipe',
+    whatItDoes:
+      'Em breve: o agente vai poder aprender com as conversas que a sua equipe já teve, o jeito de responder e as dúvidas que mais aparecem. Ainda não está pronto, e nada das conversas é lido agora.',
+    howToConfigure: ['Por enquanto não há nada a fazer neste passo. Siga para "Onde e quando".'],
+    category: 'tela',
+    area: 'Marketing',
+    oculta: true,
+  },
+
+  'page:ai-agents-onde': {
+    title: 'Agentes de IA › Onde e quando',
+    whatItDoes:
+      'Diz em quais números da Loja o agente responde, em que horário e quando ele passa a conversa para uma pessoa da equipe. Fica salvo e só começa a valer quando o agente for ligado.',
+    howToConfigure: [
+      'Marque os números em que ele responde. Sem número marcado ele não responde em lugar nenhum.',
+      'Escolha quando: a qualquer hora, só fora do horário de atendimento da Loja, ou em dias e horas que você marcar.',
+      'Diga quando ele passa para a equipe: quando o cliente pede uma pessoa, quando escreve uma das palavras da lista, ou depois de um número de mensagens.',
+      'Ajuste a mensagem que o cliente recebe ao passar e clique em "Salvar".',
+    ],
+    tips: [
+      'Na dúvida o agente sempre passa a conversa, mesmo sem nenhuma regra marcada aqui.',
+      '"Só fora do horário de atendimento" segue o horário de Configurações › Horário de atendimento.',
+    ],
+    category: 'tela',
+    area: 'Marketing',
+    oculta: true,
+  },
+
+  'page:ai-agents-followup': {
+    title: 'Agentes de IA › Follow up',
+    whatItDoes:
+      'Liga o follow up do agente: o cliente que ele atender entra numa sequência de follow up da Loja e recebe as mensagens dela. Fica salvo e só começa a valer quando o agente for ligado.',
+    howToConfigure: [
+      'Ligue "Inscrever o cliente numa sequência de follow up".',
+      'Escolha a sequência. A lista mostra as sequências da tela Follow ups desta Loja.',
+      'Clique em "Salvar".',
+    ],
+    tips: ['Sem sequência na Loja, crie uma antes na tela Follow ups.'],
+    category: 'tela',
+    area: 'Marketing',
+    oculta: true,
+  },
+
+  'page:ai-agents-testar': {
+    title: 'Agentes de IA › Testar e ligar',
+    whatItDoes:
+      'Aqui você vai conversar com o agente como se fosse um cliente e, quando estiver bom, ligar. Por enquanto a IA ainda não foi escolhida: o teste e o botão "Ligar" ficam desligados, e tudo o que você preencheu fica salvo.',
+    howToConfigure: [
+      'Confira as regras que todo Agente de IA segue, sempre.',
+      'Quando a IA for escolhida, escreva no teste como se fosse um cliente e veja as respostas.',
+      'Com tudo certo, clique em "Ligar".',
+    ],
+    tips: [
+      'Regras fixas: se apresenta como assistente virtual, nunca envia link de pagamento, PIX ou boleto, nunca promete desconto ou prazo fora do que sabe, e na dúvida passa para uma pessoa.',
+      'Cada Loja vai ter um teto de gasto por mês. Chegou no teto, o agente para e a conversa vai para a equipe.',
+    ],
+    category: 'tela',
+    area: 'Marketing',
+    oculta: true,
+  },
+
   'page:automation': {
     moduleName: 'automation',
     title: 'Automação',

@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0'
 import { createLogger } from '../_shared/logger.ts'
 import { applyReplyCancellations } from '../_shared/followup-reply.ts'
 import { corsHeaders, DataSanitizer } from '../_shared/validation.ts'
@@ -213,7 +213,8 @@ serve(async (req) => {
           }, logger);
 
           // Follow-up: aplica o que a resposta do contato cancela (não-fatal).
-          await applyReplyCancellations(supabase, instance.tenant_id, contactId, logger);
+          // Conversão só de tipo: o EdgeLogger aceita o que o Logger de followup-reply manda.
+          await applyReplyCancellations(supabase, instance.tenant_id, contactId, logger as Parameters<typeof applyReplyCancellations>[3]);
         }
 
         // Campaign reply tracking — isolated so it never disrupts message handling.

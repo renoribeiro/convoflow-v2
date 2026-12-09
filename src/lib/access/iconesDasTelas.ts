@@ -10,6 +10,7 @@
 import {
   Bell,
   Bot,
+  BrainCircuit,
   CalendarClock,
   CircleUser,
   FileBarChart,
@@ -44,6 +45,7 @@ export const ICONES_DAS_TELAS: Readonly<Record<string, LucideIcon>> = {
   templates: FileCheck2,
   followups: CalendarClock,
   automation: Workflow,
+  'ai-agents': BrainCircuit,
   'whatsapp-numbers': Smartphone,
   settings: Settings,
   help: HelpCircle,

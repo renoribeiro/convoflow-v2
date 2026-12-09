@@ -399,11 +399,15 @@ function functionResponse(name: string): unknown {
  * `sessao: false` liga o backend falso SEM gravar sessão: serve para quem chega
  * de fora sem estar logado (link de convite, rota protegida) e mesmo assim não
  * pode falar com o Supabase real.
+ *
+ * `agentesIa: true` libera os Agentes de IA (recurso em piloto, liberado Loja
+ * por Loja). Desligado por padrão, como em produção: o menu e as outras telas
+ * ficam como o cliente vê.
  */
 export async function installSupabaseMock(
   context: BrowserContext,
   role: MockRole,
-  { sessao = true }: { sessao?: boolean } = {},
+  { sessao = true, agentesIa = false }: { sessao?: boolean; agentesIa?: boolean } = {},
 ): Promise<void> {
   const session = sessionFor(role);
 
@@ -449,6 +453,7 @@ export async function installSupabaseMock(
     if (p.includes('/realtime/') || p.includes('/storage/v1/')) return route.abort();
     if (p.includes('/functions/v1/')) return json(route, functionResponse(p.split('/functions/v1/')[1].split('/')[0]));
 
+    if (p.includes('/rest/v1/rpc/agentes_ia_liberado')) return json(route, agentesIa);
     if (p.includes('/rest/v1/rpc/')) return json(route, rpcResponse(p.split('/rest/v1/rpc/')[1].split('/')[0], role));
 
     if (p.includes('/rest/v1/')) {

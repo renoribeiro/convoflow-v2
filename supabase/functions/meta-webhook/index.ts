@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { createLogger } from '../_shared/logger.ts';
 import { applyReplyCancellations } from '../_shared/followup-reply.ts';
 import { corsHeaders, DataSanitizer } from '../_shared/validation.ts';
@@ -258,7 +258,7 @@ serve(async (req) => {
  * Cf. whatsapp-policies/SKILL.md §1.4.
  */
 async function checkOptOutKeyword(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   tenantId: string,
   phone: string,
   rawText: string,
@@ -298,7 +298,7 @@ async function checkOptOutKeyword(
 }
 
 async function handleIncomingMessage(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   instance: {
     id: string;
     tenant_id: string;
@@ -460,7 +460,8 @@ async function handleIncomingMessage(
     }, logger);
 
     // Follow-up: aplica o que a resposta do contato cancela (não-fatal).
-    await applyReplyCancellations(supabase, instance.tenant_id, contactId, logger);
+    // Conversão só de tipo: o EdgeLogger aceita o que o Logger de followup-reply manda.
+    await applyReplyCancellations(supabase, instance.tenant_id, contactId, logger as Parameters<typeof applyReplyCancellations>[3]);
 
     // Campaign reply tracking (additive, isolated). If this contact has a recently-sent
     // campaign message, an inbound reply marks that execution as 'replied'.
@@ -492,7 +493,7 @@ async function handleIncomingMessage(
 }
 
 async function handleStatusUpdate(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   status: any,
   logger: ReturnType<typeof createLogger>,
   app: MetaAppSlot | 'unknown' = 'unknown',
@@ -561,7 +562,7 @@ async function handleStatusUpdate(
  * tratamos como restrição qualquer evento que cite ban/restrict/violat/disable.
  */
 async function handleAccountUpdate(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   entry: any,
   value: any,
   logger: ReturnType<typeof createLogger>,
@@ -619,7 +620,7 @@ async function handleAccountUpdate(
  * FLAGGED/UNFLAGGED), `value.current_limit`.
  */
 async function handlePhoneQualityUpdate(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   value: any,
   logger: ReturnType<typeof createLogger>,
 ) {
@@ -673,7 +674,7 @@ async function handlePhoneQualityUpdate(
  * Notifica super_admins (global) + usuários do tenant dono da instância.
  */
 async function notifyInstanceAdmins(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   inst: { tenant_id: string },
   title: string,
   message: string,
@@ -767,7 +768,7 @@ function extFromMime(mimeType: string | undefined): string {
  * we mirror the ad_referral follow-up pattern instead of touching the RPC.
  */
 async function persistIncomingMedia(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   instance: {
     id: string;
     tenant_id: string;
@@ -786,7 +787,8 @@ async function persistIncomingMedia(
     return;
   }
 
-  const provider = await ProviderFactory.getProvider(instance, supabase) as MetaProvider;
+  // Conversão só de tipo: no Meta o instance_key só aparece em mensagem de erro.
+  const provider = await ProviderFactory.getProvider(instance as Parameters<typeof ProviderFactory.getProvider>[0], supabase) as MetaProvider;
 
   // 1) media_id -> signed URL, 2) signed URL -> bytes (both need the Bearer).
   const { url: signedUrl, mimeType } = await provider.getMediaUrl(mediaId);

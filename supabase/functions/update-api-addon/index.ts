@@ -14,7 +14,7 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import Stripe from 'https://esm.sh/stripe@14.14.0?target=deno';
+import Stripe from 'npm:stripe@14.14.0';
 import { buildCorsHeaders, SecureError, createErrorResponse, DataSanitizer } from '../_shared/validation.ts';
 import {
   API_PRICE_ENV,
@@ -70,7 +70,7 @@ Deno.serve(async (req: Request) => {
       throw new SecureError('Corpo da requisição inválido.', 'VALIDATION_ERROR', 400);
     }
 
-    const stripe = new Stripe(stripeSecret, { apiVersion: '2024-12-18.acacia', httpClient: Stripe.createFetchHttpClient() });
+    const stripe = new Stripe(stripeSecret, { apiVersion: '2024-12-18.acacia' as Stripe.LatestApiVersion, httpClient: Stripe.createFetchHttpClient() });
     const r = await changeApiAddon(
       {
         stripe,

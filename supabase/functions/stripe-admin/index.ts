@@ -17,8 +17,8 @@
 // =============================================================================
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import Stripe from "https://esm.sh/stripe@14.14.0?target=deno";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+import Stripe from "npm:stripe@14.14.0";
 import { cronSecretLoader, decideBackendCaller, secretKeys } from "../_shared/backend-caller.ts";
 import { handleStripeAdmin, type AdminCaller } from "../_shared/stripe-admin-core.ts";
 

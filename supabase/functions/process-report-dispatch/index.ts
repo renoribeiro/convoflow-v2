@@ -27,12 +27,12 @@
  */
 import { criarMemoDeAcesso } from '../_shared/conta-acesso.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0'
 import { createLogger } from '../_shared/logger.ts'
 import { guardBackendCaller } from '../_shared/backend-gate.ts'
 import { corsHeaders } from '../_shared/validation.ts'
 import { resendTransport } from '../_shared/report-core.ts'
-import { runDueSchedules } from '../_shared/report-scheduler.ts'
+import { runDueSchedules, type RunDueSchedulesOptions } from '../_shared/report-scheduler.ts'
 
 /** Teto por tick — bem acima do volume real, só para o laço não ser infinito. */
 const MAX_SCHEDULES = 200
@@ -77,11 +77,13 @@ serve(async (req) => {
     const result = await runDueSchedules({
       db: supabase,
       contaLiberada: acesso.liberada,
-      sendEmail: resendTransport(resendApiKey, fromEmail),
+      // Conversões só de tipo: o agendador ignora o que o envio devolve, e o
+      // EdgeLogger aceita o que o agendador manda.
+      sendEmail: resendTransport(resendApiKey, fromEmail) as unknown as RunDueSchedulesOptions['sendEmail'],
       now: new Date(),
       lookbackMinutes: LOOKBACK_MINUTES,
       maxSchedules: MAX_SCHEDULES,
-      logger,
+      logger: logger as RunDueSchedulesOptions['logger'],
     })
 
     logger.info('process-report-dispatch concluído', {

@@ -1015,11 +1015,22 @@ export async function billingOverview(deps: StripeAdminDeps): Promise<BillingOve
   const idsNestaConta = new Set<string>(assinaturas.map((s) => s.id));
 
   // Cliente → Conta também pelas assinaturas (o checkout grava o tenant_id no metadata).
+  // Ordem: pela assinatura, pela Conta do metadata, pelo cliente; senão null.
   // deno-lint-ignore no-explicit-any
-  const contaDaAssinatura = (s: any): ContaRef | null =>
-    porAssinatura.get(s.id) ??
-    (s?.metadata?.tenant_id ? porId.get(s.metadata.tenant_id) ?? null : null) ??
-    (idDe(s.customer) ? porCliente.get(idDe(s.customer) as string) ?? null : null);
+  const contaDaAssinatura = (s: any): ContaRef | null => {
+    const pelaAssinatura = porAssinatura.get(s.id);
+    if (pelaAssinatura !== undefined && pelaAssinatura !== null) return pelaAssinatura;
+    if (s?.metadata?.tenant_id) {
+      const pelaConta = porId.get(s.metadata.tenant_id);
+      if (pelaConta !== undefined && pelaConta !== null) return pelaConta;
+    }
+    const cliente = idDe(s.customer);
+    if (cliente) {
+      const peloCliente = porCliente.get(cliente);
+      if (peloCliente !== undefined && peloCliente !== null) return peloCliente;
+    }
+    return null;
+  };
   for (const s of assinaturas) {
     const c = contaDaAssinatura(s);
     const cliente = idDe(s.customer);

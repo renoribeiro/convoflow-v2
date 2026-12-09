@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import Stripe from 'https://esm.sh/stripe@14.14.0?target=deno'
+import Stripe from 'npm:stripe@14.14.0'
 import { syncSubscriptionFromEvent } from '../_shared/stripe-webhook-sync.ts'
 import type { TenantBillingRow } from '../_shared/subscription-state.ts'
 import { recordChargeFromEvent, type ChargeRow } from '../_shared/billing-charges.ts'
@@ -8,7 +8,7 @@ import { avisarFalhaDoWebhook, type FalhaDoWebhook } from '../_shared/alerta-web
 import { sendViaResend } from '../_shared/report-core.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
-  apiVersion: '2024-12-18.acacia',
+  apiVersion: '2024-12-18.acacia' as Stripe.LatestApiVersion,
   httpClient: Stripe.createFetchHttpClient(),
 });
 

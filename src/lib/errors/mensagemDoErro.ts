@@ -22,6 +22,9 @@ export const CODIGO_CONTA_SEM_ACESSO = 'CF403';
 /** SQLSTATE de public.exigir_limite_do_teste (migração 20261109000001). */
 export const CODIGO_LIMITE_DO_TESTE = 'CF429';
 
+/** SQLSTATE das regras de cadastro com frase pronta (Agentes de IA, migração 20261209000001). */
+export const CODIGO_REGRA_DO_CADASTRO = 'CF422';
+
 interface ErroDoBanco {
   code?: unknown;
   message?: unknown;
@@ -43,6 +46,12 @@ export function motivoDoErro(error: unknown): string {
   // Limite do teste grátis: a frase do servidor já diz o limite, o porquê e
   // que acaba no primeiro pagamento (migração 20261109000001).
   if ((code === CODIGO_LIMITE_DO_TESTE || code === 'limite_do_teste') && message) {
+    return message;
+  }
+
+  // Regra de cadastro (número de outra Loja, limite de 30 páginas...): a
+  // frase do servidor já diz o que fazer.
+  if (code === CODIGO_REGRA_DO_CADASTRO && message) {
     return message;
   }
 

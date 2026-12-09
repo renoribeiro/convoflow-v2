@@ -1,4 +1,5 @@
 import React from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,15 +25,21 @@ interface TelaGuardProps {
 export const TelaGuard = ({ chave, children }: TelaGuardProps) => {
   const { isLoading: authLoading } = useAuth();
   const { loading: tenantLoading, profile } = useTenant();
-  const { ctx, acesso, carregandoModulos } = useAcessoTelas();
+  const { ctx, acesso, carregandoModulos, carregandoLiberacao } = useAcessoTelas();
 
   // Tela aberta a qualquer sessão (Dashboard, Ajuda, Perfil...): nada a esperar.
   const regra = tela(chave);
-  if (!regra.modulo && !regra.capacidade) return <>{children}</>;
+  if (!regra.modulo && !regra.capacidade && !regra.liberacao) return <>{children}</>;
 
   // Espera perfil e módulos antes de decidir: decidir cedo mostrava "sem
   // acesso" piscando para quem tem acesso.
-  if (authLoading || tenantLoading || profile === null || (carregandoModulos && ctx.papel !== 'superadmin')) {
+  if (
+    authLoading ||
+    tenantLoading ||
+    profile === null ||
+    (carregandoModulos && ctx.papel !== 'superadmin') ||
+    (regra.liberacao && carregandoLiberacao)
+  ) {
     return (
       <div className="space-y-6 p-6" data-testid="tela-guard-carregando">
         <Skeleton className="h-8 w-48 rounded" />
@@ -47,6 +54,9 @@ export const TelaGuard = ({ chave, children }: TelaGuardProps) => {
   }
 
   const resultado = acesso(chave);
+  // Recurso em piloto ainda não liberado: a pessoa nem fica sabendo que a
+  // tela existe (sem "Você não tem acesso", que convidaria a pedir).
+  if (resultado === 'nao_liberada') return <Navigate to="/dashboard" replace />;
   if (resultado !== 'liberado') return <SemAcesso papel={ctx.papel} motivo={resultado} />;
   return <>{children}</>;
 };

@@ -33,7 +33,9 @@ export const PROIBIDAS: Array<[RegExp, string]> = [
   [/\bTags?\b/, 'use "etiqueta"'],
   [/\bfun[çc][ãa]o\b/i, 'use "cargo"'],
   [/\boperador(es|a)?\b/i, 'use "atendente"'],
-  [/\bagentes?\b/i, 'use "atendente"'],
+  // "Agente de IA" é o assistente virtual (glossário, 2026-12-09); "agente"
+  // sozinho continua sendo o antigo nome do Atendente.
+  [/\bagentes?\b(?!\s+de\s+IA\b)/i, 'use "atendente" (ou "Agente de IA", o assistente virtual)'],
   [/follow-ups?/i, '"Follow up" sem hífen'],
   [/\be-mails?\b/i, '"email" sem hífen'],
   [/\b(undefined|NaN)\b|\[object Object\]/, 'valor cru do programa'],
@@ -56,6 +58,9 @@ export const PROIBIDAS: Array<[RegExp, string]> = [
 const PERMITIDAS: Array<[RegExp, RegExp]> = [
   [/^público \/(privacy-policy|terms-of-service|exclusao-de-dados)$/, /operador|loja|agentes?|lead/i],
   [/\/dashboard\/funnel$/, /\blead/i],
+  // Na própria página dos Agentes de IA, "agente" é a forma curta de Agente
+  // de IA (o botão "Criar novo agente" é pedido do dono). Fora dela, não.
+  [/^agentes-ia /, /^agentes?$/i],
   // Avisos para sistemas: a lista dos campos do Lead novo mostra o nome exato
   // de cada campo, e um deles é "loja", em minúscula (2026-11-16).
   [/configurações integrations$/, /^\W?loja$/],
@@ -128,6 +133,28 @@ for (const papel of ['gerente', 'gestor', 'atendente'] as MockRole[]) {
     for (const aba of ABAS) {
       await page.goto(`/dashboard/settings?tab=${aba}`);
       await conferir(page, `${papel} configurações ${aba}`, todos);
+    }
+    expect(todos, JSON.stringify(todos, null, 2)).toEqual({});
+  });
+}
+
+// Agentes de IA (recurso em piloto, 2026-12-09): a página e cada passo do
+// painel, com a Loja liberada. O menu das outras telas fica sem o item.
+for (const papel of ['gestor', 'atendente'] as MockRole[]) {
+  test(`Agentes de IA do ${papel}: nenhum texto proibido`, async ({ context }) => {
+    await installSupabaseMock(context, papel, { agentesIa: true });
+    const page = await context.newPage();
+    const todos: Record<string, string[]> = {};
+    await page.goto('/dashboard/ai-agents');
+    await conferir(page, `agentes-ia ${papel} lista`, todos);
+    const botao = page.getByRole('button', { name: /^(Editar|Ver) o agente/ }).first();
+    if (await botao.count()) {
+      await botao.click();
+      const passos = page.getByRole('navigation', { name: 'Passos do agente' });
+      for (const nome of ['Quem é', 'O que ele sabe', 'Aprender com a equipe', 'Onde e quando', 'Follow up', 'Testar e ligar']) {
+        await passos.getByRole('button', { name: new RegExp(nome) }).click();
+        await conferir(page, `agentes-ia ${papel} ${nome}`, todos);
+      }
     }
     expect(todos, JSON.stringify(todos, null, 2)).toEqual({});
   });

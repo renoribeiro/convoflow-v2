@@ -1,6 +1,6 @@
 import { CONTA_SEM_ACESSO_CODE, criarMemoDeAcesso } from '../_shared/conta-acesso.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { createLogger } from '../_shared/logger.ts';
 import { corsHeaders } from '../_shared/validation.ts';
 import { guardBackendCaller } from '../_shared/backend-gate.ts';
@@ -545,6 +545,15 @@ async function executeStepByType(
   }
 }
 
+// Os campos do contato que o contexto usa. Tipo com nome porque `typeof contact`
+// dentro do `if` pegava o tipo já estreitado para null (e o contato virava never).
+type ContatoDoContexto = {
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  custom_fields: Record<string, unknown> | null;
+};
+
 // Monta o contexto de substituição de variáveis a partir do contato (campos
 // padrão + custom_fields) e dos dados do gatilho. Reutilizável por todas as ações.
 async function buildExecutionContext(
@@ -553,12 +562,7 @@ async function buildExecutionContext(
   triggerData: Record<string, unknown>,
   logger: any
 ): Promise<VariableContext> {
-  let contact: {
-    name: string | null;
-    phone: string | null;
-    email: string | null;
-    custom_fields: Record<string, unknown> | null;
-  } | null = null;
+  let contact: ContatoDoContexto | null = null;
 
   if (contactId) {
     const { data, error } = await supabaseClient
@@ -569,7 +573,7 @@ async function buildExecutionContext(
     if (error) {
       logger.warn('buildExecutionContext: falha ao carregar contato', { contactId, error: error.message });
     }
-    contact = (data as typeof contact) ?? null;
+    contact = (data as ContatoDoContexto | null) ?? null;
   }
 
   return buildAutomationVariableContext({

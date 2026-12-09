@@ -15,7 +15,7 @@
 //   RESEND_API_KEY, STRIPE_SECRET_KEY, STRIPE_PRICE_STORE_SLOT, STRIPE_PRODUCT_ATTENDANT (já existiam)
 // =============================================================================
 
-import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { sendViaResend } from '../report-core.ts';
 import { criarClienteNfse } from './cliente-vercel.ts';
 import { gerarDanfsePdf } from './danfse-pdf.ts';
@@ -263,7 +263,8 @@ export function montarPortas(db: SupabaseClient, cfg: { ambiente: Ambiente; url:
     nfse: criarClienteNfse({ url: cfg.url, segredo: cfg.segredo, ambiente: cfg.ambiente }),
     arquivos: {
       async salvar(caminho, conteudo, tipo) {
-        const corpo = new Blob([conteudo], { type: tipo });
+        // Conversão só de tipo: o Deno novo não aceita Uint8Array<ArrayBufferLike> como BlobPart.
+        const corpo = new Blob([conteudo as BlobPart], { type: tipo });
         const { error } = await db.storage.from(BUCKET).upload(caminho, corpo, { contentType: tipo, upsert: true });
         if (error) falhou(`guardar ${caminho}`, error);
       },

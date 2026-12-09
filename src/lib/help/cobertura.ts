@@ -39,6 +39,8 @@ export const contextoDoCargo = (papel: UserRole): ContextoDeAcesso => ({
   papel,
   capacidades: DEFAULT_CAPABILITIES[papel],
   moduloLigado: () => true,
+  // Recurso em piloto: a matriz mostra a tela como se a Loja estivesse liberada.
+  liberada: () => true,
 });
 
 /** 'sim', 'nao', ou 'so_de_loja' (o superadmin passa a guarda e vê "Exclusivo para Lojas"). */
@@ -69,6 +71,7 @@ const FONTES_DAS_TELAS: Record<string, string[]> = {
   templates: ['src/pages/Templates.tsx'],
   followups: ['src/pages/Followups.tsx', 'src/components/followups/'],
   automation: ['src/pages/Automation.tsx', 'src/components/automation/'],
+  'ai-agents': ['src/pages/AgentesIa.tsx', 'src/components/agentesIa/'],
   'whatsapp-numbers': ['src/pages/WhatsAppNumbers.tsx', 'src/components/whatsapp/'],
   settings: ['src/pages/Settings.tsx'],
   help: ['src/pages/Help.tsx'],

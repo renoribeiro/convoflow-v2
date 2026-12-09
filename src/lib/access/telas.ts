@@ -22,6 +22,13 @@
  */
 import type { Capability, UserRole } from '@/types/userHierarchy';
 
+/**
+ * Recurso em piloto, liberado Loja por Loja (não é módulo: module_settings vale
+ * para a plataforma inteira). Quem diz se está liberado é o banco
+ * (agentes_ia_liberado, tabela agentes_ia_lojas); o site só esconde.
+ */
+export type Liberacao = 'agentes_ia';
+
 export type GrupoDoMenu = 'operacao' | 'marketing' | 'configuracao' | 'equipe' | 'admin' | 'fora_do_menu';
 
 export interface Tela {
@@ -39,6 +46,12 @@ export interface Tela {
    * Administração e o seletor de Conta). Só afeta o menu, nunca a guarda.
    */
   foraDoMenuDoSuperadmin?: boolean;
+  /**
+   * Recurso em piloto: a tela só existe para quem tem a liberação (menu,
+   * busca, guarda e Ajuda). Sem liberação a pessoa nem fica sabendo da tela:
+   * a guarda manda de volta ao Dashboard, sem "Você não tem acesso".
+   */
+  liberacao?: Liberacao;
 }
 
 export const TELAS: readonly Tela[] = [
@@ -56,6 +69,11 @@ export const TELAS: readonly Tela[] = [
   { chave: 'templates', nome: 'Templates', grupo: 'marketing', modulo: null, capacidade: null },
   { chave: 'followups', nome: 'Follow ups', grupo: 'marketing', modulo: 'followups', capacidade: 'contacts.manage' },
   { chave: 'automation', nome: 'Automação', grupo: 'marketing', modulo: 'automation', capacidade: 'automations.operate' },
+  // Fase 1 (2026-12-09): sem IA escolhida, só o cadastro. Escondida até o
+  // piloto: aparece para o superadmin e para a Loja liberada em
+  // agentes_ia_lojas. O Atendente da Loja liberada vê, sem mudar nada (o
+  // banco decide: agentes_ia_alcance).
+  { chave: 'ai-agents', nome: 'Agentes de IA', grupo: 'marketing', modulo: null, capacidade: null, liberacao: 'agentes_ia' },
 
   // Tudo nesta tela exige configurar o WhatsApp (o servidor recusa o resto:
   // policies whatsapp_instances_tenant_insert/update/delete). O atendente vê
@@ -115,17 +133,24 @@ export const caminhoDaTela = (t: Tela): string => (t.chave ? `/dashboard/${t.cha
 /** Chave da entrada de ajuda da tela (featureHelp.ts): 'page:dashboard', 'page:admin-users'... */
 export const chaveDeAjudaDaTela = (t: Tela): string => `page:${t.chave ? t.chave.replace(/\//g, '-') : 'dashboard'}`;
 
-export type AcessoATela = 'liberado' | 'sem_capacidade' | 'modulo_desligado';
+export type AcessoATela = 'liberado' | 'sem_capacidade' | 'modulo_desligado' | 'nao_liberada';
 
 export interface ContextoDeAcesso {
   papel: UserRole | null;
   capacidades: Record<Capability, boolean>;
   /** O módulo está ligado para a pessoa? null enquanto carregam (não esconde nada). */
   moduloLigado: ((modulo: string) => boolean) | null;
+  /**
+   * O recurso em piloto está liberado para a pessoa? Ausente ou null = não
+   * (ao contrário dos módulos, aqui o padrão é esconder). Quem espera a
+   * resposta antes de decidir é a guarda (TelaGuard).
+   */
+  liberada?: ((liberacao: Liberacao) => boolean) | null;
 }
 
 /** A regra, sem React: o mesmo cálculo para menu, guarda, busca e Ajuda. */
 export function acessoATela(t: Tela, ctx: ContextoDeAcesso): AcessoATela {
+  if (t.liberacao && ctx.liberada?.(t.liberacao) !== true) return 'nao_liberada';
   if (t.capacidade && ctx.capacidades[t.capacidade] !== true) return 'sem_capacidade';
   if (t.modulo && ctx.papel !== 'superadmin' && ctx.moduloLigado && !ctx.moduloLigado(t.modulo)) {
     return 'modulo_desligado';
@@ -142,6 +167,7 @@ export function telaNoMenu(t: Tela, ctx: ContextoDeAcesso): boolean {
 
 /** Quem a pessoa procura quando não alcança uma tela. Texto de interface. */
 export function aQuemPedir(papel: UserRole | null, motivo: Exclude<AcessoATela, 'liberado'>): string {
+  if (motivo === 'nao_liberada') return 'Esta tela ainda não está disponível para a sua Loja.';
   if (motivo === 'modulo_desligado') {
     return papel === 'gerente'
       ? 'Esta parte do sistema não está ligada na sua Conta. Para ligar, escreva para contato@convoflow.com.br.'

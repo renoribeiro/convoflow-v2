@@ -202,6 +202,176 @@ export type Database = {
         }
         Relationships: []
       }
+      agentes_ia: {
+        Row: {
+          created_at: string
+          criado_por: string | null
+          followup_ligado: boolean
+          followup_sequencia_id: string | null
+          funcao: string
+          horario: NonNullable<Json>
+          id: string
+          instancias: string[]
+          ligado: boolean
+          nome: string
+          passagem: NonNullable<Json>
+          tenant_id: string
+          tom: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          criado_por?: string | null
+          followup_ligado?: boolean
+          followup_sequencia_id?: string | null
+          funcao: string
+          horario?: NonNullable<Json>
+          id?: string
+          instancias?: string[]
+          ligado?: boolean
+          nome: string
+          passagem?: NonNullable<Json>
+          tenant_id: string
+          tom: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          criado_por?: string | null
+          followup_ligado?: boolean
+          followup_sequencia_id?: string | null
+          funcao?: string
+          horario?: NonNullable<Json>
+          id?: string
+          instancias?: string[]
+          ligado?: boolean
+          nome?: string
+          passagem?: NonNullable<Json>
+          tenant_id?: string
+          tom?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_followup_sequencia_id_fkey"
+            columns: ["followup_sequencia_id"]
+            isOneToOne: false
+            referencedRelation: "followup_sequences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agentes_ia_conhecimento: {
+        Row: {
+          agente_id: string
+          arquivo_bytes: number | null
+          arquivo_caminho: string | null
+          arquivo_nome: string | null
+          arquivo_tipo: string | null
+          caracteres: number | null
+          conteudo: string
+          created_at: string
+          criado_por: string | null
+          id: string
+          tenant_id: string
+          tipo: string
+          titulo: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agente_id: string
+          arquivo_bytes?: number | null
+          arquivo_caminho?: string | null
+          arquivo_nome?: string | null
+          arquivo_tipo?: string | null
+          caracteres?: never
+          conteudo: string
+          created_at?: string
+          criado_por?: string | null
+          id?: string
+          tenant_id: string
+          tipo: string
+          titulo?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agente_id?: string
+          arquivo_bytes?: number | null
+          arquivo_caminho?: string | null
+          arquivo_nome?: string | null
+          arquivo_tipo?: string | null
+          caracteres?: never
+          conteudo?: string
+          created_at?: string
+          criado_por?: string | null
+          id?: string
+          tenant_id?: string
+          tipo?: string
+          titulo?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_conhecimento_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_conhecimento_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agentes_ia_lojas: {
+        Row: {
+          created_at: string
+          liberada: boolean
+          observacao: string | null
+          tenant_id: string
+          teto_gasto_mensal_centavos: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          liberada?: boolean
+          observacao?: string | null
+          tenant_id: string
+          teto_gasto_mensal_centavos?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          liberada?: boolean
+          observacao?: string | null
+          tenant_id?: string
+          teto_gasto_mensal_centavos?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_lojas_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       alert_rules: {
         Row: {
           condition_operator: string | null
@@ -6637,6 +6807,11 @@ export type Database = {
           tenant_id: string
         }[]
       }
+      agentes_ia_alcance: {
+        Args: { p_escrita: boolean; p_tenant: string }
+        Returns: boolean
+      }
+      agentes_ia_liberado: { Args: { p_tenant: string }; Returns: boolean }
       alerta_falha_webhook_stripe: {
         Args: { p_evento?: string; p_tipo: string }
         Returns: boolean

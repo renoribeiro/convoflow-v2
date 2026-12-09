@@ -551,7 +551,7 @@ test.describe('visual: o topo fica no alto quando a página rola', () => {
   for (const papel of ['superadmin', 'gerente', 'gestor', 'atendente'] as MockRole[]) {
     for (const tela of telasDoPainel(papel).filter((t) => !TELAS_DE_ALTURA_TRAVADA.includes(t.nome))) {
       test(`topo ${papel} ${tela.nome}`, async ({ context }) => {
-        await installSupabaseMock(context, papel);
+        await installSupabaseMock(context, papel, { agentesIa: tela.nome === 'ai-agents' });
         const page = await context.newPage();
         for (const [largura, altura] of VISTAS_DO_TOPO) {
           const onde = `${papel} ${tela.nome} ${largura}x${altura}`;
@@ -639,7 +639,9 @@ for (const papel of ['superadmin', 'gerente', 'gestor', 'atendente'] as MockRole
     for (const tela of telasDoPainel(papel)) {
       test(`${papel} ${tela.nome}`, async ({ context }) => {
         await prepararTema(context);
-        await installSupabaseMock(context, papel);
+        // Recurso em piloto: liberado só na própria tela, para o menu das
+        // outras continuar como o cliente vê.
+        await installSupabaseMock(context, papel, { agentesIa: tela.nome === 'ai-agents' });
         const page = await context.newPage();
         conferir(papel, tela, await medirTela(page, papel, tela));
       });

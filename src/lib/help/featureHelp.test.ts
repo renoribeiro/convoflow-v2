@@ -276,7 +276,9 @@ describe('metadados de acesso das telas', () => {
     // Sem entrada própria, de propósito: a Ajuda é a documentação (não um
     // assunto dela) e /dashboard/profile usa a ajuda da aba Perfil.
     const divergentes = TELAS.filter((t) => t.chave !== 'help' && t.chave !== 'profile')
-      .map((t) => ({ t, entry: entries.find((e) => e.key === chaveDeAjudaDaTela(t)) }))
+      // getFeatureHelp, não a lista: a entrada de tela em piloto (Agentes de IA)
+      // fica oculta na página de Ajuda, mas existe e segue a mesma regra.
+      .map((t) => ({ t, entry: getFeatureHelp(chaveDeAjudaDaTela(t)) }))
       .filter(({ t, entry }) => !entry || (entry.moduleName ?? null) !== t.modulo)
       .map(({ t, entry }) => `${chaveDeAjudaDaTela(t)}: registro=${t.modulo} ajuda=${entry ? entry.moduleName ?? null : 'SEM ENTRADA'}`);
     expect(divergentes).toEqual([]);

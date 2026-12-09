@@ -15,7 +15,7 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import Stripe from 'https://esm.sh/stripe@14.14.0?target=deno';
+import Stripe from 'npm:stripe@14.14.0';
 import { buildCorsHeaders } from '../_shared/validation.ts';
 import {
   manageSubscription,
@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
 
   const segredo = Deno.env.get('STRIPE_SECRET_KEY');
   const stripe = segredo
-    ? new Stripe(segredo, { apiVersion: '2024-12-18.acacia', httpClient: Stripe.createFetchHttpClient() })
+    ? new Stripe(segredo, { apiVersion: '2024-12-18.acacia' as Stripe.LatestApiVersion, httpClient: Stripe.createFetchHttpClient() })
     : null;
   const configuracaoDoPortal = Deno.env.get('STRIPE_PORTAL_CONFIGURATION_ID') || null;
 

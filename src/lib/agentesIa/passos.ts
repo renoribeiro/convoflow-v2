@@ -1,0 +1,309 @@
+/**
+ * O painel "Criar novo agente" (página Agentes de IA): os seis passos, os
+ * campos de cada um e a conferência antes de salvar. Sem React: a tela só
+ * desenha o que está aqui, e passos.test.ts cobre as regras.
+ *
+ * Fase 1 (2026-12-09): tudo é salvo, nada liga. "Onde e quando" e "Follow up"
+ * ficam guardados para o piloto; "Aprender com a equipe" é "em breve"; e
+ * "Testar e ligar" mostra que a IA ainda não foi escolhida.
+ */
+import { z } from 'zod';
+
+export type ChaveDoPasso = 'quem' | 'sabe' | 'aprender' | 'onde' | 'followup' | 'testar';
+
+export interface Passo {
+  chave: ChaveDoPasso;
+  numero: number;
+  titulo: string;
+  /** Uma frase: o que a pessoa faz neste passo. */
+  descricao: string;
+  /** Entrada de ajuda do passo (src/lib/help/featureHelp.ts). */
+  helpKey: string;
+  /** Passo que ainda não funciona: aparece com o selo "Em breve". */
+  emBreve?: boolean;
+}
+
+export const PASSOS: readonly Passo[] = [
+  {
+    chave: 'quem',
+    numero: 1,
+    titulo: 'Quem é',
+    descricao: 'O nome que o cliente vai ver, o trabalho dele e o jeito de falar.',
+    helpKey: 'page:ai-agents-quem',
+  },
+  {
+    chave: 'sabe',
+    numero: 2,
+    titulo: 'O que ele sabe',
+    descricao: 'O que o agente pode responder: texto livre, perguntas e respostas, e arquivos.',
+    helpKey: 'page:ai-agents-sabe',
+  },
+  {
+    chave: 'aprender',
+    numero: 3,
+    titulo: 'Aprender com a equipe',
+    descricao: 'O agente vai aprender com as conversas que a sua equipe já teve.',
+    helpKey: 'page:ai-agents-aprender',
+    emBreve: true,
+  },
+  {
+    chave: 'onde',
+    numero: 4,
+    titulo: 'Onde e quando',
+    descricao: 'Em quais números e em que horário ele responde, e quando passa para uma pessoa.',
+    helpKey: 'page:ai-agents-onde',
+  },
+  {
+    chave: 'followup',
+    numero: 5,
+    titulo: 'Follow up',
+    descricao: 'Se ele inscreve o cliente numa sequência de follow up depois da conversa.',
+    helpKey: 'page:ai-agents-followup',
+  },
+  {
+    chave: 'testar',
+    numero: 6,
+    titulo: 'Testar e ligar',
+    descricao: 'Converse com o agente antes de ligar para os clientes.',
+    helpKey: 'page:ai-agents-testar',
+  },
+];
+
+export const passo = (chave: ChaveDoPasso): Passo => PASSOS.find((p) => p.chave === chave) as Passo;
+
+/** O passo seguinte, ou null no último. */
+export function proximoPasso(chave: ChaveDoPasso): ChaveDoPasso | null {
+  const i = PASSOS.findIndex((p) => p.chave === chave);
+  return i >= 0 ? (PASSOS[i + 1]?.chave ?? null) : null;
+}
+
+/** O passo anterior, ou null no primeiro. */
+export function passoAnterior(chave: ChaveDoPasso): ChaveDoPasso | null {
+  const i = PASSOS.findIndex((p) => p.chave === chave);
+  return i > 0 ? (PASSOS[i - 1]?.chave ?? null) : null;
+}
+
+/** Só o primeiro passo abre antes do agente existir: os outros gravam no agente salvo. */
+export function passoLiberado(chave: ChaveDoPasso, agenteSalvo: boolean): boolean {
+  return chave === 'quem' || agenteSalvo;
+}
+
+// ------------------------------------------------------------------ Quem é
+
+export type Funcao = 'atendimento' | 'vendas' | 'agendamento';
+export type Tom = 'amigavel' | 'profissional' | 'descontraido';
+
+export const FUNCOES: ReadonlyArray<{ valor: Funcao; rotulo: string; descricao: string }> = [
+  { valor: 'atendimento', rotulo: 'Atendimento', descricao: 'Tira dúvidas sobre a Loja, os produtos e os serviços.' },
+  { valor: 'vendas', rotulo: 'Vendas', descricao: 'Apresenta produtos e leva o cliente até a compra com a equipe.' },
+  { valor: 'agendamento', rotulo: 'Agendamento', descricao: 'Ajuda o cliente a escolher dia e horário de visita ou serviço.' },
+];
+
+export const TONS: ReadonlyArray<{ valor: Tom; rotulo: string; exemplo: string }> = [
+  { valor: 'amigavel', rotulo: 'Amigável', exemplo: 'Oi! Que bom falar com você. Como posso ajudar?' },
+  { valor: 'profissional', rotulo: 'Profissional', exemplo: 'Olá, tudo bem? Em que posso ajudar hoje?' },
+  { valor: 'descontraido', rotulo: 'Descontraído', exemplo: 'E aí, tudo certo? Me conta o que você procura!' },
+];
+
+export const rotuloDaFuncao = (f: string): string => FUNCOES.find((x) => x.valor === f)?.rotulo ?? f;
+export const rotuloDoTom = (t: string): string => TONS.find((x) => x.valor === t)?.rotulo ?? t;
+
+export const quemSchema = z.object({
+  nome: z
+    .string()
+    .trim()
+    .min(2, 'Dê um nome com pelo menos 2 letras.')
+    .max(60, 'O nome pode ter até 60 letras.'),
+  funcao: z.enum(['atendimento', 'vendas', 'agendamento'], { errorMap: () => ({ message: 'Escolha o trabalho do agente.' }) }),
+  tom: z.enum(['amigavel', 'profissional', 'descontraido'], { errorMap: () => ({ message: 'Escolha o jeito de falar.' }) }),
+});
+export type DadosQuem = z.infer<typeof quemSchema>;
+
+// ---------------------------------------------------------- Onde e quando
+
+export type ModoDoHorario = 'sempre' | 'fora_do_horario' | 'personalizado';
+
+export const MODOS_DO_HORARIO: ReadonlyArray<{ valor: ModoDoHorario; rotulo: string; descricao: string }> = [
+  { valor: 'sempre', rotulo: 'A qualquer hora', descricao: 'Responde de dia, de noite e no fim de semana.' },
+  {
+    valor: 'fora_do_horario',
+    rotulo: 'Só fora do horário de atendimento',
+    descricao: 'Responde quando a Loja está fechada, pelo horário de Configurações › Horário de atendimento.',
+  },
+  { valor: 'personalizado', rotulo: 'Em dias e horas que eu escolher', descricao: 'Você marca os dias e o intervalo de horas.' },
+];
+
+/** 0 = domingo, como o JavaScript e o horário de atendimento da Loja. */
+export const DIAS_DA_SEMANA: ReadonlyArray<{ valor: number; curto: string; nome: string }> = [
+  { valor: 1, curto: 'Seg', nome: 'segunda' },
+  { valor: 2, curto: 'Ter', nome: 'terça' },
+  { valor: 3, curto: 'Qua', nome: 'quarta' },
+  { valor: 4, curto: 'Qui', nome: 'quinta' },
+  { valor: 5, curto: 'Sex', nome: 'sexta' },
+  { valor: 6, curto: 'Sáb', nome: 'sábado' },
+  { valor: 0, curto: 'Dom', nome: 'domingo' },
+];
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const horarioSchema = z
+  .object({
+    modo: z.enum(['sempre', 'fora_do_horario', 'personalizado']),
+    dias: z.array(z.number().int().min(0).max(6)).default([]),
+    inicio: z.string().default('08:00'),
+    fim: z.string().default('18:00'),
+  })
+  .superRefine((h, ctx) => {
+    if (h.modo !== 'personalizado') return;
+    if (h.dias.length === 0) ctx.addIssue({ code: 'custom', path: ['dias'], message: 'Marque pelo menos um dia.' });
+    if (!HORA.test(h.inicio)) ctx.addIssue({ code: 'custom', path: ['inicio'], message: 'Escreva a hora de início como 08:00.' });
+    if (!HORA.test(h.fim)) ctx.addIssue({ code: 'custom', path: ['fim'], message: 'Escreva a hora de fim como 18:00.' });
+    if (HORA.test(h.inicio) && HORA.test(h.fim) && h.inicio >= h.fim) {
+      ctx.addIssue({ code: 'custom', path: ['fim'], message: 'A hora de fim tem de ser depois da hora de início.' });
+    }
+  });
+export type Horario = z.infer<typeof horarioSchema>;
+
+export const MENSAGEM_PADRAO_AO_PASSAR = 'Vou chamar uma pessoa da equipe para continuar com você, só um instante.';
+export const MAXIMO_DE_PALAVRAS = 20;
+
+export const passagemSchema = z.object({
+  clientePedePessoa: z.boolean().default(true),
+  palavras: z
+    .array(z.string().trim().min(2, 'Cada palavra precisa de pelo menos 2 letras.').max(40, 'Cada palavra pode ter até 40 letras.'))
+    .max(MAXIMO_DE_PALAVRAS, `No máximo ${MAXIMO_DE_PALAVRAS} palavras.`)
+    .default([]),
+  depoisDeMensagens: z
+    .number({ invalid_type_error: 'Escreva um número de 1 a 50.' })
+    .int('Escreva um número inteiro.')
+    .min(1, 'Escreva um número de 1 a 50.')
+    .max(50, 'Escreva um número de 1 a 50.')
+    .nullable()
+    .default(null),
+  mensagem: z
+    .string()
+    .trim()
+    .min(5, 'Escreva a mensagem que o cliente recebe ao passar para uma pessoa.')
+    .max(300, 'A mensagem pode ter até 300 letras.')
+    .default(MENSAGEM_PADRAO_AO_PASSAR),
+});
+export type Passagem = z.infer<typeof passagemSchema>;
+
+export const HORARIO_PADRAO: Horario = { modo: 'sempre', dias: [1, 2, 3, 4, 5], inicio: '08:00', fim: '18:00' };
+export const PASSAGEM_PADRAO: Passagem = {
+  clientePedePessoa: true,
+  palavras: [],
+  depoisDeMensagens: null,
+  mensagem: MENSAGEM_PADRAO_AO_PASSAR,
+};
+
+const ehObjeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+
+/** O horário salvo no banco (jsonb), com o padrão no que faltar ou vier estragado. */
+export function lerHorario(salvo: unknown): Horario {
+  const o = ehObjeto(salvo) ? salvo : {};
+  const modo = MODOS_DO_HORARIO.some((m) => m.valor === o.modo) ? (o.modo as ModoDoHorario) : HORARIO_PADRAO.modo;
+  const dias = Array.isArray(o.dias)
+    ? [...new Set(o.dias.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))]
+    : HORARIO_PADRAO.dias;
+  return {
+    modo,
+    dias,
+    inicio: typeof o.inicio === 'string' && HORA.test(o.inicio) ? o.inicio : HORARIO_PADRAO.inicio,
+    fim: typeof o.fim === 'string' && HORA.test(o.fim) ? o.fim : HORARIO_PADRAO.fim,
+  };
+}
+
+/** A passagem para uma pessoa salva no banco (jsonb), com o padrão no que faltar. */
+export function lerPassagem(salvo: unknown): Passagem {
+  const o = ehObjeto(salvo) ? salvo : {};
+  const palavras = Array.isArray(o.palavras)
+    ? o.palavras.filter((p): p is string => typeof p === 'string' && p.trim().length > 0).slice(0, MAXIMO_DE_PALAVRAS)
+    : [];
+  const n = o.depoisDeMensagens;
+  return {
+    clientePedePessoa: typeof o.clientePedePessoa === 'boolean' ? o.clientePedePessoa : true,
+    palavras,
+    depoisDeMensagens: typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 50 ? n : null,
+    mensagem: typeof o.mensagem === 'string' && o.mensagem.trim().length >= 5 ? o.mensagem : MENSAGEM_PADRAO_AO_PASSAR,
+  };
+}
+
+/** "troca, devolução, reclamação" vira a lista, sem repetir e sem vazio. */
+export function separarPalavras(texto: string): string[] {
+  const vistas = new Set<string>();
+  const saida: string[] = [];
+  for (const parte of texto.split(/[,;\n]/)) {
+    const p = parte.trim().replace(/\s+/g, ' ');
+    const chave = p.toLocaleLowerCase('pt-BR');
+    if (!p || vistas.has(chave)) continue;
+    vistas.add(chave);
+    saida.push(p);
+  }
+  return saida;
+}
+
+export const ondeSchema = z.object({
+  instancias: z.array(z.string().uuid()).default([]),
+  horario: horarioSchema,
+  passagem: passagemSchema,
+});
+export type DadosOnde = z.infer<typeof ondeSchema>;
+
+// -------------------------------------------------------------- Follow up
+
+export const followupSchema = z
+  .object({
+    ligado: z.boolean(),
+    sequenciaId: z.string().uuid().nullable(),
+  })
+  .superRefine((f, ctx) => {
+    if (f.ligado && !f.sequenciaId) {
+      ctx.addIssue({ code: 'custom', path: ['sequenciaId'], message: 'Escolha a sequência de follow up.' });
+    }
+  });
+export type DadosFollowup = z.infer<typeof followupSchema>;
+
+// ------------------------------------------------------------- conferência
+
+export type Erros = Partial<Record<string, string>>;
+
+/** A primeira mensagem de cada campo, pelo caminho ("horario.fim"). */
+export function errosDe(resultado: z.SafeParseReturnType<unknown, unknown>): Erros {
+  if (resultado.success) return {};
+  const erros: Erros = {};
+  for (const issue of resultado.error.issues) {
+    const campo = issue.path.join('.');
+    if (!erros[campo]) erros[campo] = issue.message;
+  }
+  return erros;
+}
+
+export function conferirQuem(dados: unknown): { ok: true; dados: DadosQuem } | { ok: false; erros: Erros } {
+  const r = quemSchema.safeParse(dados);
+  return r.success ? { ok: true, dados: r.data } : { ok: false, erros: errosDe(r) };
+}
+
+export function conferirOnde(dados: unknown): { ok: true; dados: DadosOnde } | { ok: false; erros: Erros } {
+  const r = ondeSchema.safeParse(dados);
+  return r.success ? { ok: true, dados: r.data } : { ok: false, erros: errosDe(r) };
+}
+
+export function conferirFollowup(dados: unknown): { ok: true; dados: DadosFollowup } | { ok: false; erros: Erros } {
+  const r = followupSchema.safeParse(dados);
+  return r.success ? { ok: true, dados: r.data } : { ok: false, erros: errosDe(r) };
+}
+
+// --------------------------------------------------------------- o cartão
+
+/** O que o cartão do agente diz sobre os números: "2 números", "Nenhum número escolhido". */
+export function textoDosNumeros(nomes: string[]): string {
+  if (nomes.length === 0) return 'Nenhum número escolhido';
+  if (nomes.length <= 2) return nomes.join(' e ');
+  return `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}`;
+}
+
+/** A frase do passo "Testar e ligar" enquanto a IA não for escolhida. */
+export const IA_AINDA_NAO_ESCOLHIDA = 'A IA ainda não foi escolhida';
+export const IA_AINDA_NAO_ESCOLHIDA_DETALHE =
+  'O teste e o botão Ligar funcionam quando o ConvoFlow escolher a IA que vai responder. Tudo o que você preencheu fica salvo e vale a partir daí.';

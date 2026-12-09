@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { createLogger } from '../_shared/logger.ts';
 import { corsHeaders } from '../_shared/validation.ts';
 import { matchVerifyToken } from '../_shared/cryptoSignature.ts';
@@ -224,7 +224,8 @@ Deno.serve(async (req: Request) => {
       // Cliente respondeu no Instagram e o contato está vinculado ao do
       // WhatsApp: os follow-ups do WhatsApp dela param como se ela tivesse
       // respondido lá. Não-fatal; só age em 'stored' + 'inbound'.
-      await cancelLinkedWhatsAppFollowups(supabase, r, logger);
+      // Conversão só de tipo: o EdgeLogger aceita o que o Logger de contact-link-reply manda.
+      await cancelLinkedWhatsAppFollowups(supabase, r, logger as Parameters<typeof cancelLinkedWhatsAppFollowups>[2]);
     } else {
       // unknown_account, inactive_instance, own_account, echo_without_contact,
       // invalid: nada foi gravado, e alguém pode precisar saber por quê.

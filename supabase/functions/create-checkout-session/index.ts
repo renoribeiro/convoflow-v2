@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import Stripe from "https://esm.sh/stripe@14.14.0?target=deno";
+import Stripe from "npm:stripe@14.14.0";
 import { can, CAPABILITY_DENIAL_MESSAGES, statusDenialMessage } from "../_shared/capabilities.ts";
 import { checkoutBlockReason, trialDaysForCheckout } from "../_shared/subscription-state.ts";
 import {
@@ -292,7 +292,7 @@ serve(async (req) => {
 
     // ---- Cria a sessão de Checkout ----
     const stripe = new Stripe(stripeSecret, {
-      apiVersion: "2024-12-18.acacia",
+      apiVersion: "2024-12-18.acacia" as Stripe.LatestApiVersion,
       httpClient: Stripe.createFetchHttpClient(),
     });
 
