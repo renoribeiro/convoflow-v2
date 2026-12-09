@@ -72,10 +72,13 @@ async function preparar(context: BrowserContext, papel: MockRole, liberada: bool
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (req.method() !== 'GET') return route.fallback();
     return json(route, [
-      { id: 'aaaaaaaa-0000-4000-8000-000000000311', agente_id: AGENTE.id, tenant_id: IDS.tenant, tipo: 'texto', titulo: null, conteudo: 'Abrimos de segunda a sábado.', caracteres: 6200, arquivo_nome: null, arquivo_tipo: null, arquivo_caminho: null, arquivo_bytes: null, criado_por: null, created_at: agora, updated_at: agora },
+      { id: 'aaaaaaaa-0000-4000-8000-000000000311', agente_id: AGENTE.id, tenant_id: IDS.tenant, tipo: 'texto', titulo: null, inicio: 'Abrimos de segunda a sábado.', caracteres: 6200, arquivo_nome: null, arquivo_tipo: null, pagina_url: null, created_at: agora },
     ]);
   });
   await rotaDosEstudos(context, () => null);
+  await context.route(/\/rest\/v1\/agentes_ia_sites/, (route) =>
+    route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: CORS }) : route406(route),
+  );
   return context.newPage();
 }
 
@@ -137,7 +140,7 @@ test.describe('chave ligada', () => {
     await cartao.getByRole('button', { name: /Editar o agente Ana/ }).click();
     await expect(painel).toBeVisible();
     await passos.getByRole('button', { name: /O que ele sabe/ }).click();
-    await expect(page.getByTestId('contador-de-paginas')).toContainText('3 de 30 páginas usadas');
+    await expect(page.getByTestId('contador-de-paginas')).toContainText('3 de 200 páginas usadas');
 
     await passos.getByRole('button', { name: /Aprender com a equipe/ }).click();
     await expect(painel.getByText('Em breve')).toHaveCount(0);
@@ -156,6 +159,59 @@ test.describe('chave ligada', () => {
     await expect(page.getByTestId('falta-para-ligar')).toContainText('limite de gasto por mês');
     await expect(page.getByTestId('botao-ligar')).toBeDisabled();
     await expect(page.getByRole('textbox', { name: 'Mensagem de teste' })).toBeDisabled();
+  });
+
+  test('gestor: o agente lê o site da Loja, com o contador, e lê de novo', async ({ context }) => {
+    const page = await preparar(context, 'gestor', true);
+    const pedidos: unknown[] = [];
+    let linha: Record<string, unknown> | null = null;
+    const site = (mudar: Record<string, unknown>) => ({
+      agente_id: AGENTE.id, tenant_id: IDS.tenant, endereco: 'exemplo.com.br', estado: 'lendo', paginas_lidas: 0, limite_paginas: 50,
+      aviso: null, comecado_em: agora, terminado_em: null, updated_at: new Date().toISOString(), ...mudar,
+    });
+    await context.route(/\/rest\/v1\/agentes_ia_sites/, (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      return linha ? json(route, linha) : route406(route);
+    });
+    await context.route(/\/functions\/v1\/agentes-ia-site/, (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      pedidos.push(route.request().postDataJSON());
+      linha = site({ paginas_lidas: 12 });
+      return json(route, { ok: true, limite: 50 });
+    });
+    await page.goto('/dashboard/ai-agents');
+    await page.getByRole('button', { name: /Editar o agente Ana/ }).click();
+    const painel = page.getByTestId('painel-do-agente');
+    await painel.getByRole('button', { name: /O que ele sabe/ }).click();
+    await painel.getByRole('tab', { name: 'Site' }).click();
+    const campo = painel.getByRole('textbox', { name: 'Endereço do site' });
+    await campo.fill('meu site');
+    await painel.getByRole('button', { name: 'Ler o site' }).click();
+    await expect(painel.getByText('Escreva só o endereço do site, como exemplo.com.br.')).toBeVisible();
+    expect(pedidos).toEqual([]);
+
+    await campo.fill('https://www.exemplo.com.br/loja');
+    await painel.getByRole('button', { name: 'Ler o site' }).click();
+    await expect(page.getByTestId('contador-do-site')).toContainText('12 de 50 páginas lidas');
+    await expect(painel.getByRole('button', { name: 'Lendo o site…' })).toBeDisabled();
+    expect(pedidos).toEqual([{ acao: 'ler', agente_id: AGENTE.id, endereco: 'exemplo.com.br' }]);
+
+    linha = site({ estado: 'pronto', paginas_lidas: 50, aviso: 'O site tem mais páginas.', terminado_em: agora });
+    await expect(painel.getByRole('button', { name: 'Ler de novo' })).toBeEnabled();
+    await expect(page.getByTestId('contador-do-site')).toContainText('50 de 50 páginas lidas');
+    await expect(painel.getByText('O site tem mais páginas.')).toBeVisible();
+  });
+
+  test('gestor: o follow up avisa que no modo sugestão não vale', async ({ context }) => {
+    const page = await preparar(context, 'gestor', true);
+    await page.goto('/dashboard/ai-agents');
+    await page.getByRole('button', { name: /Editar o agente Ana/ }).click();
+    const painel = page.getByTestId('painel-do-agente');
+    await painel.getByRole('button', { name: /Follow up/ }).click();
+    await painel.getByRole('switch', { name: /Inscrever o cliente/ }).click();
+    await expect(painel.getByText(/O agente está em modo sugestão/)).toBeVisible();
+    await expect(painel.getByText(/das 8h às 20h/)).toBeVisible();
+    await expect(painel.getByText(/só sai modelo aprovado pela Meta/)).toBeVisible();
   });
 
   test('gestor: muda onde e quando, e salva tudo', async ({ context }) => {

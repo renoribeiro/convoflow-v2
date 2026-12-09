@@ -37,6 +37,18 @@ export const MODELOS: readonly ModeloDeIA[] = [
 export const MODELO_PADRAO_DA_CONVERSA = 'google/gemini-3.8-flash';
 export const MODELO_PADRAO_DE_APOIO = 'google/gemini-3.5-flash-lite';
 
+/**
+ * A IA da busca por trechos (o agente que sabe mais de 30 páginas). Uma só, fora
+ * da lista que o administrador escolhe: trocar exige refazer todos os vetores,
+ * e o tamanho deles está no banco (agentes_ia_trechos.vetor).
+ */
+export const MODELO_DA_BUSCA = 'google/gemini-embedding-001';
+export const TAMANHO_DO_VETOR = 768;
+/** Dólares por 1 milhão de tokens. */
+const PRECO_DA_BUSCA = 0.15;
+export const custoDaBusca = (tokens: number): number =>
+  (Number.isFinite(tokens) && tokens > 0 ? tokens * PRECO_DA_BUSCA : 0) / 1_000_000;
+
 export const modelosPara = (uso: UsoDoModelo): ModeloDeIA[] => MODELOS.filter((m) => m.uso === uso);
 export const modeloPorId = (id: string): ModeloDeIA | undefined => MODELOS.find((m) => m.id === id);
 

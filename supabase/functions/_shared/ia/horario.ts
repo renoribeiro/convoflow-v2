@@ -4,6 +4,9 @@
 // Arquivo puro.
 
 import { isOutOfHours } from '../chatbot-engine.ts';
+import { agoraNaLoja, FUSO_PADRAO as FUSO } from './relogio.ts';
+
+export { agoraNaLoja };
 
 interface Faixa {
   start?: string;
@@ -14,21 +17,12 @@ export interface HorarioDaLoja {
   schedule?: Record<string, Faixa | null>;
 }
 
-const FUSO = 'America/Sao_Paulo';
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const CURTO: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
 const minutos = (hhmm: unknown): number | null => {
   const m = typeof hhmm === 'string' ? /^(\d{1,2}):(\d{2})/.exec(hhmm) : null;
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
-
-/** Dia da semana (0 = domingo) e minuto do dia no fuso da Loja. */
-export function agoraNaLoja(agora: Date, fuso = FUSO): { dia: number; minuto: number } {
-  const partes = new Intl.DateTimeFormat('en-US', { timeZone: fuso, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(agora);
-  const p = (t: string) => partes.find((x) => x.type === t)?.value ?? '0';
-  return { dia: CURTO[p('weekday')] ?? 0, minuto: Number(p('hour')) * 60 + Number(p('minute')) };
-}
 
 const lojaFechada = (loja: HorarioDaLoja | null | undefined, agora: Date): boolean =>
   isOutOfHours(loja ? { business_hours: loja } : null, null, agora);

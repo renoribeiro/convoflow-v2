@@ -1,23 +1,31 @@
 /**
  * Quanto cabe no que um Agente de IA sabe. UM lugar só:
- *   - a tela: o contador "12 de 30 páginas" do passo "O que ele sabe";
+ *   - a tela: o contador "12 de 200 páginas" do passo "O que ele sabe";
  *   - o servidor: a edge function agentes-ia-arquivos, pelo
  *     supabase/functions/_shared/agentes-ia.ts, que reexporta daqui;
  *   - o banco: o gatilho ab_agentes_ia_conhecimento_confere recusa acima de
- *     LIMITE_DE_LETRAS (migração 20261209000001). limitesSql.test.ts confere
- *     que o número da migração é o mesmo daqui.
+ *     LIMITE_DE_LETRAS (migração 20261209000004). limitesSql.test.ts confere
+ *     que os números da migração são os mesmos daqui.
+ *
+ * Até LETRAS_PARA_BUSCAR (30 páginas) a IA lê tudo. Acima disso ela recebe só
+ * os trechos parecidos com a pergunta (public.agente_ia_usa_busca).
  *
  * Página aqui é página de TEXTO: 3.000 letras, mais ou menos uma página de
  * Word. Um PDF de 20 páginas com pouco texto conta menos; um com letra miúda
- * pode contar mais. Vale igual para texto, pergunta e resposta, e arquivo.
+ * pode contar mais. Vale igual para texto, pergunta e resposta, arquivo e site.
  *
  * Arquivo puro, sem import de nada: o Deno das edge functions lê este mesmo
  * arquivo. Não acrescente import aqui.
  */
 
 export const LETRAS_POR_PAGINA = 3000;
-export const PAGINAS_POR_AGENTE = 30;
+export const PAGINAS_POR_AGENTE = 200;
 export const LIMITE_DE_LETRAS = LETRAS_POR_PAGINA * PAGINAS_POR_AGENTE;
+/** Acima disto a IA lê só os trechos parecidos com a pergunta. */
+export const PAGINAS_PARA_BUSCAR = 30;
+export const LETRAS_PARA_BUSCAR = LETRAS_POR_PAGINA * PAGINAS_PARA_BUSCAR;
+/** Quantas páginas do site o agente lê (agentes_ia_sites.limite_paginas). */
+export const PAGINAS_DO_SITE = 50;
 
 /** Tamanho máximo de um arquivo enviado (o depósito agentes-ia também recusa acima disso). */
 export const TAMANHO_MAXIMO_DO_ARQUIVO = 10 * 1024 * 1024;
@@ -41,7 +49,7 @@ export interface UsoDoConhecimento {
   /** 0 a 100, para a barra. */
   porcentagem: number;
   cheio: boolean;
-  /** "12 de 30 páginas usadas" */
+  /** "12 de 200 páginas usadas" */
   texto: string;
 }
 

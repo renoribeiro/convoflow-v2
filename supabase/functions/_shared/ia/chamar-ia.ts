@@ -32,7 +32,7 @@ export interface PedidoParaIA {
   modelo: string;
   /** Regras fixas primeiro, depois quem é o agente. */
   instrucoes: string;
-  /** O que a Loja ensinou (texto, perguntas e respostas, arquivos). */
+  /** O que a Loja ensinou (texto, perguntas e respostas, arquivos, site): tudo, ou os trechos que a busca achou. */
   conhecimento: string;
   conversa: MensagemDaConversa[];
   /** json = a resposta ao cliente; aprendizado = o estudo das conversas da equipe. */
@@ -47,10 +47,19 @@ export interface RespostaDoProvedor {
   custoUsd: number;
 }
 
+export interface VetoresDoProvedor {
+  /** Na ordem dos textos. */
+  vetores: number[][];
+  tokensEntrada: number;
+  custoUsd: number;
+}
+
 /** A forma que todo fornecedor de IA tem de ter. */
 export interface ProvedorDeIA {
   nome: string;
   responder(pedido: PedidoParaIA): Promise<RespostaDoProvedor>;
+  /** Textos em vetores, para a busca por trechos. Sem isto a busca vai só pelas palavras. */
+  embutir?(textos: string[]): Promise<VetoresDoProvedor>;
 }
 
 export interface AgenteParaChamar {

@@ -92,6 +92,7 @@ function montar(contextos: ContextoDoAgente[], provedor: IASimulada | null = boa
     passar: vi.fn(async (..._a: unknown[]) => undefined),
     registrarGasto: vi.fn(async (..._a: unknown[]) => undefined),
     enviar: vi.fn(async (_t: string) => true),
+    buscarNoQueSabe: vi.fn(async (..._a: unknown[]) => 'Trecho: abrimos sábado.'),
   };
 }
 
@@ -348,6 +349,29 @@ describe('o caminho inteiro, com a IA simulada', () => {
     expect(ia.pedidos).toHaveLength(0);
     expect(d.enviar).not.toHaveBeenCalled();
     expect(d.passar).toHaveBeenCalledTimes(1);
+  });
+
+  it('agente que sabe muito: a IA recebe só os trechos achados', async () => {
+    const provedor = boa();
+    const d = montar([contexto({ busca: true, conhecimento: '' })], provedor);
+    expect(await atenderMensagem(d)).toMatchObject({ fez: 'respondeu' });
+    expect(d.buscarNoQueSabe).toHaveBeenCalledWith([expect.objectContaining({ texto: 'Vocês abrem sábado?' })], 'conv', 'ag');
+    expect(JSON.stringify(provedor.pedidos[0])).toContain('Trecho: abrimos sábado.');
+  });
+
+  it('a busca falhou: passa em silêncio, sem inventar e sem chamar a IA', async () => {
+    const provedor = boa();
+    const d = montar([contexto({ busca: true, conhecimento: '' })], provedor);
+    d.buscarNoQueSabe.mockRejectedValue(new Error('banco'));
+    expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'falha_da_ia', avisouCliente: false });
+    expect(provedor.pedidos).toHaveLength(0);
+    expect(d.enviar).not.toHaveBeenCalled();
+  });
+
+  it('agente que sabe pouco: não procura, manda tudo', async () => {
+    const d = montar([contexto()]);
+    await atenderMensagem(d);
+    expect(d.buscarNoQueSabe).not.toHaveBeenCalled();
   });
 
   it('IA fora do ar: passa em silêncio', async () => {

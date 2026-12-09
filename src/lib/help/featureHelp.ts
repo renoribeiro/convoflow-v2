@@ -1119,17 +1119,19 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
   'page:ai-agents-sabe': {
     title: 'Agentes de IA › O que ele sabe',
     whatItDoes:
-      'É tudo o que o agente pode usar para responder. O que não estiver aqui ele não inventa: passa a conversa para a equipe. Cabem 30 páginas de texto por agente, e o contador no topo mostra quanto já foi usado.',
+      'É tudo o que o agente pode usar para responder. O que não estiver aqui ele não inventa: passa a conversa para a equipe. Cabem 200 páginas de texto por agente, e o contador no topo mostra quanto já foi usado. Acima de 30 páginas, a cada pergunta ele procura e lê só as partes que falam do assunto.',
     howToConfigure: [
       'Em "Texto livre", escreva como explicaria para alguém novo na equipe e clique em "Adicionar texto".',
       'Em "Pergunta e resposta", escreva a dúvida do cliente e a resposta da Loja e clique em "Adicionar pergunta".',
       'Em "Arquivo", clique em "Escolher arquivo" e envie um PDF, um Word (.docx) ou um texto (.txt) de até 10 MB. O ConvoFlow lê o texto e guarda o original só para a sua Loja.',
+      'Em "Site", escreva o endereço do site da Loja e clique em "Ler o site". O contador mostra quantas páginas já foram lidas, até 50. Mudou algo no site? Clique em "Ler de novo".',
       'Para tirar algo, use a lixeira ao lado do item. Arquivo removido some também do armazenamento.',
     ],
     example: 'Pergunta "Vocês entregam no sábado?" com a resposta "Sim, das 9h às 13h, para pedidos feitos até sexta."',
     tips: [
       'Uma página é cerca de 3 mil letras. Imagens e tabelas desenhadas não contam: o agente só lê o texto.',
       'PDF escaneado (foto da página) não tem texto para ler. Word antigo (.doc) também não entra: salve como .docx.',
+      'Do site ele lê só o endereço que você escreveu, e só quando você clica. Site feito só de imagens não tem texto para ler: copie o que importa em "Texto livre".',
       'Preço, desconto e prazo só valem se estiverem escritos aqui, do jeito que estão. O agente não promete nada além disso.',
     ],
     category: 'tela',
@@ -1186,13 +1188,19 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
   'page:ai-agents-followup': {
     title: 'Agentes de IA › Follow up',
     whatItDoes:
-      'Liga o follow up do agente: o cliente que ele atender entra numa sequência de follow up da Loja e recebe as mensagens dela. Por enquanto fica só salvo: o agente ainda não inscreve ninguém sozinho.',
+      'Depois que o agente responde e o cliente some, ele entra numa sequência de follow up da Loja e recebe as mensagens dela. Cada resposta nova do agente recomeça a contagem. As mensagens saem das 8h às 20h, e o mesmo cliente não recebe a mesma mensagem duas vezes em 30 dias.',
     howToConfigure: [
       'Ligue "Inscrever o cliente numa sequência de follow up".',
       'Escolha a sequência. A lista mostra as sequências da tela Follow ups desta Loja.',
       'Clique em "Salvar".',
     ],
-    tips: ['Sem sequência na Loja, crie uma antes na tela Follow ups.'],
+    tips: [
+      'Sem sequência na Loja, crie uma antes na tela Follow ups.',
+      'O follow up para quando o cliente responde, quando uma pessoa da equipe atende, quando o contato pede para não receber mensagens ou quando o agente é desligado. Quem já está em outra sequência não entra.',
+      'No número da API Oficial, depois de 24 horas sem resposta do cliente só sai modelo aprovado pela Meta. Use modelos nos passos da sequência.',
+      'As mensagens passam pela mesma conferência das respostas: preço, prazo ou link que não esteja em "O que ele sabe" não sai, e o Gestor recebe um aviso no sino.',
+      'Com o modo sugestão ligado, o agente não faz follow up.',
+    ],
     category: 'tela',
     area: 'Marketing',
     oculta: true,

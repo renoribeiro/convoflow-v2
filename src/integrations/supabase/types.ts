@@ -290,6 +290,8 @@ export type Database = {
           created_at: string
           criado_por: string | null
           id: string
+          inicio: string | null
+          pagina_url: string | null
           tenant_id: string
           tipo: string
           titulo: string | null
@@ -307,6 +309,8 @@ export type Database = {
           created_at?: string
           criado_por?: string | null
           id?: string
+          inicio?: never
+          pagina_url?: string | null
           tenant_id: string
           tipo: string
           titulo?: string | null
@@ -323,6 +327,8 @@ export type Database = {
           created_at?: string
           criado_por?: string | null
           id?: string
+          inicio?: never
+          pagina_url?: string | null
           tenant_id?: string
           tipo?: string
           titulo?: string | null
@@ -670,6 +676,64 @@ export type Database = {
         }
         Relationships: []
       }
+      agentes_ia_sites: {
+        Row: {
+          agente_id: string
+          aviso: string | null
+          endereco: string
+          estado: string
+          iniciado_em: string
+          lido_por: string | null
+          limite_paginas: number
+          paginas_lidas: number
+          tenant_id: string
+          terminado_em: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agente_id: string
+          aviso?: string | null
+          endereco: string
+          estado?: string
+          iniciado_em?: string
+          lido_por?: string | null
+          limite_paginas?: number
+          paginas_lidas?: number
+          tenant_id: string
+          terminado_em?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agente_id?: string
+          aviso?: string | null
+          endereco?: string
+          estado?: string
+          iniciado_em?: string
+          lido_por?: string | null
+          limite_paginas?: number
+          paginas_lidas?: number
+          tenant_id?: string
+          terminado_em?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_sites_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: true
+            referencedRelation: "agentes_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_sites_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agentes_ia_sugestoes: {
         Row: {
           agente_id: string | null
@@ -728,6 +792,68 @@ export type Database = {
           },
           {
             foreignKeyName: "agentes_ia_sugestoes_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agentes_ia_trechos: {
+        Row: {
+          agente_id: string
+          conhecimento_id: string
+          created_at: string
+          id: number
+          modelo: string | null
+          ordem: number
+          palavras: unknown
+          tenant_id: string
+          texto: string
+          vetor: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agente_id: string
+          conhecimento_id: string
+          created_at?: string
+          id?: never
+          modelo?: string | null
+          ordem: number
+          palavras?: never
+          tenant_id: string
+          texto: string
+          vetor?: string | null
+        }
+        Update: {
+          agente_id?: string
+          conhecimento_id?: string
+          created_at?: string
+          id?: never
+          modelo?: string | null
+          ordem?: number
+          palavras?: never
+          tenant_id?: string
+          texto?: string
+          vetor?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_trechos_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_trechos_conhecimento_id_fkey"
+            columns: ["conhecimento_id"]
+            isOneToOne: false
+            referencedRelation: "agentes_ia_conhecimento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_trechos_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -2898,6 +3024,7 @@ export type Database = {
       }
       followup_sequence_enrollments: {
         Row: {
+          agente_ia_id: string | null
           assigned_to: string | null
           contact_id: string
           created_at: string
@@ -2917,6 +3044,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agente_ia_id?: string | null
           assigned_to?: string | null
           contact_id: string
           created_at?: string
@@ -2935,6 +3063,7 @@ export type Database = {
           whatsapp_instance_id?: string | null
         }
         Update: {
+          agente_ia_id?: string | null
           assigned_to?: string | null
           contact_id?: string
           created_at?: string
@@ -7170,11 +7299,37 @@ export type Database = {
           tenant_id: string
         }[]
       }
+      agente_ia_a_indexar: {
+        Args: { p_agente: string; p_limite: number; p_loja: string }
+        Returns: {
+          conteudo: string
+          id: string
+          tem_trechos: boolean
+          titulo: string
+          versao: string
+        }[]
+      }
       agente_ia_aprovar_estudo: {
         Args: { p_estudo: string; p_resultado: Json }
         Returns: undefined
       }
       agente_ia_bloqueios: { Args: { p_agente: string }; Returns: string[] }
+      agente_ia_buscar: {
+        Args: {
+          p_agente: string
+          p_limite: number
+          p_loja: string
+          p_texto: string
+          p_vetor: string
+        }
+        Returns: {
+          item: string
+          nota: number
+          ordem: number
+          texto: string
+          titulo: string
+        }[]
+      }
       agente_ia_contexto: {
         Args: { p_contato: string; p_instancia: string; p_loja: string }
         Returns: Json
@@ -7188,6 +7343,18 @@ export type Database = {
           mensagens: number
           nome: string
         }[]
+      }
+      agente_ia_followup_contexto: {
+        Args: { p_inscricao: string }
+        Returns: Json
+      }
+      agente_ia_followup_parar: {
+        Args: { p_avisar: boolean; p_inscricao: string; p_motivo: string }
+        Returns: boolean
+      }
+      agente_ia_inscrever: {
+        Args: { p_agente: string; p_conversa: string; p_instancia: string }
+        Returns: string
       }
       agente_ia_ligar: {
         Args: { p_agente: string; p_ligado: boolean }
@@ -7228,6 +7395,20 @@ export type Database = {
         Args: { p_agente: string; p_conversa: string; p_mensagem: string }
         Returns: boolean
       }
+      agente_ia_sem_acento: { Args: { p_texto: string }; Returns: string }
+      agente_ia_site_comecar: {
+        Args: { p_agente: string; p_endereco: string; p_pessoa: string }
+        Returns: Json
+      }
+      agente_ia_site_gravar: {
+        Args: {
+          p_agente: string
+          p_aviso: string
+          p_inicio: string
+          p_paginas: Json
+        }
+        Returns: number
+      }
       agente_ia_situacao: { Args: { p_agente: string }; Returns: Json }
       agente_ia_sugerir: {
         Args: {
@@ -7239,6 +7420,17 @@ export type Database = {
         }
         Returns: string
       }
+      agente_ia_trechos_gravar: {
+        Args: {
+          p_item: string
+          p_modelo: string
+          p_trechos: Json
+          p_versao: string
+        }
+        Returns: number
+      }
+      agente_ia_tudo_que_sabe: { Args: { p_agente: string }; Returns: string }
+      agente_ia_usa_busca: { Args: { p_agente: string }; Returns: boolean }
       agentes_ia_admin_gastos: {
         Args: { p_mes: string }
         Returns: {

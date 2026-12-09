@@ -6,11 +6,13 @@
  * gatilhos ab_agentes_ia_*): Gerente e Gestor gravam, Atendente só lê. Arquivo
  * entra e sai só pela função agentes-ia-arquivos, que lê o texto no servidor e
  * guarda o original no depósito privado da Loja; apagar o agente também passa
- * por ela, para os arquivos irem junto.
+ * por ela, para os arquivos irem junto. O site da Loja é lido no servidor
+ * (agentes-ia-site), só quando a pessoa clica.
  *
  * Ligar e desligar passam por agente_ia_ligar, que confere tudo no banco: a
  * coluna `ligado` não é gravável pelo navegador.
  */
+import { useEffect, useRef } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,11 +20,20 @@ import type { Json, Tables } from '@/integrations/supabase/types';
 import { mensagemDaEdgeFunction } from '@/lib/edgeFunctionError';
 import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
 import { lerSituacao, type SituacaoDoAgente } from '@/lib/agentesIa/situacao';
+import { estaLendo } from '@/lib/agentesIa/siteDaLoja';
 import type { DadosFollowup, DadosOnde, DadosQuem } from '@/lib/agentesIa/passos';
 import { lerAprendizado, type Aprendizado, type Periodo, type PessoaDaEquipe } from '@/lib/agentesIa/aprender';
 
 export type AgenteIa = Tables<'agentes_ia'>;
-export type ConhecimentoIa = Tables<'agentes_ia_conhecimento'>;
+export type SiteDaLoja = Tables<'agentes_ia_sites'>;
+
+/** Sem o texto inteiro: um agente pode saber 200 páginas, e a lista só mostra o começo. */
+const COLUNAS_DO_CONHECIMENTO =
+  'id, agente_id, tenant_id, tipo, titulo, inicio, caracteres, arquivo_nome, arquivo_tipo, pagina_url, created_at' as const;
+export type ConhecimentoIa = Pick<
+  Tables<'agentes_ia_conhecimento'>,
+  'id' | 'agente_id' | 'tenant_id' | 'tipo' | 'titulo' | 'inicio' | 'caracteres' | 'arquivo_nome' | 'arquivo_tipo' | 'pagina_url' | 'created_at'
+>;
 
 export interface NumeroDaLoja {
   id: string;
@@ -43,6 +54,7 @@ export const CHAVES = {
   aprendizado: (agenteId: string) => ['agentes-ia-aprendizado', agenteId] as const,
   equipe: (agenteId: string, meses: Periodo) => ['agentes-ia-equipe', agenteId, meses] as const,
   conhecimento: (agenteId: string | null | undefined) => ['agentes-ia-conhecimento', agenteId] as const,
+  site: (agenteId: string) => ['agentes-ia-site', agenteId] as const,
   numeros: (tenantId: string | null | undefined) => ['agentes-ia-numeros', tenantId] as const,
   situacao: (agenteId: string | null | undefined) => ['agentes-ia-situacao', agenteId] as const,
   sequencias: (tenantId: string | null | undefined) => ['agentes-ia-sequencias', tenantId] as const,
@@ -71,7 +83,7 @@ export function useConhecimentoDoAgente(agenteId: string | null | undefined) {
     queryFn: async (): Promise<ConhecimentoIa[]> => {
       const { data, error } = await supabase
         .from('agentes_ia_conhecimento')
-        .select('*')
+        .select(COLUNAS_DO_CONHECIMENTO)
         .eq('agente_id', agenteId as string)
         .order('created_at', { ascending: true });
       if (error) throw error;
@@ -163,6 +175,55 @@ export function useTestarAgente(agenteId: string) {
       chamarFuncao<RespostaDoTeste>({ agente_id: agenteId, conversa }, 'Não foi possível testar agora. Tente de novo em instantes.', 'agente-ia-teste'),
     onError: avisarErro('O teste não funcionou'),
   });
+}
+
+// ------------------------------------------------------- o site da Loja
+
+/** A leitura do site. Enquanto lê, pergunta de novo a cada 3 segundos; quando termina, atualiza o que o agente sabe. */
+export function useSiteDoAgente(agenteId: string) {
+  const qc = useQueryClient();
+  const consulta = useQuery({
+    queryKey: CHAVES.site(agenteId),
+    staleTime: 0,
+    queryFn: async (): Promise<SiteDaLoja | null> => {
+      const { data, error } = await supabase.from('agentes_ia_sites').select('*').eq('agente_id', agenteId).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    refetchInterval: (q) => (estaLendo(q.state.data, Date.now()) ? 3000 : false),
+  });
+  const estado = consulta.data?.estado;
+  const antes = useRef(estado);
+  useEffect(() => {
+    if (antes.current === 'lendo' && estado && estado !== 'lendo') qc.invalidateQueries({ queryKey: CHAVES.conhecimento(agenteId) });
+    antes.current = estado;
+  }, [estado, agenteId, qc]);
+  return consulta;
+}
+
+export function useGravarSite(agenteId: string) {
+  const qc = useQueryClient();
+  const atualizar = () =>
+    Promise.all([qc.invalidateQueries({ queryKey: CHAVES.site(agenteId) }), qc.invalidateQueries({ queryKey: CHAVES.conhecimento(agenteId) })]);
+
+  const ler = useMutation({
+    mutationFn: (endereco: string) =>
+      chamarFuncao<{ ok: true }>({ acao: 'ler', agente_id: agenteId, endereco }, 'Não foi possível ler o site agora. Tente de novo em instantes.', 'agentes-ia-site'),
+    onSuccess: atualizar,
+    onError: avisarErro('O site não foi lido'),
+  });
+
+  const apagar = useMutation({
+    mutationFn: () =>
+      chamarFuncao<{ ok: true }>({ acao: 'apagar', agente_id: agenteId }, 'Não foi possível apagar agora. Tente de novo em instantes.', 'agentes-ia-site'),
+    onSuccess: () => {
+      toast.success('Removido. O agente esqueceu o que leu no site.');
+      return atualizar();
+    },
+    onError: avisarErro('Não foi possível remover'),
+  });
+
+  return { ler, apagar };
 }
 
 // -------------------------------------------------- aprender com a equipe

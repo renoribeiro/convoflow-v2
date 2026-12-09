@@ -126,7 +126,7 @@ export function PainelDoAgente({ tenantId, nomeDaLoja, agente, podeEditar, onFec
             }}
           />
         )}
-        {atual === 'sabe' && agente && <PassoSabe agenteId={agente.id} tenantId={tenantId} podeEditar={podeEditar} />}
+        {atual === 'sabe' && agente && <PassoSabe agenteId={agente.id} tenantId={tenantId} site={agente.site} podeEditar={podeEditar} />}
         {atual === 'aprender' && agente && (
           <PassoAprender agente={agente} podeEditar={podeEditar} rascunho={rascunho} onRascunho={setRascunho} />
         )}

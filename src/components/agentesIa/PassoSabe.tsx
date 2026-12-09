@@ -1,14 +1,15 @@
 /**
- * Passo 2, "O que ele sabe": texto livre, perguntas e respostas, e arquivos
- * (PDF, Word e texto). O texto do arquivo é lido no servidor
- * (agentes-ia-arquivos) e o original fica no depósito privado da Loja.
+ * Passo 2, "O que ele sabe": texto livre, perguntas e respostas, arquivos
+ * (PDF, Word e texto) e o site da Loja. O texto do arquivo é lido no servidor
+ * (agentes-ia-arquivos) e o original fica no depósito privado da Loja; o site,
+ * pela função agentes-ia-site (SiteDoAgente.tsx).
  *
- * Limite: 30 páginas por agente (src/lib/agentesIa/limites.ts), com o
+ * Limite: 200 páginas por agente (src/lib/agentesIa/limites.ts), com o
  * contador sempre à vista. O banco confere de novo (gatilho
  * ab_agentes_ia_conhecimento_confere), então o contador é só aviso.
  */
 import { useRef, useState } from 'react';
-import { FileText, MessageCircleQuestion, Paperclip, Trash2, Type } from 'lucide-react';
+import { FileText, Globe, MessageCircleQuestion, Paperclip, Trash2, Type } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,13 +18,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { DicaDoCampo } from '@/components/shared/DicaDoCampo';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { useConhecimentoDoAgente, useGravarConhecimento, type ConhecimentoIa } from '@/hooks/useAgentesIa';
-import { cabeNoAgente, paginasDe, TAMANHO_MAXIMO_DO_ARQUIVO_TEXTO, usoDoConhecimento } from '@/lib/agentesIa/limites';
+import { useConhecimentoDoAgente, useGravarConhecimento, useGravarSite, type ConhecimentoIa } from '@/hooks/useAgentesIa';
+import { cabeNoAgente, PAGINAS_PARA_BUSCAR, PAGINAS_POR_AGENTE, paginasDe, TAMANHO_MAXIMO_DO_ARQUIVO_TEXTO, usoDoConhecimento } from '@/lib/agentesIa/limites';
 import { ACEITA_NO_SELETOR, conferirAntesDeEnviar, ROTULO_DO_TIPO, type TipoDeArquivo } from '@/lib/agentesIa/extracao';
+import { quantasPaginas } from '@/lib/agentesIa/siteDaLoja';
+import { SiteDoAgente } from './SiteDoAgente';
 
 interface Props {
   agenteId: string;
   tenantId: string;
+  /** O site do passo "Onde e quando". */
+  site: string | null;
   podeEditar: boolean;
 }
 
@@ -40,14 +45,27 @@ function tituloDoItem(item: ConhecimentoIa): string {
     return `${item.arquivo_nome ?? 'Arquivo'} (${tipo})`;
   }
   if (item.tipo === 'pergunta') return item.titulo ?? 'Pergunta';
-  const primeira = item.conteudo.split('\n')[0] ?? '';
+  const primeira = (item.inicio ?? '').split('\n')[0] ?? '';
   return primeira.length > 80 ? `${primeira.slice(0, 80)}…` : primeira;
 }
 
-export function PassoSabe({ agenteId, tenantId, podeEditar }: Props) {
-  const { data: itens = [], isLoading } = useConhecimentoDoAgente(agenteId);
+const dominioDaPagina = (url: string | null): string => {
+  try {
+    return new URL(url ?? '').hostname.replace(/^www\./, '');
+  } catch {
+    return 'da Loja';
+  }
+};
+
+export function PassoSabe({ agenteId, tenantId, site, podeEditar }: Props) {
+  const { data: todos = [], isLoading } = useConhecimentoDoAgente(agenteId);
   const { adicionar, remover, enviarArquivo } = useGravarConhecimento(agenteId, tenantId);
-  const usadas = itens.reduce((soma, i) => soma + (i.caracteres ?? 0), 0);
+  const { apagar: apagarSite } = useGravarSite(agenteId);
+  // As páginas do site entram na lista como um item só.
+  const doSite = todos.filter((i) => i.tipo === 'site');
+  const itens = todos.filter((i) => i.tipo !== 'site');
+  const nomeDoSite = `Site ${dominioDaPagina(doSite[0]?.pagina_url ?? null)}`;
+  const usadas = todos.reduce((soma, i) => soma + (i.caracteres ?? 0), 0);
   const uso = usoDoConhecimento(usadas);
 
   const [texto, setTexto] = useState('');
@@ -90,7 +108,7 @@ export function PassoSabe({ agenteId, tenantId, podeEditar }: Props) {
     if (!arquivo) return;
     const recusa = conferirAntesDeEnviar(arquivo.name, arquivo.size);
     if (recusa) return setAviso(recusa.mensagem);
-    if (uso.cheio) return setAviso('O agente já está cheio: são 30 páginas por agente. Apague algo antes de enviar outro arquivo.');
+    if (uso.cheio) return setAviso(`O agente já está cheio: são ${PAGINAS_POR_AGENTE} páginas por agente. Apague algo antes de enviar outro arquivo.`);
     setAviso(null);
     enviarArquivo.mutate(arquivo);
   };
@@ -107,6 +125,7 @@ export function PassoSabe({ agenteId, tenantId, podeEditar }: Props) {
         <Progress value={uso.porcentagem} aria-label={uso.texto} />
         <p className="text-xs text-muted-foreground">
           Uma página é cerca de 3 mil letras de texto. Imagens e tabelas desenhadas não contam: o agente só lê o texto.
+          {uso.paginasUsadas > PAGINAS_PARA_BUSCAR && ' Como ele já sabe bastante, a cada pergunta ele procura e lê só as partes que falam do assunto.'}
         </p>
       </div>
 
@@ -116,6 +135,7 @@ export function PassoSabe({ agenteId, tenantId, podeEditar }: Props) {
             <TabsTrigger value="texto">Texto livre</TabsTrigger>
             <TabsTrigger value="pergunta">Pergunta e resposta</TabsTrigger>
             <TabsTrigger value="arquivo">Arquivo</TabsTrigger>
+            <TabsTrigger value="site">Site</TabsTrigger>
           </TabsList>
 
           <TabsContent value="texto" className="space-y-2">
@@ -183,6 +203,10 @@ export function PassoSabe({ agenteId, tenantId, podeEditar }: Props) {
               {enviarArquivo.isPending ? 'Lendo o arquivo…' : 'Escolher arquivo'}
             </Button>
           </TabsContent>
+
+          <TabsContent value="site">
+            <SiteDoAgente agenteId={agenteId} site={site} />
+          </TabsContent>
         </Tabs>
       )}
 
@@ -196,15 +220,31 @@ export function PassoSabe({ agenteId, tenantId, podeEditar }: Props) {
         <h3 className="text-sm font-medium">O que ele já sabe</h3>
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
-        ) : itens.length === 0 ? (
+        ) : todos.length === 0 ? (
           <EmptyState
             compacto
             icon={<FileText className="h-6 w-6" aria-hidden="true" />}
             title="Nada ainda"
-            description={podeEditar ? 'Adicione um texto, uma pergunta ou um arquivo acima.' : 'O Gestor da Loja ainda não ensinou nada a este agente.'}
+            description={podeEditar ? 'Adicione um texto, uma pergunta, um arquivo ou o site da Loja acima.' : 'O Gestor da Loja ainda não ensinou nada a este agente.'}
           />
         ) : (
           <ul className="divide-y rounded-md border">
+            {doSite.length > 0 && (
+              <li className="flex items-start gap-3 p-3">
+                <Globe className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-medium">{nomeDoSite}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {quantasPaginas(doSite.length)} do site, {tamanhoDoItem(doSite.reduce((s, i) => s + (i.caracteres ?? 0), 0))} de texto
+                  </p>
+                </div>
+                {podeEditar && (
+                  <Button variant="ghost" size="icon" aria-label={`Remover ${nomeDoSite}`} disabled={apagarSite.isPending} onClick={() => apagarSite.mutate()}>
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                )}
+              </li>
+            )}
             {itens.map((item) => {
               const Icone = ICONE[item.tipo as keyof typeof ICONE] ?? FileText;
               return (
@@ -212,7 +252,7 @@ export function PassoSabe({ agenteId, tenantId, podeEditar }: Props) {
                   <Icone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-sm font-medium">{tituloDoItem(item)}</p>
-                    {item.tipo === 'pergunta' && <p className="line-clamp-2 text-sm text-muted-foreground">{item.conteudo}</p>}
+                    {item.tipo === 'pergunta' && <p className="line-clamp-2 text-sm text-muted-foreground">{item.inicio}</p>}
                     <p className="text-xs text-muted-foreground">{tamanhoDoItem(item.caracteres ?? 0)}</p>
                   </div>
                   {podeEditar && (

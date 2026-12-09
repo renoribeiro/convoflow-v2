@@ -21,6 +21,8 @@ import { criarMemoDeAcesso } from '../_shared/conta-acesso.ts';
 import { criarCotaDeEnvios } from '../_shared/limites-do-teste.ts';
 import { sendBotMessage, type EngineContext, type WhatsAppInstanceLike } from '../_shared/chatbot-engine.ts';
 import { criarGateway } from '../_shared/ia/provedores/gateway.ts';
+import { buscarNoQueSabe } from '../_shared/ia/busca.ts';
+import { ligarBusca } from '../_shared/ia/busca-no-banco.ts';
 import { atenderMensagem, type ContextoDoAgente } from '../_shared/ia/motor.ts';
 
 /** O mesmo valor que a bolha da conversa reconhece ("Agente de IA"). */
@@ -66,12 +68,19 @@ serve(async (req) => {
     return data as T;
   };
 
+  let ultimo: ContextoDoAgente | null = null;
   const trabalho = atenderMensagem({
     provedor,
     agora: () => new Date(),
     esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
-    contexto: () =>
-      rpc<ContextoDoAgente | null>('agente_ia_contexto', { p_loja: tenant_id, p_instancia: whatsapp_instance_id, p_contato: contact_id }),
+    contexto: async () =>
+      (ultimo = await rpc<ContextoDoAgente | null>('agente_ia_contexto', {
+        p_loja: tenant_id,
+        p_instancia: whatsapp_instance_id,
+        p_contato: contact_id,
+      })),
+    buscarNoQueSabe: (mensagens, conversa, agente) =>
+      buscarNoQueSabe(mensagens, ligarBusca(rpc, { loja: tenant_id, agente, conversa, provedor })),
     podeEnviar: async () => (await acesso.liberada(tenant_id)) && (await cota.podeEnviar(tenant_id)) === 'sim',
     reservar: async (c, a, m) => (await rpc<boolean>('agente_ia_reservar', { p_conversa: c, p_agente: a, p_mensagem: m })) === true,
     sugerir: async (c, a, m, tipo, texto) => {
@@ -109,9 +118,18 @@ serve(async (req) => {
       if (saiu) await cota.registrarEnvio(tenant_id);
       return saiu;
     },
-  }).then(
-    (r) => logger.info('agente-ia', { tenant_id, contact_id, ...r }),
-    (e) => logger.error('agente-ia: falhou', { tenant_id, contact_id, error: e instanceof Error ? e.message : String(e) }),
+  }).then(async (r) => {
+    logger.info('agente-ia', { tenant_id, contact_id, ...r });
+    // Respondeu sozinho: o cliente entra no follow up, se a Loja ligou. As
+    // regras de quem entra estão na função do banco.
+    if (r.fez !== 'respondeu' || !ultimo?.agente) return;
+    const inscricao = await rpc<string>('agente_ia_inscrever', {
+      p_conversa: ultimo.conversation_id,
+      p_agente: ultimo.agente.id,
+      p_instancia: whatsapp_instance_id,
+    });
+    logger.info('agente-ia: follow up', { tenant_id, contact_id, inscricao });
+  }).catch((e) => logger.error('agente-ia: falhou', { tenant_id, contact_id, error: e instanceof Error ? e.message : String(e) }),
   );
 
   // deno-lint-ignore no-explicit-any

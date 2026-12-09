@@ -14,6 +14,9 @@
  *      executa os passos vencidos (whatsapp automático / cria tarefa manual).
  *   5. Gera as próximas instâncias de follow-ups RECORRENTES concluídos.
  *
+ * A inscrição feita por um Agente de IA (agente_ia_id) é conferida antes de cada
+ * passo: as regras estão em _shared/ia/followup.ts.
+ *
  * Todo envio passa pela ProviderFactory (Evolution/WAHA/Meta) e respeita a
  * janela de 24h da Meta para instâncias oficiais.
  */
@@ -24,6 +27,7 @@ import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-
 import { createLogger } from '../_shared/logger.ts'
 import { guardBackendCaller } from '../_shared/backend-gate.ts'
 import { corsHeaders, DataSanitizer } from '../_shared/validation.ts'
+import { conferirFollowup, decidirFollowup, type ContextoDoFollowup } from '../_shared/ia/followup.ts'
 import { ProviderFactory } from '../_shared/provider-factory.ts'
 import {
   addDelay,
@@ -402,6 +406,28 @@ serve(async (req) => {
           continue
         }
 
+        // Inscrição feita pelo Agente de IA: confere se ainda vale. Sem
+        // resposta do banco, nada sai nesta rodada.
+        let doAgente: ContextoDoFollowup | null = null
+        if (enr.agente_ia_id) {
+          const { data: ctxAgente, error: ctxError } = await supabase.rpc('agente_ia_followup_contexto', { p_inscricao: enr.id })
+          if (ctxError) {
+            logger.error('Não conferi o follow up do agente', { enrollment: enr.id, error: ctxError.message })
+            continue
+          }
+          doAgente = (ctxAgente ?? null) as ContextoDoFollowup | null
+          const decisao = decidirFollowup(doAgente, enr, new Date())
+          if (decisao.faz === 'parar') {
+            await supabase.rpc('agente_ia_followup_parar', { p_inscricao: enr.id, p_motivo: decisao.motivo, p_avisar: false })
+            continue
+          }
+          if (decisao.faz === 'adiar') {
+            await supabase.from('followup_sequence_enrollments')
+              .update({ next_run_at: decisao.ate.toISOString() }).eq('id', enr.id).eq('status', 'active')
+            continue
+          }
+        }
+
         const { data: contact } = await supabase
           .from('contacts')
           .select('phone, name, email, whatsapp_instance_id')
@@ -454,6 +480,20 @@ serve(async (req) => {
 
         const variables = buildFollowupVariables({ contactName: contact?.name, phone, email: contact?.email })
         if ((await cota.podeEnviar(enr.tenant_id)) !== 'sim') continue
+        if (doAgente) {
+          // A mesma conferência das respostas do agente. O texto do modelo
+          // aprovado é da Meta: aqui se conferem as palavras que entram nele.
+          const oficialComModelo = (instanceRow.provider ?? 'evolution') === 'official' && !!step.template_name
+          const texto = oficialComModelo
+            ? (Array.isArray(step.template_params) ? step.template_params : []).map((p: string) => substituteVariables(p, variables)).join('\n')
+            : substituteVariables(step.message_body || '', variables)
+          const segurada = conferirFollowup(texto, doAgente)
+          if (segurada) {
+            await supabase.rpc('agente_ia_followup_parar', { p_inscricao: enr.id, p_motivo: segurada, p_avisar: true })
+            stats.blocked++
+            continue
+          }
+        }
         try {
           const { msgId, mirrorContent } = await sendWhatsApp(supabase, instanceRow, phone, {
             messageBody: step.message_body,

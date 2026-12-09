@@ -1,7 +1,9 @@
 /**
  * Passo 5, "Follow up": se o agente inscreve o cliente numa sequência de
- * follow up da Loja. Fica salvo e não vale ainda. O banco confere que
- * a sequência é da Loja (gatilho ab_agentes_ia_confere).
+ * follow up da Loja depois de responder. Quem inscreve é
+ * public.agente_ia_inscrever; o que é conferido antes de cada mensagem está em
+ * supabase/functions/_shared/ia/followup.ts. O banco confere que a sequência é
+ * da Loja (gatilho ab_agentes_ia_confere).
  */
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -49,7 +51,7 @@ export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props)
           </Label>
           <DicaDoCampo
             rotulo="Follow up do agente"
-            texto="O cliente que o agente atender entra na sequência escolhida e recebe as mensagens dela. Ainda não funciona: por enquanto fica só salvo."
+            texto="Depois que o agente responde e o cliente some, as mensagens da sequência saem sozinhas. Elas param quando o cliente responde, uma pessoa atende ou ele pede para parar."
           />
         </div>
         <Switch id="followup-ligado" checked={ligado} disabled={!podeEditar} onCheckedChange={setLigado} />
@@ -80,7 +82,18 @@ export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props)
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">Fica salvo. O agente ainda não inscreve ninguém sozinho: o ConvoFlow avisa quando começar a valer.</p>
+      {ligado && agente.modo_sugestao && (
+        <p className="rounded-md border border-warning/40 bg-warning/15 p-3 text-sm">
+          O agente está em modo sugestão, e assim ele não faz follow up. Para valer, desligue o modo sugestão em "Onde e quando".
+        </p>
+      )}
+
+      {ligado && (
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>As mensagens saem das 8h às 20h, e o mesmo cliente não recebe a mesma mensagem duas vezes em 30 dias.</p>
+          <p>No número da API Oficial, depois de 24 horas sem resposta do cliente só sai modelo aprovado pela Meta: use modelos nos passos da sequência.</p>
+        </div>
+      )}
 
       {podeEditar && (
         <div className="flex justify-end">

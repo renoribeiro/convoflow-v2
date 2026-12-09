@@ -5,8 +5,9 @@
  *
  * Fase 2 (2026-12-09): "Testar e ligar" usa o motor de verdade (agente-ia-teste)
  * e mostra o que falta para ligar (BLOQUEIOS, os mesmos códigos de
- * public.agente_ia_bloqueios). "Follow up" fica guardado, sem efeito ainda.
+ * public.agente_ia_bloqueios).
  * Fase 3: "Aprender com a equipe" (as regras moram em aprender.ts).
+ * Fase 4: "Follow up" vale, e "O que ele sabe" lê o site da Loja.
  */
 import { z } from 'zod';
 
@@ -34,7 +35,7 @@ export const PASSOS: readonly Passo[] = [
     chave: 'sabe',
     numero: 2,
     titulo: 'O que ele sabe',
-    descricao: 'O que o agente pode responder: texto livre, perguntas e respostas, e arquivos.',
+    descricao: 'O que o agente pode responder: texto livre, perguntas e respostas, arquivos e o site da Loja.',
     helpKey: 'page:ai-agents-sabe',
   },
   {
@@ -55,7 +56,7 @@ export const PASSOS: readonly Passo[] = [
     chave: 'followup',
     numero: 5,
     titulo: 'Follow up',
-    descricao: 'Se ele inscreve o cliente numa sequência de follow up depois da conversa.',
+    descricao: 'Se ele volta a chamar o cliente que parou de responder.',
     helpKey: 'page:ai-agents-followup',
   },
   {

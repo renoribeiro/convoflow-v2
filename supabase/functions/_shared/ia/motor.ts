@@ -55,6 +55,8 @@ export interface ContextoDoAgente {
   dentro_da_janela: boolean;
   ultima_recebida: string | null;
   mensagens: MensagemDoBanco[];
+  /** O agente sabe demais para a IA ler tudo: o conhecimento vem vazio, e a busca acha os trechos. */
+  busca?: boolean;
   conhecimento: string;
   /** O que a Loja aprovou em "Aprender com a equipe". null = não aprendeu nada. */
   jeito?: unknown;
@@ -73,6 +75,8 @@ export interface DependenciasDoMotor {
   /** Lança se não gravar. */
   registrarGasto(tipo: 'conversa' | 'resumo', conversa: string, agente: string, modelo: string, r: RespostaDoProvedor): Promise<void>;
   enviar(texto: string): Promise<boolean>;
+  /** Os trechos do que o agente sabe parecidos com a conversa (busca.ts). Lança se não der. */
+  buscarNoQueSabe(conversa: MensagemDaConversa[], conversaId: string, agente: string): Promise<string>;
 }
 
 /** Depois que uma pessoa escreve, o agente fica fora por este tempo. */
@@ -185,11 +189,20 @@ export async function atenderMensagem(deps: DependenciasDoMotor): Promise<Result
   const automatico = detectarPassagem(novas, agente.passagem, c.respostas, c.mensagens_cliente);
   if (automatico) return passar(automatico, false);
 
+  let conhecimento = c.conhecimento;
+  if (c.busca) {
+    try {
+      conhecimento = await deps.buscarNoQueSabe(paraAIA(c.mensagens), c.conversation_id, agente.id);
+    } catch {
+      return passar('falha_da_ia', true);
+    }
+  }
+
   const r = await chamarIA(
     {
       agente,
       nomeDaLoja: c.loja?.nome ?? '',
-      conhecimento: c.conhecimento,
+      conhecimento,
       jeito: c.jeito,
       conversa: paraAIA(c.mensagens),
       modelo: c.plataforma.modelo_conversa,

@@ -7,6 +7,8 @@ import { MENSAGEM_AO_SEGURAR } from '../_shared/agentes-ia.ts';
 import { criarGateway } from '../_shared/ia/provedores/gateway.ts';
 import { juntarConhecimento, type ItemDoConhecimento } from '../_shared/ia/conhecimento.ts';
 import { quandoAEquipeVolta, type HorarioDaLoja } from '../_shared/ia/horario.ts';
+import { buscarNoQueSabe } from '../_shared/ia/busca.ts';
+import { ligarBusca } from '../_shared/ia/busca-no-banco.ts';
 import { lerConversa, testarAgente } from '../_shared/ia/testar.ts';
 
 /**
@@ -103,11 +105,27 @@ Deno.serve(async (req: Request) => {
   const base = typeof passagem?.mensagem === 'string' && passagem.mensagem.trim() ? passagem.mensagem.trim() : MENSAGEM_AO_SEGURAR;
   const volta = quandoAEquipeVolta(horario, new Date());
 
+  // Acima de 30 páginas, só os trechos parecidos com a pergunta (como na conversa).
+  let conhecimento = juntarConhecimento((itens ?? []) as ItemDoConhecimento[]);
+  try {
+    const rpc = async <T>(nome: string, args: Record<string, unknown>): Promise<T> => {
+      const { data, error } = await admin.rpc(nome, args);
+      if (error) throw new Error(`${nome}: ${error.message}`);
+      return data as T;
+    };
+    if (await rpc<boolean>('agente_ia_usa_busca', { p_agente: agente.id })) {
+      conhecimento = await buscarNoQueSabe(conversa, ligarBusca(rpc, { loja: agente.tenant_id, agente: agente.id, conversa: null, provedor }));
+    }
+  } catch (e) {
+    logger.error('agente-ia-teste: a busca falhou', { agenteId, error: e instanceof Error ? e.message : String(e) });
+    return responder({ ok: false, error: TENTE_DE_NOVO }, 500);
+  }
+
   const resultado = await testarAgente(
     {
       agente: { nome: agente.nome, funcao: agente.funcao, tom: agente.tom, site: agente.site },
       nomeDaLoja: loja.name ?? '',
-      conhecimento: juntarConhecimento((itens ?? []) as ItemDoConhecimento[]),
+      conhecimento,
       jeito: estudo?.resultado,
       conversa,
       modelo: plataforma.modelo_conversa,

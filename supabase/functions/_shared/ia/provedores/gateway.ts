@@ -13,10 +13,11 @@
 // zeroDataRetention pede que o fornecedor não guarde nem treine com a conversa.
 // =============================================================================
 
-import { custoEmDolar, modeloPorId } from '../../agentes-ia.ts';
-import type { PedidoParaIA, ProvedorDeIA, RespostaDoProvedor } from '../chamar-ia.ts';
+import { custoDaBusca, custoEmDolar, MODELO_DA_BUSCA, modeloPorId, TAMANHO_DO_VETOR } from '../../agentes-ia.ts';
+import type { PedidoParaIA, ProvedorDeIA, RespostaDoProvedor, VetoresDoProvedor } from '../chamar-ia.ts';
 
 const ENDERECO = 'https://ai-gateway.vercel.sh/v1/chat/completions';
+const ENDERECO_DA_BUSCA = 'https://ai-gateway.vercel.sh/v1/embeddings';
 export const TEMPO_MAXIMO_MS = 30_000;
 /** O estudo lê meses de conversa: demora mais, e ninguém está esperando no WhatsApp. */
 export const TEMPO_MAXIMO_DO_ESTUDO_MS = 90_000;
@@ -95,10 +96,43 @@ export function corpoDoPedido(p: PedidoParaIA): Record<string, unknown> {
   };
 }
 
+interface VetoresDoGateway {
+  data?: Array<{ index?: number; embedding?: number[] }>;
+  usage?: { prompt_tokens?: number; total_tokens?: number };
+}
+
 /** null sem a chave: sem chave, nenhuma chamada é possível. */
 export function criarGateway(chave: string | null | undefined, buscar: typeof fetch = fetch): ProvedorDeIA | null {
   const segredo = (chave ?? '').trim();
   if (!segredo) return null;
+
+  const pedirVetores = async (textos: string[]): Promise<VetoresDoProvedor> => {
+    const resposta = await buscar(ENDERECO_DA_BUSCA, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${segredo}` },
+      body: JSON.stringify({
+        model: MODELO_DA_BUSCA,
+        input: textos,
+        dimensions: TAMANHO_DO_VETOR,
+        providerOptions: { gateway: { zeroDataRetention: true } },
+      }),
+      signal: AbortSignal.timeout(TEMPO_MAXIMO_MS),
+    });
+    if (!resposta.ok) {
+      await resposta.body?.cancel().catch(() => undefined);
+      throw new Error(`gateway ${resposta.status}`);
+    }
+    const dados = (await resposta.json()) as VetoresDoGateway;
+    const vetores: number[][] = textos.map(() => []);
+    (dados.data ?? []).forEach((d, k) => {
+      const i = d.index ?? k;
+      if (Array.isArray(d.embedding) && i in vetores) vetores[i] = d.embedding;
+    });
+    const contados = dados.usage?.prompt_tokens ?? dados.usage?.total_tokens;
+    const tokensEntrada = typeof contados === 'number' ? contados : Math.ceil(textos.join('').length / 3);
+    return { vetores, tokensEntrada, custoUsd: custoDaBusca(tokensEntrada) };
+  };
+
   return {
     nome: 'vercel-ai-gateway',
     async responder(p: PedidoParaIA): Promise<RespostaDoProvedor> {
@@ -122,6 +156,20 @@ export function criarGateway(chave: string | null | undefined, buscar: typeof fe
       const entrada = typeof tokensEntrada === 'number' ? tokensEntrada : Math.ceil(JSON.stringify(corpoDoPedido(p)).length / 3);
       const saida = typeof tokensSaida === 'number' ? tokensSaida : Math.ceil(texto.length / 3);
       return { texto, tokensEntrada: entrada, tokensSaida: saida, custoUsd: custoEmDolar(p.modelo, entrada, saida) };
+    },
+    async embutir(textos: string[]): Promise<VetoresDoProvedor> {
+      try {
+        return await pedirVetores(textos);
+      } catch (e) {
+        // Há servidor do Gemini que só aceita um texto por pedido.
+        if (textos.length < 2 || !(e instanceof Error && e.message === 'gateway 400')) throw e;
+        const partes = await Promise.all(textos.map((t) => pedirVetores([t])));
+        return {
+          vetores: partes.map((p) => p.vetores[0] ?? []),
+          tokensEntrada: partes.reduce((s, p) => s + p.tokensEntrada, 0),
+          custoUsd: partes.reduce((s, p) => s + p.custoUsd, 0),
+        };
+      }
     },
   };
 }
