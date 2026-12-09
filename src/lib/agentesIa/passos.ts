@@ -5,8 +5,8 @@
  *
  * Fase 2 (2026-12-09): "Testar e ligar" usa o motor de verdade (agente-ia-teste)
  * e mostra o que falta para ligar (BLOQUEIOS, os mesmos códigos de
- * public.agente_ia_bloqueios). "Follow up" fica guardado, sem efeito ainda;
- * "Aprender com a equipe" é "em breve".
+ * public.agente_ia_bloqueios). "Follow up" fica guardado, sem efeito ainda.
+ * Fase 3: "Aprender com a equipe" (as regras moram em aprender.ts).
  */
 import { z } from 'zod';
 
@@ -20,8 +20,6 @@ export interface Passo {
   descricao: string;
   /** Entrada de ajuda do passo (src/lib/help/featureHelp.ts). */
   helpKey: string;
-  /** Passo que ainda não funciona: aparece com o selo "Em breve". */
-  emBreve?: boolean;
 }
 
 export const PASSOS: readonly Passo[] = [
@@ -43,9 +41,8 @@ export const PASSOS: readonly Passo[] = [
     chave: 'aprender',
     numero: 3,
     titulo: 'Aprender com a equipe',
-    descricao: 'O agente vai aprender com as conversas que a sua equipe já teve.',
+    descricao: 'O agente estuda as conversas de uma pessoa da equipe para falar do mesmo jeito.',
     helpKey: 'page:ai-agents-aprender',
-    emBreve: true,
   },
   {
     chave: 'onde',

@@ -21,7 +21,7 @@ export function criarIASimulada(...fila: Resposta[]): IASimulada {
     responder(p) {
       pedidos.push(p);
       let texto = 'Resumo: o cliente perguntou sobre a Loja.';
-      if (p.formato === 'json') {
+      if (p.formato !== 'texto') {
         const r = fila[Math.min(i++, fila.length - 1)] ?? { acao: 'responder' as const, texto: 'Olá!' };
         if (r instanceof Error) return Promise.reject(r);
         texto = typeof r === 'string' ? r : JSON.stringify({ motivo: 'nenhum', ...r });

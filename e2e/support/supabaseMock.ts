@@ -316,6 +316,10 @@ function rpcResponse(name: string, role: MockRole): unknown {
     case 'conversation_rotation_get': return [0, 1, 2].map((i) => ({ profile_id: person(i).id, first_name: person(i).first_name, last_name: person(i).last_name, percent: i === 0 ? 50 : 25, eligible: true, role: 'atendente' }));
     // Agentes de IA, fase 2 (20261209000002): a IA ainda sem chave, como em produção.
     case 'agente_ia_situacao': return { ligado: false, bloqueios: ['ia_nao_configurada', 'sem_teto'] };
+    case 'agente_ia_equipe': return [
+      { ...person(1), nome: PEOPLE[1], cargo: 'atendente', conversas: 48, mensagens: 620 },
+      { ...person(2), nome: PEOPLE[2], cargo: 'atendente', conversas: 3, mensagens: 12 },
+    ].map(({ id, nome, cargo, conversas, mensagens }) => ({ id, nome, cargo, conversas, mensagens }));
     case 'agentes_ia_admin_ler': return {
       plataforma: { ia_ligada: false, modelo_conversa: 'google/gemini-3.8-flash', modelo_apoio: 'google/gemini-3.5-flash-lite', preco_mensal_centavos: null, cotacao_dolar: 6 },
       contas: [

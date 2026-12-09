@@ -75,7 +75,17 @@ async function preparar(context: BrowserContext, papel: MockRole, liberada: bool
       { id: 'aaaaaaaa-0000-4000-8000-000000000311', agente_id: AGENTE.id, tenant_id: IDS.tenant, tipo: 'texto', titulo: null, conteudo: 'Abrimos de segunda a sábado.', caracteres: 6200, arquivo_nome: null, arquivo_tipo: null, arquivo_caminho: null, arquivo_bytes: null, criado_por: null, created_at: agora, updated_at: agora },
     ]);
   });
+  await rotaDosEstudos(context, () => null);
   return context.newPage();
+}
+
+/** O que o agente já aprendeu: a linha aprovada, ou nenhuma. */
+async function rotaDosEstudos(context: BrowserContext, aprovado: () => unknown) {
+  await context.route(/\/rest\/v1\/agentes_ia_estudos/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    const linha = aprovado();
+    return linha ? json(route, linha) : route406(route);
+  });
 }
 
 const menu = (page: Page) => page.locator('nav').filter({ has: page.locator('a[href="/dashboard/help"]') }).first();
@@ -130,7 +140,11 @@ test.describe('chave ligada', () => {
     await expect(page.getByTestId('contador-de-paginas')).toContainText('3 de 30 páginas usadas');
 
     await passos.getByRole('button', { name: /Aprender com a equipe/ }).click();
-    await expect(page.getByTestId('passo-em-breve')).toContainText('Em breve');
+    await expect(painel.getByText('Em breve')).toHaveCount(0);
+    await expect(painel.getByRole('combobox', { name: 'Quem vai ensinar' })).toBeVisible();
+    // A IA sem chave: dá para ver o material, não dá para estudar.
+    await expect(page.getByTestId('ia-nao-configurada')).toContainText('IA não configurada');
+    await expect(page.getByTestId('botao-estudar')).toBeDisabled();
 
     await passos.getByRole('button', { name: /Onde e quando/ }).click();
     await expect(painel.getByText('Fica salvo, mas só começa a valer quando o agente for ligado.')).toBeVisible();
@@ -225,6 +239,131 @@ test.describe('celular', () => {
       const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(sobra, String(nome)).toBeLessThanOrEqual(0);
     }
+  });
+});
+
+// ---------------------------------------------------- aprender com a equipe
+
+const ESTUDO = {
+  cumprimento: 'Começa com "Oi, tudo bem?".',
+  tom: 'Próximo e animado.',
+  tamanho: 'Uma ou duas frases.',
+  emojis: 'Um sorriso no fim.',
+  perguntas: [
+    { pergunta: 'Vocês abrem no sábado?', resposta: 'Abrimos sim, vem nos visitar!' },
+    { pergunta: 'Tem estacionamento?', resposta: 'Tem sim, bem na frente.' },
+  ],
+};
+
+test.describe('aprender com a equipe', () => {
+  /** Abre o passo com a IA pronta, gravando o que sai para o servidor. */
+  async function abrirPasso(context: BrowserContext, papel: MockRole, largura = 1280) {
+    const visto = { estudos: [] as unknown[], aprovacoes: [] as Array<{ p_estudo: string; p_resultado: unknown }>, equipe: [] as unknown[], aprovado: null as unknown };
+    const page = await preparar(context, papel, true);
+    const rota = (padrao: RegExp, responder: (route: Route) => unknown) =>
+      context.route(padrao, (route) => (route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: CORS }) : responder(route)));
+    await rota(/\/rpc\/agente_ia_situacao/, (r) => json(r, { ligado: false, bloqueios: ['sem_numero', 'sem_conhecimento'] }));
+    await rota(/\/rpc\/agente_ia_equipe/, (r) => {
+      visto.equipe.push(r.request().postDataJSON());
+      return r.fallback();
+    });
+    await rotaDosEstudos(context, () => visto.aprovado);
+    await rota(/\/functions\/v1\/agente-ia-estudo/, (r) => {
+      visto.estudos.push(r.request().postDataJSON());
+      return json(r, { ok: true, estudo_id: 'aaaaaaaa-0000-4000-8000-000000000331', resultado: ESTUDO, de_fora: 2 });
+    });
+    await rota(/\/rpc\/agente_ia_aprovar_estudo/, (r) => {
+      const corpo = r.request().postDataJSON();
+      visto.aprovacoes.push(corpo);
+      visto.aprovado = corpo.p_resultado ? { id: corpo.p_estudo, resultado: corpo.p_resultado } : null;
+      return r.fulfill({ status: 204, headers: CORS });
+    });
+    await page.setViewportSize({ width: largura, height: 900 });
+    await page.goto('/dashboard/ai-agents');
+    await page.getByRole('button', { name: /o agente Ana/ }).first().click();
+    const painel = page.getByTestId('painel-do-agente');
+    await painel.getByRole('navigation', { name: 'Passos do agente' }).getByRole('button', { name: /Aprender com a equipe/ }).click();
+    return { page, painel, visto };
+  }
+  const escolher = async (page: Page, campo: string, opcao: string) => {
+    await page.getByRole('combobox', { name: campo }).click();
+    await page.getByRole('option', { name: opcao }).click();
+  };
+  const semSobra = async (page: Page) =>
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  for (const largura of [1280, 375]) {
+    test(`gestor: estuda, revisa, aprova, corrige e apaga (${largura} px)`, async ({ context }) => {
+      const { page, painel, visto } = await abrirPasso(context, 'gestor', largura);
+      const botao = page.getByTestId('botao-estudar');
+      await expect(botao).toBeDisabled();
+
+      await escolher(page, 'Quem vai ensinar', 'Bruno Lima');
+      await expect(page.getByTestId('material-da-pessoa')).toContainText('48 conversas e 620 mensagens escritas');
+      // Sem a caixa do aviso, não estuda.
+      await expect(botao).toBeDisabled();
+      await painel.getByRole('checkbox', { name: 'Avisei este atendente que as conversas dele serão usadas para treinar o Agente de IA' }).click();
+      await expect(botao).toBeEnabled();
+      await semSobra(page);
+      await botao.click();
+
+      const revisao = page.getByTestId('revisao-do-estudo');
+      await expect(revisao).toContainText('O agente ainda não aprendeu nada');
+      await expect(revisao).toContainText('2 perguntas ficaram de fora');
+      expect(visto.estudos).toEqual([{ agente_id: AGENTE.id, atendente_id: expect.any(String), meses: 3, avisei: true }]);
+      await semSobra(page);
+
+      // Trocar de passo e voltar não perde o rascunho.
+      await revisao.getByRole('textbox', { name: 'Tom da conversa' }).fill('Próximo, sem gíria.');
+      const passos = painel.getByRole('navigation', { name: 'Passos do agente' });
+      await passos.getByRole('button', { name: /Quem é/ }).click();
+      await passos.getByRole('button', { name: /Aprender com a equipe/ }).click();
+      await expect(revisao.getByRole('textbox', { name: 'Tom da conversa' })).toHaveValue('Próximo, sem gíria.');
+      expect(visto.aprovacoes).toEqual([]);
+
+      await revisao.getByRole('button', { name: 'Remover a pergunta 2' }).click();
+      await revisao.getByRole('button', { name: 'Aprovar e ensinar ao agente' }).click();
+      const aprendeu = page.getByTestId('o-que-aprendeu');
+      await expect(aprendeu).toContainText('Próximo, sem gíria.');
+      expect(visto.aprovacoes[0]).toEqual({
+        p_estudo: 'aaaaaaaa-0000-4000-8000-000000000331',
+        p_resultado: { ...ESTUDO, tom: 'Próximo, sem gíria.', perguntas: [ESTUDO.perguntas[0]] },
+      });
+      await semSobra(page);
+
+      await aprendeu.getByRole('button', { name: 'Corrigir' }).click();
+      await revisao.getByRole('textbox', { name: 'Resposta 1' }).fill('Abrimos!');
+      await revisao.getByRole('button', { name: 'Salvar a correção' }).click();
+      await expect(aprendeu).toContainText('Abrimos!');
+
+      await aprendeu.getByRole('button', { name: 'Apagar o que aprendeu' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Apagar' }).click();
+      await expect(botao).toBeVisible();
+      expect(visto.aprovacoes[2]).toEqual({ p_estudo: 'aaaaaaaa-0000-4000-8000-000000000331', p_resultado: null });
+    });
+  }
+
+  test('pouco material bloqueia; trocar de pessoa desmarca o aviso; o período vai para o servidor', async ({ context }) => {
+    const { page, painel, visto } = await abrirPasso(context, 'gestor');
+    const caixa = painel.getByRole('checkbox', { name: /Avisei este atendente/ });
+    await expect(caixa).toBeDisabled();
+    await escolher(page, 'Quem vai ensinar', 'Carla Dias');
+    await caixa.click();
+    await expect(page.getByTestId('pouco-material')).toContainText('10 conversas e 50 mensagens');
+    await expect(page.getByTestId('material-da-pessoa')).toContainText('21/09/2026');
+    await expect(page.getByTestId('botao-estudar')).toBeDisabled();
+
+    await escolher(page, 'Quem vai ensinar', 'Bruno Lima');
+    await expect(caixa).not.toBeChecked();
+    await escolher(page, 'Período', 'Últimos 6 meses');
+    await expect.poll(() => visto.equipe).toContainEqual({ p_agente: AGENTE.id, p_meses: 6 });
+  });
+
+  test('atendente: só lê que isso é com o Gestor', async ({ context }) => {
+    const { page, painel, visto } = await abrirPasso(context, 'atendente');
+    await expect(painel.getByText('Só o Gerente e o Gestor da Loja ensinam o agente')).toBeVisible();
+    await expect(page.getByTestId('botao-estudar')).toHaveCount(0);
+    expect(visto.equipe).toEqual([]);
   });
 });
 

@@ -137,7 +137,7 @@ function QuadroDaIa({ plataforma, chave }: { plataforma: PlataformaDaIa; chave: 
             'Modelo das tarefas de apoio',
             apoio,
             setApoio,
-            <DicaDoCampo rotulo="Modelo das tarefas de apoio" texto="Mais barato. Hoje escreve o resumo que a equipe lê quando o agente passa a conversa." />,
+            <DicaDoCampo rotulo="Modelo das tarefas de apoio" texto="Mais barato. Escreve o resumo que a equipe lê quando o agente passa a conversa e estuda as conversas da equipe." />,
           )}
           <div className="space-y-1">
             <div className="flex items-center gap-1.5">
@@ -361,7 +361,7 @@ function QuadroDoGasto() {
           </Select>
         </div>
         <CardDescription>
-          Estimativa pelo preço de cada modelo e pela cotação do dólar no dia. Conversas de teste entram na conta.
+          Estimativa pelo preço de cada modelo e pela cotação do dólar no dia. Conversas de teste e estudos das conversas da equipe entram na conta.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

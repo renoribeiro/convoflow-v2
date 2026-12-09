@@ -56,6 +56,8 @@ export interface ContextoDoAgente {
   ultima_recebida: string | null;
   mensagens: MensagemDoBanco[];
   conhecimento: string;
+  /** O que a Loja aprovou em "Aprender com a equipe". null = não aprendeu nada. */
+  jeito?: unknown;
 }
 
 export interface DependenciasDoMotor {
@@ -188,6 +190,7 @@ export async function atenderMensagem(deps: DependenciasDoMotor): Promise<Result
       agente,
       nomeDaLoja: c.loja?.nome ?? '',
       conhecimento: c.conhecimento,
+      jeito: c.jeito,
       conversa: paraAIA(c.mensagens),
       modelo: c.plataforma.modelo_conversa,
       bloqueios: c.bloqueios,

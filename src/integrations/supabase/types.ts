@@ -455,6 +455,77 @@ export type Database = {
           },
         ]
       }
+      agentes_ia_estudos: {
+        Row: {
+          agente_id: string
+          aprovado_em: string | null
+          aprovado_por: string | null
+          atendente_id: string | null
+          avisado_por: string
+          conversas: number
+          created_at: string
+          estado: string
+          id: string
+          mensagens: number
+          meses: number
+          resultado: Json | null
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agente_id: string
+          aprovado_em?: string | null
+          aprovado_por?: string | null
+          atendente_id?: string | null
+          avisado_por: string
+          conversas: number
+          created_at?: string
+          estado?: string
+          id?: string
+          mensagens: number
+          meses: number
+          resultado?: Json | null
+          tenant_id: string
+        }
+        Update: {
+          agente_id?: string
+          aprovado_em?: string | null
+          aprovado_por?: string | null
+          atendente_id?: string | null
+          avisado_por?: string
+          conversas?: number
+          created_at?: string
+          estado?: string
+          id?: string
+          mensagens?: number
+          meses?: number
+          resultado?: Json | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_estudos_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_estudos_atendente_id_fkey"
+            columns: ["atendente_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_estudos_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agentes_ia_gastos: {
         Row: {
           agente_id: string | null
@@ -7099,14 +7170,32 @@ export type Database = {
           tenant_id: string
         }[]
       }
+      agente_ia_aprovar_estudo: {
+        Args: { p_estudo: string; p_resultado: Json }
+        Returns: undefined
+      }
       agente_ia_bloqueios: { Args: { p_agente: string }; Returns: string[] }
       agente_ia_contexto: {
         Args: { p_contato: string; p_instancia: string; p_loja: string }
         Returns: Json
       }
+      agente_ia_equipe: {
+        Args: { p_agente: string; p_meses: number }
+        Returns: {
+          cargo: string
+          conversas: number
+          id: string
+          mensagens: number
+          nome: string
+        }[]
+      }
       agente_ia_ligar: {
         Args: { p_agente: string; p_ligado: boolean }
         Returns: boolean
+      }
+      agente_ia_material: {
+        Args: { p_agente: string; p_atendente: string; p_meses: number }
+        Returns: Json
       }
       agente_ia_passar: {
         Args: {

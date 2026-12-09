@@ -7,7 +7,7 @@
  * botões de salvar. O banco recusa de qualquer jeito.
  */
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, GraduationCap, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2, X } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +18,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { FeatureHelp } from '@/components/shared/FeatureHelp';
@@ -27,6 +26,7 @@ import { useGravarAgentes, type AgenteIa } from '@/hooks/useAgentesIa';
 import { passo, PASSOS, passoAnterior, passoLiberado, proximoPasso, type ChaveDoPasso } from '@/lib/agentesIa/passos';
 import { PassoQuem } from './PassoQuem';
 import { PassoSabe } from './PassoSabe';
+import { PassoAprender, type RascunhoDoEstudo } from './PassoAprender';
 import { PassoOnde } from './PassoOnde';
 import { PassoFollowup } from './PassoFollowup';
 import { PassoTestar } from './PassoTestar';
@@ -44,6 +44,8 @@ interface Props {
 export function PainelDoAgente({ tenantId, nomeDaLoja, agente, podeEditar, onFechar, onCriado }: Props) {
   const [atual, setAtual] = useState<ChaveDoPasso>('quem');
   const [confirmarApagar, setConfirmarApagar] = useState(false);
+  // Mora aqui para não se perder quando a pessoa troca de passo no meio da revisão.
+  const [rascunho, setRascunho] = useState<RascunhoDoEstudo | null>(null);
   const { criar, salvarQuem, salvarOnde, salvarFollowup, apagar } = useGravarAgentes(tenantId);
   const salvo = !!agente;
   const info = passo(atual);
@@ -84,14 +86,7 @@ export function PainelDoAgente({ tenantId, nomeDaLoja, agente, podeEditar, onFec
                     )}
                   >
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium">{p.numero}</span>
-                    <span className="min-w-0">
-                      <span className="block font-medium">{p.titulo}</span>
-                      {p.emBreve && (
-                        <Badge variant="secondary" className="mt-1">
-                          Em breve
-                        </Badge>
-                      )}
-                    </span>
+                    <span className="min-w-0 font-medium">{p.titulo}</span>
                   </button>
                 </li>
               );
@@ -132,15 +127,8 @@ export function PainelDoAgente({ tenantId, nomeDaLoja, agente, podeEditar, onFec
           />
         )}
         {atual === 'sabe' && agente && <PassoSabe agenteId={agente.id} tenantId={tenantId} podeEditar={podeEditar} />}
-        {atual === 'aprender' && (
-          <div className="flex flex-col items-center gap-2 rounded-md border border-dashed p-8 text-center" data-testid="passo-em-breve">
-            <GraduationCap className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
-            <Badge variant="secondary">Em breve</Badge>
-            <p className="max-w-md text-sm text-muted-foreground">
-              O agente vai poder aprender com as conversas que a sua equipe já teve: o jeito de responder e as dúvidas que mais
-              aparecem. Ainda não está pronto.
-            </p>
-          </div>
+        {atual === 'aprender' && agente && (
+          <PassoAprender agente={agente} podeEditar={podeEditar} rascunho={rascunho} onRascunho={setRascunho} />
         )}
         {atual === 'onde' && agente && (
           <PassoOnde

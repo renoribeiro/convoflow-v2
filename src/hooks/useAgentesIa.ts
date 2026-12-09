@@ -11,7 +11,7 @@
  * Ligar e desligar passam por agente_ia_ligar, que confere tudo no banco: a
  * coluna `ligado` não é gravável pelo navegador.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json, Tables } from '@/integrations/supabase/types';
@@ -19,6 +19,7 @@ import { mensagemDaEdgeFunction } from '@/lib/edgeFunctionError';
 import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
 import { lerSituacao, type SituacaoDoAgente } from '@/lib/agentesIa/situacao';
 import type { DadosFollowup, DadosOnde, DadosQuem } from '@/lib/agentesIa/passos';
+import { lerAprendizado, type Aprendizado, type Periodo, type PessoaDaEquipe } from '@/lib/agentesIa/aprender';
 
 export type AgenteIa = Tables<'agentes_ia'>;
 export type ConhecimentoIa = Tables<'agentes_ia_conhecimento'>;
@@ -39,6 +40,8 @@ const FUNCAO = 'agentes-ia-arquivos';
 
 export const CHAVES = {
   agentes: (tenantId: string | null | undefined) => ['agentes-ia', tenantId] as const,
+  aprendizado: (agenteId: string) => ['agentes-ia-aprendizado', agenteId] as const,
+  equipe: (agenteId: string, meses: Periodo) => ['agentes-ia-equipe', agenteId, meses] as const,
   conhecimento: (agenteId: string | null | undefined) => ['agentes-ia-conhecimento', agenteId] as const,
   numeros: (tenantId: string | null | undefined) => ['agentes-ia-numeros', tenantId] as const,
   situacao: (agenteId: string | null | undefined) => ['agentes-ia-situacao', agenteId] as const,
@@ -159,6 +162,90 @@ export function useTestarAgente(agenteId: string) {
     mutationFn: (conversa: FalaDoTeste[]) =>
       chamarFuncao<RespostaDoTeste>({ agente_id: agenteId, conversa }, 'Não foi possível testar agora. Tente de novo em instantes.', 'agente-ia-teste'),
     onError: avisarErro('O teste não funcionou'),
+  });
+}
+
+// -------------------------------------------------- aprender com a equipe
+
+/** Quem atende na Loja, e quanta conversa cada um tem no período. Só Gerente e Gestor. */
+export function useEquipeDoAgente(agenteId: string, meses: Periodo) {
+  return useQuery({
+    queryKey: CHAVES.equipe(agenteId, meses),
+    // Trocar o período não pisca a tela: a lista de antes fica até a nova chegar.
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<PessoaDaEquipe[]> => {
+      const { data, error } = await supabase.rpc('agente_ia_equipe', { p_agente: agenteId, p_meses: meses });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+/** O que a Loja já aprovou para este agente. null = ainda não aprendeu nada. */
+export function useAprendizado(agenteId: string, ativo = true) {
+  return useQuery({
+    queryKey: CHAVES.aprendizado(agenteId),
+    enabled: ativo,
+    queryFn: async (): Promise<{ estudoId: string; aprendizado: Aprendizado } | null> => {
+      const { data, error } = await supabase
+        .from('agentes_ia_estudos')
+        .select('id, resultado')
+        .eq('agente_id', agenteId)
+        .eq('estado', 'aprovado')
+        .maybeSingle();
+      if (error) throw error;
+      const aprendizado = lerAprendizado(data?.resultado);
+      return data && aprendizado ? { estudoId: data.id, aprendizado } : null;
+    },
+  });
+}
+
+export interface EstudoPronto {
+  estudo_id: string;
+  resultado: Aprendizado;
+  de_fora: number;
+}
+
+/**
+ * O estudo das conversas no servidor. Devolve o rascunho: nada fica gravado até
+ * aprovar. `aoTerminar` mora aqui, e não no mutate, para valer mesmo que a
+ * pessoa troque de passo enquanto espera.
+ */
+export function useEstudar(agenteId: string, aoTerminar: (r: EstudoPronto) => void) {
+  return useMutation({
+    mutationFn: async ({ atendenteId, meses }: { atendenteId: string; meses: Periodo }): Promise<EstudoPronto> => {
+      const r = await chamarFuncao<{ ok: true; estudo_id: string; resultado: unknown; de_fora: number }>(
+        // O botão só abre com a caixa do aviso marcada; o servidor confere de novo.
+        { agente_id: agenteId, atendente_id: atendenteId, meses, avisei: true },
+        'Não foi possível estudar as conversas agora. Tente de novo em instantes.',
+        'agente-ia-estudo',
+      );
+      const resultado = lerAprendizado(r.resultado);
+      if (!resultado) throw new Error('O estudo voltou vazio. Tente de novo em instantes.');
+      return { estudo_id: r.estudo_id, resultado, de_fora: r.de_fora ?? 0 };
+    },
+    onSuccess: aoTerminar,
+    onError: avisarErro('O estudo não funcionou'),
+  });
+}
+
+/** Aprova (ou corrige) o que o agente aprende. `aprendizado: null` apaga. */
+export function useAprovarEstudo(agenteId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ estudoId, aprendizado }: { estudoId: string; aprendizado: Aprendizado | null }) => {
+      const { error } = await supabase.rpc('agente_ia_aprovar_estudo', {
+        p_estudo: estudoId,
+        p_resultado: aprendizado as unknown as Json,
+      });
+      if (error) throw error;
+      return aprendizado;
+    },
+    onSuccess: (aprendizado) => {
+      toast.success(aprendizado ? 'Pronto. O agente já fala do jeito da sua equipe.' : 'Apagado. O agente esqueceu o que aprendeu com a equipe.');
+      return qc.invalidateQueries({ queryKey: CHAVES.aprendizado(agenteId) });
+    },
+    onError: avisarErro('Não foi possível salvar'),
   });
 }
 

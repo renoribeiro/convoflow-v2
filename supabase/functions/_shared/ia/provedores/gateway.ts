@@ -18,6 +18,8 @@ import type { PedidoParaIA, ProvedorDeIA, RespostaDoProvedor } from '../chamar-i
 
 const ENDERECO = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 export const TEMPO_MAXIMO_MS = 30_000;
+/** O estudo lê meses de conversa: demora mais, e ninguém está esperando no WhatsApp. */
+export const TEMPO_MAXIMO_DO_ESTUDO_MS = 90_000;
 
 /** A resposta do agente: o que fazer, por quê e o texto. */
 const FORMATO_DA_RESPOSTA = {
@@ -38,6 +40,37 @@ const FORMATO_DA_RESPOSTA = {
   },
 } as const;
 
+/** O estudo das conversas da equipe (src/lib/agentesIa/aprender.ts). */
+const FORMATO_DO_APRENDIZADO = {
+  type: 'json_schema',
+  json_schema: {
+    name: 'jeito_da_equipe',
+    strict: true,
+    schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['cumprimento', 'tom', 'tamanho', 'emojis', 'perguntas'],
+      properties: {
+        cumprimento: { type: 'string' },
+        tom: { type: 'string' },
+        tamanho: { type: 'string' },
+        emojis: { type: 'string' },
+        perguntas: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['pergunta', 'resposta'],
+            properties: { pergunta: { type: 'string' }, resposta: { type: 'string' } },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+const FORMATOS = { json: FORMATO_DA_RESPOSTA, aprendizado: FORMATO_DO_APRENDIZADO } as const;
+
 interface RespostaDoGateway {
   choices?: Array<{ message?: { content?: string | null } }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
@@ -57,7 +90,7 @@ export function corpoDoPedido(p: PedidoParaIA): Record<string, unknown> {
       { role: 'system', content: sistema },
       ...conversa.map((m) => ({ role: m.de === 'cliente' ? 'user' : 'assistant', content: m.texto })),
     ],
-    ...(p.formato === 'json' ? { response_format: FORMATO_DA_RESPOSTA } : {}),
+    ...(p.formato === 'texto' ? {} : { response_format: FORMATOS[p.formato] }),
     providerOptions: { gateway: { zeroDataRetention: true } },
   };
 }
@@ -74,7 +107,7 @@ export function criarGateway(chave: string | null | undefined, buscar: typeof fe
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${segredo}` },
         body: JSON.stringify(corpoDoPedido(p)),
-        signal: AbortSignal.timeout(TEMPO_MAXIMO_MS),
+        signal: AbortSignal.timeout(p.formato === 'aprendizado' ? TEMPO_MAXIMO_DO_ESTUDO_MS : TEMPO_MAXIMO_MS),
       });
       if (!resposta.ok) {
         // O corpo do erro pode repetir a conversa: só o número vai para o log.

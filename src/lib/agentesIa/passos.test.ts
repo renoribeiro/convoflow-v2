@@ -33,7 +33,7 @@ const UUID_A = 'aaaaaaaa-0000-4000-8000-000000000001';
 const UUID_B = 'aaaaaaaa-0000-4000-8000-000000000002';
 
 describe('os seis passos do painel "Criar novo agente"', () => {
-  it('na ordem pedida, com "Aprender com a equipe" em breve', () => {
+  it('na ordem pedida', () => {
     expect(PASSOS.map((p) => `${p.numero} ${p.titulo}`)).toEqual([
       '1 Quem é',
       '2 O que ele sabe',
@@ -42,7 +42,6 @@ describe('os seis passos do painel "Criar novo agente"', () => {
       '5 Follow up',
       '6 Testar e ligar',
     ]);
-    expect(PASSOS.filter((p) => p.emBreve).map((p) => p.chave)).toEqual(['aprender']);
   });
 
   it('cada passo tem a ajuda própria, com prefixo de tela', () => {

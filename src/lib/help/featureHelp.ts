@@ -1080,7 +1080,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     howToConfigure: [
       'Escolha a Loja no topo da tela. Cada agente é de uma Loja.',
       'Clique em "Criar novo agente" e preencha o passo 1, "Quem é". O agente nasce desligado.',
-      'Siga os passos: o que ele sabe, onde e quando responde, e o follow up. Cada passo tem o próprio botão "Salvar".',
+      'Siga os passos: o que ele sabe, aprender com a equipe, onde e quando responde, e o follow up. Cada passo salva sozinho.',
       'No passo 6, "Testar e ligar", converse com o agente como se fosse um cliente. Gostou? Clique em "Ligar". Se faltar algo, a tela diz o quê.',
       'Com ele ligado, abra uma conversa: a faixa "Agente de IA", acima do campo de mensagem, mostra a resposta sugerida e o botão "Pausar agente nesta conversa".',
     ],
@@ -1140,8 +1140,21 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
   'page:ai-agents-aprender': {
     title: 'Agentes de IA › Aprender com a equipe',
     whatItDoes:
-      'Em breve: o agente vai poder aprender com as conversas que a sua equipe já teve, o jeito de responder e as dúvidas que mais aparecem. Ainda não está pronto, e nada das conversas é lido agora.',
-    howToConfigure: ['Por enquanto não há nada a fazer neste passo. Siga para "Onde e quando".'],
+      'O agente estuda as conversas de uma pessoa da equipe e aprende o jeito dela: como cumprimenta, o tom, o tamanho das mensagens, os emojis e como responde as dúvidas mais comuns. Só o jeito: preços e regras continuam vindo de "O que ele sabe". Nada entra no agente antes de você revisar e aprovar.',
+    howToConfigure: [
+      'Em "Quem vai ensinar", escolha quem atende do jeito que você quer, e escolha o período. A tela mostra quantas conversas e mensagens essa pessoa tem.',
+      'Avise a pessoa e marque a caixa "Avisei este atendente que as conversas dele serão usadas para treinar o Agente de IA". Sem ela o estudo não começa.',
+      'Clique em "Estudar as conversas". Pode levar até 2 minutos.',
+      'Leia o resultado, corrija o que quiser e remova as perguntas que não servem.',
+      'Clique em "Aprovar e ensinar ao agente". Depois teste no passo "Testar e ligar".',
+    ],
+    tips: [
+      'São precisas pelo menos 10 conversas e 50 mensagens escritas no período. O ConvoFlow registra quem escreveu cada mensagem desde 21/09/2026, e o que saiu pelo celular não conta.',
+      'Antes do estudo o ConvoFlow tira nomes, telefones, emails, CPF, CNPJ, endereços e valores. As conversas não ficam guardadas, só o que você aprovar.',
+      'Pergunta que fala de preço, prazo ou pagamento fica de fora: ensine esses assuntos em "O que ele sabe".',
+      'Quer mudar depois? Use "Corrigir", "Estudar de novo" ou "Apagar o que aprendeu". O agente guarda um estudo por vez: aprovar outro troca o anterior.',
+      'Cada estudo entra no uso de IA da Loja. Só o Gerente e o Gestor ensinam o agente.',
+    ],
     category: 'tela',
     area: 'Marketing',
     oculta: true,

@@ -42,3 +42,15 @@ export {
   type UsoDoModelo,
 } from '../../../src/lib/agentesIa/modelos.ts';
 export { MOTIVOS_DA_PASSAGEM, fraseDoMotivo, type MotivoDaPassagem } from '../../../src/lib/agentesIa/motivos.ts';
+export {
+  AVISO_AO_ATENDENTE,
+  MINIMO_DE_CONVERSAS,
+  MINIMO_DE_MENSAGENS,
+  MINIMO_DE_PARES,
+  ehPeriodo,
+  lerAprendizado,
+  temMaterial,
+  textoDoJeito,
+  type Aprendizado,
+  type PessoaDaEquipe,
+} from '../../../src/lib/agentesIa/aprender.ts';

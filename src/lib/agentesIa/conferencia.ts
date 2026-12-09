@@ -215,7 +215,10 @@ export function conferirResposta(texto: string, base: BaseDaConferencia = {}): R
     if (padrao.test(limpo) && !padrao.test(sabeLimpo)) return segurar('sem_promessa', `A resposta prometia algo que a Loja não ensinou (${nome}).`);
   }
 
-  // 4. Nunca diz que é gente.
+  // 4. Trecho apagado que a IA copiou de um exemplo da equipe ([NOME], [VALOR]).
+  if (/\[[A-ZÇÚÃÊ ]{3,12}\]/.test(t)) return segurar('passa_na_duvida', 'A resposta tinha um espaço por preencher.');
+
+  // 5. Nunca diz que é gente.
   if (DIZ_QUE_E_PESSOA.some((r) => r.test(limpo))) return segurar('assistente_virtual', 'A resposta dizia que é uma pessoa.');
 
   return { ok: true };

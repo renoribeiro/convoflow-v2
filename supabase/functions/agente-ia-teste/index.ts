@@ -90,10 +90,11 @@ Deno.serve(async (req: Request) => {
   const impede = provedor ? bloqueios[0] : 'ia_nao_configurada';
   if (impede) return responder({ ok: false, code: impede, error: FRASES[impede] ?? 'Este agente ainda não pode ser testado.' }, 422);
 
-  const [{ data: loja }, { data: plataforma }, { data: itens, error: erroItens }] = await Promise.all([
+  const [{ data: loja }, { data: plataforma }, { data: itens, error: erroItens }, { data: estudo }] = await Promise.all([
     admin.from('tenants').select('name, settings').eq('id', agente.tenant_id).maybeSingle(),
     admin.from('agentes_ia_plataforma').select('modelo_conversa').maybeSingle(),
     admin.from('agentes_ia_conhecimento').select('tipo, titulo, conteudo').eq('agente_id', agente.id).order('created_at').order('id'),
+    admin.from('agentes_ia_estudos').select('resultado').eq('agente_id', agente.id).eq('estado', 'aprovado').maybeSingle(),
   ]);
   if (!loja || !plataforma || erroItens) return responder({ ok: false, error: TENTE_DE_NOVO }, 500);
 
@@ -107,6 +108,7 @@ Deno.serve(async (req: Request) => {
       agente: { nome: agente.nome, funcao: agente.funcao, tom: agente.tom, site: agente.site },
       nomeDaLoja: loja.name ?? '',
       conhecimento: juntarConhecimento((itens ?? []) as ItemDoConhecimento[]),
+      jeito: estudo?.resultado,
       conversa,
       modelo: plataforma.modelo_conversa,
       bloqueios,
