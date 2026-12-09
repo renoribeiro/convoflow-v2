@@ -204,6 +204,7 @@ export type Database = {
       }
       agentes_ia: {
         Row: {
+          contatos: string
           created_at: string
           criado_por: string | null
           followup_ligado: boolean
@@ -213,14 +214,17 @@ export type Database = {
           id: string
           instancias: string[]
           ligado: boolean
+          modo_sugestao: boolean
           nome: string
           passagem: NonNullable<Json>
+          site: string | null
           tenant_id: string
           tom: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          contatos?: string
           created_at?: string
           criado_por?: string | null
           followup_ligado?: boolean
@@ -230,13 +234,16 @@ export type Database = {
           id?: string
           instancias?: string[]
           ligado?: boolean
+          modo_sugestao?: boolean
           nome: string
           passagem?: NonNullable<Json>
+          site?: string | null
           tenant_id: string
           tom: string
           updated_at?: string
         }
         Update: {
+          contatos?: string
           created_at?: string
           criado_por?: string | null
           followup_ligado?: boolean
@@ -246,8 +253,10 @@ export type Database = {
           id?: string
           instancias?: string[]
           ligado?: boolean
+          modo_sugestao?: boolean
           nome?: string
           passagem?: NonNullable<Json>
+          site?: string | null
           tenant_id?: string
           tom?: string
           updated_at?: string
@@ -336,13 +345,197 @@ export type Database = {
           },
         ]
       }
+      agentes_ia_contas: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          complemento_ligado: boolean
+          gasto: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          complemento_ligado?: boolean
+          gasto?: string
+          tenant_id: string
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          complemento_ligado?: boolean
+          gasto?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_contas_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agentes_ia_conversas: {
+        Row: {
+          agente_id: string | null
+          conversation_id: string
+          created_at: string
+          estado: string
+          inicio_em: string
+          motivo: string | null
+          passou_em: string | null
+          pausado: boolean
+          pausado_em: string | null
+          pausado_por: string | null
+          resumo: string | null
+          retomado_em: string | null
+          tenant_id: string
+          ultima_tratada: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agente_id?: string | null
+          conversation_id: string
+          created_at?: string
+          estado?: string
+          inicio_em?: string
+          motivo?: string | null
+          passou_em?: string | null
+          pausado?: boolean
+          pausado_em?: string | null
+          pausado_por?: string | null
+          resumo?: string | null
+          retomado_em?: string | null
+          tenant_id: string
+          ultima_tratada?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agente_id?: string | null
+          conversation_id?: string
+          created_at?: string
+          estado?: string
+          inicio_em?: string
+          motivo?: string | null
+          passou_em?: string | null
+          pausado?: boolean
+          pausado_em?: string | null
+          pausado_por?: string | null
+          resumo?: string | null
+          retomado_em?: string | null
+          tenant_id?: string
+          ultima_tratada?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_conversas_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_conversas_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: true
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_conversas_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agentes_ia_gastos: {
+        Row: {
+          agente_id: string | null
+          conta_id: string
+          conversation_id: string | null
+          cotacao_dolar: number
+          created_at: string
+          custo_centavos: number
+          custo_usd: number
+          gasto: string
+          id: string
+          modelo: string
+          tenant_id: string
+          tipo: string
+          tokens_entrada: number
+          tokens_saida: number
+        }
+        ComputedFields: never
+        Insert: {
+          agente_id?: string | null
+          conta_id: string
+          conversation_id?: string | null
+          cotacao_dolar: number
+          created_at?: string
+          custo_centavos?: number
+          custo_usd?: number
+          gasto: string
+          id?: string
+          modelo: string
+          tenant_id: string
+          tipo: string
+          tokens_entrada?: number
+          tokens_saida?: number
+        }
+        Update: {
+          agente_id?: string | null
+          conta_id?: string
+          conversation_id?: string | null
+          cotacao_dolar?: number
+          created_at?: string
+          custo_centavos?: number
+          custo_usd?: number
+          gasto?: string
+          id?: string
+          modelo?: string
+          tenant_id?: string
+          tipo?: string
+          tokens_entrada?: number
+          tokens_saida?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_gastos_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_gastos_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_gastos_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agentes_ia_lojas: {
         Row: {
           created_at: string
           liberada: boolean
           observacao: string | null
           tenant_id: string
-          teto_gasto_mensal_centavos: number
+          teto_gasto_mensal_centavos: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -351,7 +544,7 @@ export type Database = {
           liberada?: boolean
           observacao?: string | null
           tenant_id: string
-          teto_gasto_mensal_centavos?: number
+          teto_gasto_mensal_centavos?: number | null
           updated_at?: string
         }
         Update: {
@@ -359,7 +552,7 @@ export type Database = {
           liberada?: boolean
           observacao?: string | null
           tenant_id?: string
-          teto_gasto_mensal_centavos?: number
+          teto_gasto_mensal_centavos?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -367,6 +560,105 @@ export type Database = {
             foreignKeyName: "agentes_ia_lojas_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agentes_ia_plataforma: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          cotacao_dolar: number
+          ia_ligada: boolean
+          id: boolean
+          modelo_apoio: string
+          modelo_conversa: string
+          preco_mensal_centavos: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          cotacao_dolar?: number
+          ia_ligada?: boolean
+          id?: boolean
+          modelo_apoio?: string
+          modelo_conversa?: string
+          preco_mensal_centavos?: number | null
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          cotacao_dolar?: number
+          ia_ligada?: boolean
+          id?: boolean
+          modelo_apoio?: string
+          modelo_conversa?: string
+          preco_mensal_centavos?: number | null
+        }
+        Relationships: []
+      }
+      agentes_ia_sugestoes: {
+        Row: {
+          agente_id: string | null
+          conversation_id: string
+          created_at: string
+          decidido_em: string | null
+          decidido_por: string | null
+          estado: string
+          id: string
+          mensagem_id: string | null
+          tenant_id: string
+          texto: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          agente_id?: string | null
+          conversation_id: string
+          created_at?: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          estado?: string
+          id?: string
+          mensagem_id?: string | null
+          tenant_id: string
+          texto: string
+          tipo?: string
+        }
+        Update: {
+          agente_id?: string | null
+          conversation_id?: string
+          created_at?: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          estado?: string
+          id?: string
+          mensagem_id?: string | null
+          tenant_id?: string
+          texto?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agentes_ia_sugestoes_agente_id_fkey"
+            columns: ["agente_id"]
+            isOneToOne: false
+            referencedRelation: "agentes_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_sugestoes_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agentes_ia_sugestoes_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
           },
@@ -6807,9 +7099,93 @@ export type Database = {
           tenant_id: string
         }[]
       }
+      agente_ia_bloqueios: { Args: { p_agente: string }; Returns: string[] }
+      agente_ia_contexto: {
+        Args: { p_contato: string; p_instancia: string; p_loja: string }
+        Returns: Json
+      }
+      agente_ia_ligar: {
+        Args: { p_agente: string; p_ligado: boolean }
+        Returns: boolean
+      }
+      agente_ia_passar: {
+        Args: {
+          p_agente: string
+          p_conversa: string
+          p_frase: string
+          p_motivo: string
+          p_resumo: string
+        }
+        Returns: number
+      }
+      agente_ia_pausar: {
+        Args: { p_conversa: string; p_pausar: boolean }
+        Returns: boolean
+      }
+      agente_ia_registrar_gasto: {
+        Args: {
+          p_agente: string
+          p_conversa: string
+          p_entrada: number
+          p_loja: string
+          p_modelo: string
+          p_saida: number
+          p_tipo: string
+          p_usd: number
+        }
+        Returns: number
+      }
+      agente_ia_reservar: {
+        Args: { p_agente: string; p_conversa: string; p_mensagem: string }
+        Returns: boolean
+      }
+      agente_ia_situacao: { Args: { p_agente: string }; Returns: Json }
+      agente_ia_sugerir: {
+        Args: {
+          p_agente: string
+          p_conversa: string
+          p_mensagem: string
+          p_texto: string
+          p_tipo: string
+        }
+        Returns: string
+      }
+      agentes_ia_admin_gastos: {
+        Args: { p_mes: string }
+        Returns: {
+          chamadas: number
+          conta: string
+          conta_id: string
+          custo_centavos: number
+          gasto: string
+          loja: string
+          loja_id: string
+          tokens_entrada: number
+          tokens_saida: number
+        }[]
+      }
+      agentes_ia_admin_ler: { Args: Record<PropertyKey, never>; Returns: Json }
+      agentes_ia_admin_salvar_conta: {
+        Args: { p_complemento: boolean; p_conta: string; p_gasto: string }
+        Returns: undefined
+      }
+      agentes_ia_admin_salvar_loja: {
+        Args: { p_liberada: boolean; p_loja: string; p_teto_centavos: number }
+        Returns: undefined
+      }
+      agentes_ia_admin_salvar_plataforma: {
+        Args: { p_dados: Json }
+        Returns: undefined
+      }
       agentes_ia_alcance: {
         Args: { p_escrita: boolean; p_tenant: string }
         Returns: boolean
+      }
+      agentes_ia_conta_da_loja: { Args: { p_loja: string }; Returns: string }
+      agentes_ia_gasto_do_mes: { Args: { p_loja: string }; Returns: number }
+      agentes_ia_inicio_do_mes: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       agentes_ia_liberado: { Args: { p_tenant: string }; Returns: boolean }
       alerta_falha_webhook_stripe: {

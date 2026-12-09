@@ -3,9 +3,10 @@
  * campos de cada um e a conferência antes de salvar. Sem React: a tela só
  * desenha o que está aqui, e passos.test.ts cobre as regras.
  *
- * Fase 1 (2026-12-09): tudo é salvo, nada liga. "Onde e quando" e "Follow up"
- * ficam guardados para o piloto; "Aprender com a equipe" é "em breve"; e
- * "Testar e ligar" mostra que a IA ainda não foi escolhida.
+ * Fase 2 (2026-12-09): "Testar e ligar" usa o motor de verdade (agente-ia-teste)
+ * e mostra o que falta para ligar (BLOQUEIOS, os mesmos códigos de
+ * public.agente_ia_bloqueios). "Follow up" fica guardado, sem efeito ainda;
+ * "Aprender com a equipe" é "em breve".
  */
 import { z } from 'zod';
 
@@ -121,7 +122,7 @@ export type DadosQuem = z.infer<typeof quemSchema>;
 
 // ---------------------------------------------------------- Onde e quando
 
-export type ModoDoHorario = 'sempre' | 'fora_do_horario' | 'personalizado';
+export type ModoDoHorario = 'sempre' | 'fora_do_horario' | 'dentro_do_horario' | 'personalizado';
 
 export const MODOS_DO_HORARIO: ReadonlyArray<{ valor: ModoDoHorario; rotulo: string; descricao: string }> = [
   { valor: 'sempre', rotulo: 'A qualquer hora', descricao: 'Responde de dia, de noite e no fim de semana.' },
@@ -129,6 +130,11 @@ export const MODOS_DO_HORARIO: ReadonlyArray<{ valor: ModoDoHorario; rotulo: str
     valor: 'fora_do_horario',
     rotulo: 'Só fora do horário de atendimento',
     descricao: 'Responde quando a Loja está fechada, pelo horário de Configurações › Horário de atendimento.',
+  },
+  {
+    valor: 'dentro_do_horario',
+    rotulo: 'Só dentro do horário de atendimento',
+    descricao: 'Responde quando a Loja está aberta, pelo mesmo horário.',
   },
   { valor: 'personalizado', rotulo: 'Em dias e horas que eu escolher', descricao: 'Você marca os dias e o intervalo de horas.' },
 ];
@@ -148,7 +154,7 @@ const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const horarioSchema = z
   .object({
-    modo: z.enum(['sempre', 'fora_do_horario', 'personalizado']),
+    modo: z.enum(['sempre', 'fora_do_horario', 'dentro_do_horario', 'personalizado']),
     dias: z.array(z.number().int().min(0).max(6)).default([]),
     inicio: z.string().default('08:00'),
     fim: z.string().default('18:00'),
@@ -166,6 +172,45 @@ export type Horario = z.infer<typeof horarioSchema>;
 
 export const MENSAGEM_PADRAO_AO_PASSAR = 'Vou chamar uma pessoa da equipe para continuar com você, só um instante.';
 export const MAXIMO_DE_PALAVRAS = 20;
+
+export type QuaisContatos = 'todos' | 'novos';
+
+export const OPCOES_DE_CONTATOS: ReadonlyArray<{ valor: QuaisContatos; rotulo: string; descricao: string }> = [
+  { valor: 'todos', rotulo: 'Todos os contatos', descricao: 'Quem já é cliente e quem escreve pela primeira vez.' },
+  { valor: 'novos', rotulo: 'Só contatos novos', descricao: 'Só quem escreve para a Loja pela primeira vez.' },
+];
+
+/** Quando o agente passa a conversa, sempre. A Loja não desliga nenhum destes. */
+export const PASSA_SEMPRE: readonly string[] = [
+  'O cliente pede para falar com uma pessoa.',
+  'A resposta não está no que ele sabe.',
+  'O cliente reclama de alguma coisa.',
+  'O cliente fala de pagamento, PIX ou boleto.',
+  'O cliente manda áudio, foto ou arquivo.',
+  'Ele já respondeu 15 vezes na mesma conversa.',
+];
+
+/**
+ * O site da Loja, só o endereço: "https://www.exemplo.com.br/produtos" vira
+ * "exemplo.com.br". Vazio é null. O banco confere de novo (agentes_ia.site).
+ */
+export function lerSite(texto: string | null | undefined): string | null {
+  const endereco = (texto ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z]+:\/\//, '')
+    .split(/[/?#:\s]/)[0] ?? '';
+  const t = endereco
+    .replace(/^www\./, '')
+    .replace(/\.+$/, '');
+  return t || null;
+}
+
+export const siteSchema = z
+  .string()
+  .max(100, 'O endereço pode ter até 100 letras.')
+  .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Escreva só o endereço do site, como exemplo.com.br.')
+  .nullable();
 
 export const passagemSchema = z.object({
   clientePedePessoa: z.boolean().default(true),
@@ -247,6 +292,9 @@ export const ondeSchema = z.object({
   instancias: z.array(z.string().uuid()).default([]),
   horario: horarioSchema,
   passagem: passagemSchema,
+  contatos: z.enum(['todos', 'novos']).default('todos'),
+  site: z.preprocess((v) => (typeof v === 'string' ? lerSite(v) : v), siteSchema).default(null),
+  modoSugestao: z.boolean().default(true),
 });
 export type DadosOnde = z.infer<typeof ondeSchema>;
 
@@ -303,7 +351,26 @@ export function textoDosNumeros(nomes: string[]): string {
   return `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}`;
 }
 
-/** A frase do passo "Testar e ligar" enquanto a IA não for escolhida. */
-export const IA_AINDA_NAO_ESCOLHIDA = 'A IA ainda não foi escolhida';
-export const IA_AINDA_NAO_ESCOLHIDA_DETALHE =
-  'O teste e o botão Ligar funcionam quando o ConvoFlow escolher a IA que vai responder. Tudo o que você preencheu fica salvo e vale a partir daí.';
+// ------------------------------------------------------- testar e ligar
+
+/** A frase enquanto o ConvoFlow não ligar a IA (Admin › Ajustes de IA). */
+export const IA_NAO_CONFIGURADA = 'IA não configurada';
+export const IA_NAO_CONFIGURADA_DETALHE =
+  'O teste e o botão Ligar funcionam quando o ConvoFlow ligar a IA. Tudo o que você preencheu fica salvo e vale a partir daí.';
+
+/** O que impede o agente de responder: os códigos de public.agente_ia_bloqueios. */
+export const BLOQUEIOS = {
+  ia_nao_configurada: IA_NAO_CONFIGURADA,
+  complemento_desligado: 'A Conta ainda não tem o complemento Agentes de IA. Fale com o ConvoFlow.',
+  loja_nao_liberada: 'Os Agentes de IA ainda não foram liberados nesta Loja. Fale com o ConvoFlow.',
+  sem_teto: 'Falta definir o limite de gasto por mês desta Loja. Fale com o ConvoFlow.',
+  teto_atingido: 'A Loja chegou no limite de gasto deste mês. O agente volta no mês que vem.',
+  sem_conhecimento: 'O agente ainda não sabe nada. Ensine algo no passo "O que ele sabe".',
+  sem_numero: 'Escolha pelo menos um número no passo "Onde e quando".',
+} as const;
+export type Bloqueio = keyof typeof BLOQUEIOS;
+
+export const fraseDoBloqueio = (codigo: string): string => BLOQUEIOS[codigo as Bloqueio] ?? 'Este agente ainda não pode ser ligado.';
+
+/** Para testar não precisa de número escolhido. */
+export const impedeOTeste = (bloqueios: readonly string[]): boolean => bloqueios.some((b) => b !== 'sem_numero');

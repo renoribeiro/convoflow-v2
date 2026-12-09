@@ -42,6 +42,7 @@ const db = vi.hoisted(() => ({
   updates: [] as Array<{ patch: Record<string, unknown>; filters: unknown[][] }>,
 }));
 
+vi.mock('./AgenteIaNaConversa', () => ({ AgenteIaNaConversa: () => null }));
 vi.mock('@/integrations/supabase/client', () => {
   const chainFor = (table: string) => {
     const chain: any = {};

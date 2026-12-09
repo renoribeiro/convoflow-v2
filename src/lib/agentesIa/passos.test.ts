@@ -2,18 +2,24 @@ import { describe, expect, it } from 'vitest';
 import {
   FUNCOES,
   HORARIO_PADRAO,
-  IA_AINDA_NAO_ESCOLHIDA,
-  IA_AINDA_NAO_ESCOLHIDA_DETALHE,
+  BLOQUEIOS,
+  IA_NAO_CONFIGURADA,
+  IA_NAO_CONFIGURADA_DETALHE,
   MENSAGEM_PADRAO_AO_PASSAR,
   MODOS_DO_HORARIO,
+  OPCOES_DE_CONTATOS,
+  PASSA_SEMPRE,
   PASSAGEM_PADRAO,
   PASSOS,
   TONS,
   conferirFollowup,
   conferirOnde,
   conferirQuem,
+  fraseDoBloqueio,
+  impedeOTeste,
   lerHorario,
   lerPassagem,
+  lerSite,
   passo,
   passoAnterior,
   passoLiberado,
@@ -68,8 +74,11 @@ describe('os seis passos do painel "Criar novo agente"', () => {
       ...TONS.flatMap((t) => [t.rotulo, t.exemplo]),
       ...MODOS_DO_HORARIO.flatMap((m) => [m.rotulo, m.descricao]),
       MENSAGEM_PADRAO_AO_PASSAR,
-      IA_AINDA_NAO_ESCOLHIDA,
-      IA_AINDA_NAO_ESCOLHIDA_DETALHE,
+      ...OPCOES_DE_CONTATOS.flatMap((o) => [o.rotulo, o.descricao]),
+      ...PASSA_SEMPRE,
+      ...Object.values(BLOQUEIOS),
+      IA_NAO_CONFIGURADA,
+      IA_NAO_CONFIGURADA_DETALHE,
     ];
     for (const t of textos) expect(t, t).not.toMatch(TRACO);
   });
@@ -136,6 +145,24 @@ describe('passo 4, Onde e quando', () => {
     expect(!palavras.ok && palavras.erros['passagem.palavras']).toBe('No máximo 20 palavras.');
   });
 
+  it('modo sugestão ligado e todos os contatos, quando a tela não diz nada', () => {
+    const r = conferirOnde(onde());
+    expect(r.ok && r.dados).toMatchObject({ modoSugestao: true, contatos: 'todos', site: null });
+  });
+
+  it('o site vira só o endereço, e o que não é endereço é recusado', () => {
+    const r = conferirOnde(onde({ site: 'https://www.Exemplo.com.br/produtos?x=1' }));
+    expect(r.ok && r.dados.site).toBe('exemplo.com.br');
+    expect(lerSite('  ')).toBeNull();
+    const ruim = conferirOnde(onde({ site: 'meu site' }));
+    expect(!ruim.ok && ruim.erros.site).toBe('Escreva só o endereço do site, como exemplo.com.br.');
+  });
+
+  it('dentro do horário de atendimento é um modo salvo e lido', () => {
+    expect(conferirOnde(onde({ horario: { ...HORARIO_PADRAO, modo: 'dentro_do_horario' } })).ok).toBe(true);
+    expect(lerHorario({ modo: 'dentro_do_horario' }).modo).toBe('dentro_do_horario');
+  });
+
   it('números só como identificador válido', () => {
     expect(conferirOnde(onde({ instancias: ['nao-e-id'] })).ok).toBe(false);
     expect(conferirOnde(onde({ instancias: [] })).ok).toBe(true);
@@ -187,6 +214,19 @@ describe('cartão do agente', () => {
   });
 
   it('a frase do passo 6 é a que o dono pediu', () => {
-    expect(IA_AINDA_NAO_ESCOLHIDA).toBe('A IA ainda não foi escolhida');
+    expect(IA_NAO_CONFIGURADA).toBe('IA não configurada');
+  });
+});
+
+describe('passo 6, o que falta para ligar', () => {
+  it('cada bloqueio do banco tem a frase, e um código desconhecido não quebra', () => {
+    expect(fraseDoBloqueio('ia_nao_configurada')).toBe('IA não configurada');
+    expect(fraseDoBloqueio('qualquer')).toBe('Este agente ainda não pode ser ligado.');
+  });
+
+  it('sem número escolhido ainda dá para testar; com qualquer outro bloqueio, não', () => {
+    expect(impedeOTeste([])).toBe(false);
+    expect(impedeOTeste(['sem_numero'])).toBe(false);
+    expect(impedeOTeste(['sem_numero', 'sem_teto'])).toBe(true);
   });
 });

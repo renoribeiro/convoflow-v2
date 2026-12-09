@@ -63,6 +63,7 @@ describe('menu lateral', () => {
     expect(screen.getByRole('link', { name: 'Administração' })).toHaveAttribute('href', '/dashboard/admin');
     expect(screen.getByRole('link', { name: 'Gestão de Usuários' })).toHaveAttribute('href', '/dashboard/admin/users');
     expect(screen.getByRole('link', { name: 'Limites de uso' })).toHaveAttribute('href', '/dashboard/admin/usage-limits');
+    expect(screen.getByRole('link', { name: 'Ajustes de IA' })).toHaveAttribute('href', '/dashboard/admin/ai-agents');
   });
 
   it('em Gestão de Usuários, só ela fica acesa (Administração não)', () => {

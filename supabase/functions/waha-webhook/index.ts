@@ -166,7 +166,9 @@ serve(async (req) => {
       }
       const rawPhone = fromRaw.replace('@c.us', '');
       const phone = DataSanitizer.sanitizePhoneNumber(rawPhone);
-      const content = msg.body || '';
+      // Mídia sem legenda chega sem texto: vira "[Áudio]", "[Imagem]"... (as
+      // mesmas marcas do número oficial) para não se perder. WAHA SKILL.md §4.2.
+      const content = msg.body || (msg.hasMedia === true ? marcaDaMidia(msg) : '');
 
       // V4: opt-out por palavra-chave — apenas mensagens de texto puro.
       // WAHA SKILL.md §4.2: type='chat' indica texto simples.
@@ -277,6 +279,16 @@ serve(async (req) => {
     })
   }
 })
+
+/** "[Áudio]", "[Imagem]", "[Vídeo]", "[Sticker]" ou "[Documento]", pelo tipo que o WAHA manda. */
+function marcaDaMidia(msg: { type?: string; media?: { mimetype?: string } | null }): string {
+  const tipo = `${msg.type ?? ''} ${msg.media?.mimetype ?? ''}`.toLowerCase();
+  if (/sticker/.test(tipo)) return '[Sticker]';
+  if (/audio|ptt|voice/.test(tipo)) return '[Áudio]';
+  if (/image/.test(tipo)) return '[Imagem]';
+  if (/video/.test(tipo)) return '[Vídeo]';
+  return '[Documento]';
+}
 
 /**
  * V4: Opt-out automático por palavra-chave (WAHA).

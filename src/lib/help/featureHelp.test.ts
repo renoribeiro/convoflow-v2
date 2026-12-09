@@ -306,7 +306,7 @@ describe('metadados de acesso das telas', () => {
   });
 
   it('as telas de Admin exigem superadmin', () => {
-    for (const key of ['page:admin', 'page:admin-users', 'page:admin-usage-limits']) {
+    for (const key of ['page:admin', 'page:admin-users', 'page:admin-usage-limits', 'page:admin-ai-agents']) {
       expect(FEATURE_HELP[key]?.minRole, `${key} sem minRole`).toBe('superadmin');
     }
   });

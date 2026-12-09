@@ -8,8 +8,8 @@
  * guarda o original no depósito privado da Loja; apagar o agente também passa
  * por ela, para os arquivos irem junto.
  *
- * Fase 1: nada aqui liga o agente. A coluna `ligado` nem é gravável pelo
- * navegador.
+ * Ligar e desligar passam por agente_ia_ligar, que confere tudo no banco: a
+ * coluna `ligado` não é gravável pelo navegador.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -17,6 +17,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Json, Tables } from '@/integrations/supabase/types';
 import { mensagemDaEdgeFunction } from '@/lib/edgeFunctionError';
 import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
+import { lerSituacao, type SituacaoDoAgente } from '@/lib/agentesIa/situacao';
 import type { DadosFollowup, DadosOnde, DadosQuem } from '@/lib/agentesIa/passos';
 
 export type AgenteIa = Tables<'agentes_ia'>;
@@ -40,6 +41,7 @@ export const CHAVES = {
   agentes: (tenantId: string | null | undefined) => ['agentes-ia', tenantId] as const,
   conhecimento: (agenteId: string | null | undefined) => ['agentes-ia-conhecimento', agenteId] as const,
   numeros: (tenantId: string | null | undefined) => ['agentes-ia-numeros', tenantId] as const,
+  situacao: (agenteId: string | null | undefined) => ['agentes-ia-situacao', agenteId] as const,
   sequencias: (tenantId: string | null | undefined) => ['agentes-ia-sequencias', tenantId] as const,
 };
 
@@ -85,6 +87,8 @@ export function useNumerosDaLoja(tenantId: string | null | undefined, ativo = tr
         .from('whatsapp_instances')
         .select('id, name, phone_number')
         .eq('tenant_id', tenantId as string)
+        // O Agente de IA não responde no Instagram.
+        .or('provider.is.null,provider.neq.instagram')
         .order('name', { ascending: true });
       if (error) throw error;
       return (data ?? []) as NumeroDaLoja[];
@@ -120,12 +124,42 @@ const avisarErro = (titulo: string) => (erro: unknown) => {
 };
 
 /** Lê a resposta da função; erro vira a frase em pt-BR que ela escreveu. */
-async function chamarFuncao<T>(corpo: FormData | Record<string, unknown>, fallback: string): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(FUNCAO, { body: corpo });
+async function chamarFuncao<T>(corpo: FormData | Record<string, unknown>, fallback: string, funcao = FUNCAO): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(funcao, { body: corpo });
   if (error) throw new Error(await mensagemDaEdgeFunction(error, fallback, { soDoServidor: true }));
   const r = data as { ok?: boolean; error?: string } | null;
   if (!r?.ok) throw new Error(r?.error || fallback);
   return data as T;
+}
+
+/** O que falta para o agente ligar. Lida de novo a cada abertura do passo. */
+export function useSituacaoDoAgente(agenteId: string) {
+  return useQuery({
+    queryKey: CHAVES.situacao(agenteId),
+    staleTime: 0,
+    queryFn: async (): Promise<SituacaoDoAgente | null> => {
+      const { data, error } = await supabase.rpc('agente_ia_situacao', { p_agente: agenteId });
+      if (error) throw error;
+      return lerSituacao(data);
+    },
+  });
+}
+
+export interface FalaDoTeste {
+  de: 'cliente' | 'agente';
+  texto: string;
+}
+export type RespostaDoTeste =
+  | { ok: true; acao: 'responder'; texto: string }
+  | { ok: true; acao: 'passar'; motivo: string; frase: string; texto: string; detalhe?: string };
+
+/** A conversa de teste: o mesmo motor da conversa de verdade, sem cliente nenhum. */
+export function useTestarAgente(agenteId: string) {
+  return useMutation({
+    mutationFn: (conversa: FalaDoTeste[]) =>
+      chamarFuncao<RespostaDoTeste>({ agente_id: agenteId, conversa }, 'Não foi possível testar agora. Tente de novo em instantes.', 'agente-ia-teste'),
+    onError: avisarErro('O teste não funcionou'),
+  });
 }
 
 export function useGravarAgentes(tenantId: string | null | undefined) {
@@ -143,7 +177,7 @@ export function useGravarAgentes(tenantId: string | null | undefined) {
       return data;
     },
     onSuccess: () => {
-      toast.success('Agente criado. Ele fica desligado até a IA ser escolhida.');
+      toast.success('Agente criado. Ele nasce desligado.');
       atualizarLista();
     },
     onError: avisarErro('Não foi possível criar o agente'),
@@ -169,12 +203,15 @@ export function useGravarAgentes(tenantId: string | null | undefined) {
           instancias: dados.instancias,
           horario: dados.horario as unknown as NonNullable<Json>,
           passagem: dados.passagem as unknown as NonNullable<Json>,
+          contatos: dados.contatos,
+          site: dados.site,
+          modo_sugestao: dados.modoSugestao,
         })
         .eq('id', id);
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success('Salvo. Vale quando o agente for ligado.');
+      toast.success('Salvo.');
       atualizarLista();
     },
     onError: avisarErro('Não foi possível salvar'),
@@ -189,7 +226,7 @@ export function useGravarAgentes(tenantId: string | null | undefined) {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success('Salvo. Vale quando o agente for ligado.');
+      toast.success('Salvo.');
       atualizarLista();
     },
     onError: avisarErro('Não foi possível salvar'),
@@ -205,7 +242,21 @@ export function useGravarAgentes(tenantId: string | null | undefined) {
     onError: avisarErro('Não foi possível apagar o agente'),
   });
 
-  return { criar, salvarQuem, salvarOnde, salvarFollowup, apagar };
+  const ligar = useMutation({
+    mutationFn: async ({ id, ligado }: { id: string; ligado: boolean }) => {
+      const { error } = await supabase.rpc('agente_ia_ligar', { p_agente: id, p_ligado: ligado });
+      if (error) throw error;
+      return ligado;
+    },
+    onSuccess: (ligado) => {
+      toast.success(ligado ? 'Agente ligado.' : 'Agente desligado. Ele não responde mais ninguém.');
+      atualizarLista();
+    },
+    onError: avisarErro('Não foi possível mudar'),
+    onSettled: (_d, _e, v) => qc.invalidateQueries({ queryKey: CHAVES.situacao(v.id) }),
+  });
+
+  return { criar, salvarQuem, salvarOnde, salvarFollowup, apagar, ligar };
 }
 
 export function useGravarConhecimento(agenteId: string, tenantId: string) {

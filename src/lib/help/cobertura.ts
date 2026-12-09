@@ -80,6 +80,7 @@ const FONTES_DAS_TELAS: Record<string, string[]> = {
   admin: ['src/pages/dashboard/AdminDashboard.tsx', 'src/components/admin/'],
   'admin/users': ['src/pages/dashboard/admin/UsersPage.tsx'],
   'admin/usage-limits': ['src/pages/dashboard/admin/UsageLimitsPage.tsx', 'src/pages/dashboard/admin/LimitesDoTesteCard.tsx'],
+  'admin/ai-agents': ['src/pages/dashboard/admin/AgentesIaAdminPage.tsx'],
   profile: ['src/components/settings/ProfileSettings.tsx'],
   notifications: ['src/pages/Notifications.tsx'],
 };

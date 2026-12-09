@@ -73,6 +73,7 @@ vi.mock('@/pages/Help', padrao('Help'));
 vi.mock('@/pages/dashboard/AdminDashboard', padrao('Admin'));
 vi.mock('@/pages/dashboard/admin/UsersPage', padrao('AdminUsers'));
 vi.mock('@/pages/dashboard/admin/UsageLimitsPage', padrao('AdminUsageLimits'));
+vi.mock('@/pages/dashboard/admin/AgentesIaAdminPage', padrao('AdminAgentesIa'));
 vi.mock('@/pages/dashboard/TeamPage', padrao('Team'));
 vi.mock('@/pages/dashboard/StoreComparison', padrao('StoreComparison'));
 vi.mock('@/pages/WhatsAppNumbers', padrao('WhatsAppNumbers'));
@@ -308,6 +309,7 @@ describe('App.tsx — cada rota do dashboard abre a sua tela', () => {
     ['/dashboard/admin', 'Admin'],
     ['/dashboard/admin/users', 'AdminUsers'],
     ['/dashboard/admin/usage-limits', 'AdminUsageLimits'],
+    ['/dashboard/admin/ai-agents', 'AdminAgentesIa'],
   ])('superadmin: %s abre %s', async (caminho, nome) => {
     estado.papel = 'superadmin';
     abrir(caminho);
@@ -321,6 +323,7 @@ describe('App.tsx — TelaGuard: cargo sem a capacidade da tela', () => {
     ['gerente', '/dashboard/admin', 'Admin'],
     ['gestor', '/dashboard/admin/users', 'AdminUsers'],
     ['atendente', '/dashboard/admin/usage-limits', 'AdminUsageLimits'],
+    ['gerente', '/dashboard/admin/ai-agents', 'AdminAgentesIa'],
     ['atendente', '/dashboard/team', 'Team'],
     ['gestor', '/dashboard/store-comparison', 'StoreComparison'],
     ['atendente', '/dashboard/store-comparison', 'StoreComparison'],

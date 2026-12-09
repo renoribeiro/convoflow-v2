@@ -27,6 +27,7 @@ const CONVERSATION_ID = 'conversa-1';
 
 const panel = vi.hoisted(() => ({ moduleLoaded: false }));
 
+vi.mock('./AgenteIaNaConversa', () => ({ AgenteIaNaConversa: () => null }));
 vi.mock('./EmojiPickerPanel', () => {
   panel.moduleLoaded = true;
   return {

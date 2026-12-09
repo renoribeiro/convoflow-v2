@@ -121,6 +121,8 @@ import { AudioRecorder } from './AudioRecorder';
 import { SendTemplateDialog } from './SendTemplateDialog';
 import { ConversationOwnerControl } from './ConversationOwnerControl';
 import { BotSessionBadge } from './BotSessionBadge';
+import { AgenteIaNaConversa } from './AgenteIaNaConversa';
+import { decidirSugestao } from '@/hooks/useAgenteNaConversa';
 import { insertAtSelection } from './composerInsert';
 import ErrorBoundary from '@/components/ErrorBoundary';
 
@@ -234,6 +236,13 @@ export const ChatWindow = ({
   const celular = useIsMobile();
   const [message, setMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
+  // Sugestão do Agente de IA que a pessoa pôs no campo para mudar ("Editar").
+  // Vale só nesta conversa e até o campo ficar vazio.
+  const [sugestaoNoCampo, setSugestaoNoCampo] = useState<{ conversationId: string; id: string } | null>(null);
+  const sugestaoEmEdicao = sugestaoNoCampo && sugestaoNoCampo.conversationId === conversationId ? sugestaoNoCampo.id : null;
+  useEffect(() => {
+    if (message === '') setSugestaoNoCampo(null);
+  }, [message]);
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   // "Localização", no clipe (lote 6f, B5, decisão D4).
   const [locationOpen, setLocationOpen] = useState(false);
@@ -611,6 +620,7 @@ export const ChatWindow = ({
         metadata: Object.keys(meta).length ? meta : null,
         quoted: extractQuoted(meta),
         source: m.source ?? null,
+        sugestao_ia: !!m.metadata?.agente_ia_sugestao,
         campaign_id: m.campaign_id ?? null,
         campaign_name: m.campaign_id && campaignNames ? (campaignNames[m.campaign_id] ?? null) : null,
         is_from_bot: m.is_from_bot ?? null,
@@ -1036,7 +1046,10 @@ export const ChatWindow = ({
           toast.error(`Falha no upload da mídia: ${err}`);
         }
       } else if (text) {
-        await enviarTexto(text, replyTo?.provider_message_id ?? undefined);
+        // Sugestão editada: marca antes, para o agente saber que a resposta
+        // dele foi usada. Se já não valia, o texto vai como mensagem comum.
+        const usada = sugestaoEmEdicao && (await decidirSugestao(sugestaoEmEdicao, 'enviada').catch(() => false));
+        await enviarTexto(text, replyTo?.provider_message_id ?? undefined, usada ? sugestaoEmEdicao : null);
       }
 
       if (!manterTexto) {
@@ -1067,7 +1080,7 @@ export const ChatWindow = ({
    * do WhatsApp (p/ o webhook avançar entregue/lida) e, se falhou, o motivo,
    * que a bolha mostra embaixo dela.
    */
-  const enviarTexto = async (text: string, quotedMessageId?: string) => {
+  const enviarTexto = async (text: string, quotedMessageId?: string, sugestaoDoAgente?: string | null) => {
     if (!contactId || !tenant?.id || !active) return;
     const pending = await sendMessageMutation.mutateAsync({
       contact_id: contactId,
@@ -1077,6 +1090,9 @@ export const ChatWindow = ({
       message_type: 'text',
       status: 'pending',
       is_from_bot: false,
+      // Resposta escrita pelo Agente de IA e aprovada por quem atende: com a
+      // marca, o banco não entende que uma pessoa assumiu a conversa.
+      ...(sugestaoDoAgente ? { metadata: { agente_ia_sugestao: sugestaoDoAgente } } : {}),
     } as any);
 
     const providerResult = await active.adapter.sendText(phoneOf(contact), text, {
@@ -1714,6 +1730,27 @@ export const ChatWindow = ({
             <AlertCircle className="w-4 h-4" />
             <AlertDescription className="text-xs">{igBlockedReason}</AlertDescription>
           </Alert>
+        )}
+
+        {/* Agente de IA (recurso em piloto): sugestão, passagem e pausar. */}
+        {conversationId && contactId && tenant?.id && !isInstagram && (
+          <AgenteIaNaConversa
+            key={conversationId}
+            conversationId={conversationId}
+            tenantId={(conversation as any)?.tenant_id ?? tenant.id}
+            instanceId={active?.row.id ?? null}
+            semEnvio={bloqueioDoEnvio}
+            emEdicao={sugestaoEmEdicao}
+            onEnviar={(s) => enviarTexto(s.texto, undefined, s.id)}
+            onEditar={(s) => {
+              setMessage(s.texto);
+              setSugestaoNoCampo({ conversationId, id: s.id });
+              requestAnimationFrame(() => {
+                autoGrow();
+                textareaRef.current?.focus();
+              });
+            }}
+          />
         )}
 
         {/* Input. No celular, encostado embaixo e acima da faixa do gesto do

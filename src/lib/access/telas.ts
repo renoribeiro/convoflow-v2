@@ -90,6 +90,7 @@ export const TELAS: readonly Tela[] = [
   // rápida chegava nelas.
   { chave: 'admin/users', nome: 'Gestão de Usuários', grupo: 'admin', modulo: null, capacidade: 'platform.ops' },
   { chave: 'admin/usage-limits', nome: 'Limites de uso', grupo: 'admin', modulo: null, capacidade: 'platform.ops' },
+  { chave: 'admin/ai-agents', nome: 'Ajustes de IA', grupo: 'admin', modulo: null, capacidade: 'platform.ops' },
 
   { chave: 'profile', nome: 'Meu Perfil', grupo: 'fora_do_menu', modulo: null, capacidade: null },
   { chave: 'notifications', nome: 'Notificações', grupo: 'fora_do_menu', modulo: null, capacidade: null },

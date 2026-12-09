@@ -314,6 +314,22 @@ function rpcResponse(name: string, role: MockRole): unknown {
     case 'tenant_access_state': return [{ unlocked: true, source: 'paid' }];
     case 'tenant_team_directory': return [0, 1, 2, 3, 4].map((i) => ({ ...person(i), role: ['gestor', 'atendente', 'atendente', 'atendente', 'gestor'][i] }));
     case 'conversation_rotation_get': return [0, 1, 2].map((i) => ({ profile_id: person(i).id, first_name: person(i).first_name, last_name: person(i).last_name, percent: i === 0 ? 50 : 25, eligible: true, role: 'atendente' }));
+    // Agentes de IA, fase 2 (20261209000002): a IA ainda sem chave, como em produção.
+    case 'agente_ia_situacao': return { ligado: false, bloqueios: ['ia_nao_configurada', 'sem_teto'] };
+    case 'agentes_ia_admin_ler': return {
+      plataforma: { ia_ligada: false, modelo_conversa: 'google/gemini-3.8-flash', modelo_apoio: 'google/gemini-3.5-flash-lite', preco_mensal_centavos: null, cotacao_dolar: 6 },
+      contas: [
+        { id: uid(1, 't'), nome: 'Conta Exemplo', complemento_ligado: true, gasto: 'repassar', lojas: [
+          { id: uid(2, 't'), nome: 'Loja Centro', liberada: true, teto_centavos: null, gasto_mes_centavos: 0, agentes: 1, ligados: 0 },
+          { id: uid(3, 't'), nome: 'Loja Praia', liberada: false, teto_centavos: 5000, gasto_mes_centavos: 1234.5, agentes: 2, ligados: 1 },
+        ] },
+        { id: uid(4, 't'), nome: 'Outra Conta', complemento_ligado: false, gasto: 'absorver', lojas: [] },
+      ],
+    };
+    case 'agentes_ia_admin_gastos': return [
+      { conta_id: uid(1, 't'), conta: 'Conta Exemplo', loja_id: uid(3, 't'), loja: 'Loja Praia', gasto: 'repassar', chamadas: 42, tokens_entrada: 120000, tokens_saida: 8000, custo_centavos: 1234.5 },
+      { conta_id: uid(1, 't'), conta: 'Conta Exemplo', loja_id: uid(2, 't'), loja: 'Loja Centro', gasto: 'absorver', chamadas: 3, tokens_entrada: 900, tokens_saida: 120, custo_centavos: 10 },
+    ];
     case 'loja_message_counts': return [{ tenant_id: IDS.tenant, inbound: 120, outbound: 340, total: 460 }];
     case 'contact_has_conversation': return true;
     case 'loja_response_rule_preview': return [{ unanswered: 3, would_reassign: 1 }];
@@ -382,6 +398,7 @@ function functionResponse(name: string): unknown {
         templates: [0, 1, 2, 3].map((i) => ({ id: uid(i, 'e'), name: `promo_${i}`, status: 'APPROVED', category: 'MARKETING', language: 'pt_BR', waba_id: 'waba-1', waba_name: 'WABA Loja Centro', components: [{ type: 'BODY', text: MESSAGES[i] }] })),
         wabas: [{ id: 'waba-1', name: 'WABA Loja Centro', instance_name: 'Meta Loja Centro' }],
       };
+    case 'agentes-ia-admin': return { ok: true, chave: false };
     case 'stripe-admin':
       return {
         data: [],

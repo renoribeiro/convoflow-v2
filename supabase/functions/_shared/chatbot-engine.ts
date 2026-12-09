@@ -1320,17 +1320,18 @@ function buildOptionsText(prompt: string, options: ShowOptionsOption[]): string 
 /**
  * Envia um texto automático e grava a linha como mensagem de bot
  * (is_from_bot = true): não conta como resposta de pessoa, não para nem
- * reabre o chatbot. `source` diz quem mandou ('chatbot' ou 'aviso_espera').
+ * reabre o chatbot. `source` diz quem mandou ('chatbot', 'aviso_espera' ou
+ * 'agente_ia'). Devolve se o provedor aceitou (o chatbot ignora a resposta).
  */
 export async function sendBotMessage(
   text: string,
   input: EngineInput,
   ctx: EngineContext,
   source = 'chatbot',
-): Promise<void> {
+): Promise<boolean> {
   const { supabase, logger, instance } = ctx;
 
-  if (!text.trim()) return;
+  if (!text.trim()) return false;
 
   // Evolution devolve o que enviamos como evento send.message (o "eco"). Para o
   // eco nunca virar mensagem de pessoa nem aparecer duas vezes, a linha do bot
@@ -1338,10 +1339,10 @@ export async function sendBotMessage(
   // evolution-webhook reconhece o eco por esse id ou, se chegar antes, pela
   // linha do bot com o mesmo texto ainda sem id. Outros provedores: como antes.
   if ((instance.provider ?? 'evolution') === 'evolution') {
-    await sendBotMessageEvolution(text, input, ctx, source);
-    return;
+    return await sendBotMessageEvolution(text, input, ctx, source);
   }
 
+  let saiu = false;
   try {
     // Import provider factory dynamically to keep this file importable in test
     // environments without Deno network access.
@@ -1351,6 +1352,7 @@ export async function sendBotMessage(
     const { ProviderFactory } = await import('./provider-factory.ts');
     const provider = await ProviderFactory.getProvider(instance as Parameters<typeof ProviderFactory.getProvider>[0], supabase as unknown as Parameters<typeof ProviderFactory.getProvider>[1]);
     await provider.sendMessage(input.phone, text);
+    saiu = true;
   } catch (err) {
     logger.error('Failed to send bot message via provider', {
       error: String(err),
@@ -1370,13 +1372,15 @@ export async function sendBotMessage(
         direction: 'outbound',
         message_type: 'text',
         content: text,
-        status: 'sent',
+        // O agente de IA não mostra como enviada a mensagem que não saiu.
+        status: saiu || source !== 'agente_ia' ? 'sent' : 'failed',
         is_from_bot: true,
         source,
       }) as unknown as Promise<void>);
   } catch (err) {
     logger.warn('Failed to persist outbound bot message row', { error: String(err) });
   }
+  return saiu;
 }
 
 async function sendBotMessageEvolution(
@@ -1384,7 +1388,7 @@ async function sendBotMessageEvolution(
   input: EngineInput,
   ctx: EngineContext,
   source: string,
-): Promise<void> {
+): Promise<boolean> {
   const { supabase, logger, instance } = ctx;
 
   let rowId: string | null = null;
@@ -1423,7 +1427,7 @@ async function sendBotMessageEvolution(
     logger.error('Failed to send bot message via provider', { error: String(err) });
   }
 
-  if (!rowId) return;
+  if (!rowId) return sent;
   try {
     const status = sent ? 'sent' : 'failed';
     const { error } = await (supabase
@@ -1437,6 +1441,7 @@ async function sendBotMessageEvolution(
   } catch (err) {
     logger.warn('Failed to update outbound bot message row', { error: String(err) });
   }
+  return sent;
 }
 
 async function updateSession(

@@ -31,6 +31,7 @@ const estado = vi.hoisted(() => ({
   enviadas: [] as Array<Record<string, unknown>>,
 }));
 
+vi.mock('./AgenteIaNaConversa', () => ({ AgenteIaNaConversa: () => null }));
 vi.mock('@/integrations/supabase/client', () => {
   const chain: any = {};
   for (const k of ['select', 'update', 'eq', 'in', 'order', 'limit', 'ilike']) chain[k] = vi.fn(() => chain);

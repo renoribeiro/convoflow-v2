@@ -22,6 +22,7 @@ const CONTACT_ID = 'aaaaaaaa-0000-4000-8000-000000000011';
 const CONVERSATION_ID = 'aaaaaaaa-0000-4000-8000-000000000012';
 
 const toast = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), success: vi.fn(), warning: vi.fn() }));
+vi.mock('./AgenteIaNaConversa', () => ({ AgenteIaNaConversa: () => null }));
 vi.mock('sonner', () => ({ toast }));
 
 // ---- estado ajustável por teste ------------------------------------------------

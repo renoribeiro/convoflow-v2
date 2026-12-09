@@ -1,6 +1,6 @@
 /**
  * Passo 5, "Follow up": se o agente inscreve o cliente numa sequência de
- * follow up da Loja. Fase 1: fica salvo e não vale ainda. O banco confere que
+ * follow up da Loja. Fica salvo e não vale ainda. O banco confere que
  * a sequência é da Loja (gatilho ab_agentes_ia_confere).
  */
 import { useEffect, useState } from 'react';
@@ -49,7 +49,7 @@ export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props)
           </Label>
           <DicaDoCampo
             rotulo="Follow up do agente"
-            texto="O cliente que o agente atender entra na sequência escolhida e recebe as mensagens dela. Só vale com o agente ligado."
+            texto="O cliente que o agente atender entra na sequência escolhida e recebe as mensagens dela. Ainda não funciona: por enquanto fica só salvo."
           />
         </div>
         <Switch id="followup-ligado" checked={ligado} disabled={!podeEditar} onCheckedChange={setLigado} />
@@ -80,7 +80,7 @@ export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props)
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">Fica salvo, mas só começa a valer quando o agente for ligado.</p>
+      <p className="text-sm text-muted-foreground">Fica salvo. O agente ainda não inscreve ninguém sozinho: o ConvoFlow avisa quando começar a valer.</p>
 
       {podeEditar && (
         <div className="flex justify-end">

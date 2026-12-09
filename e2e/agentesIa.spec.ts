@@ -2,7 +2,7 @@ import { test, expect as expectBase, type BrowserContext, type Page, type Route 
 import { installSupabaseMock, IDS, type MockRole } from './support/supabaseMock';
 
 /**
- * Agentes de IA, fase 1 (2026-12-09), no navegador.
+ * Agentes de IA (2026-12-09), no navegador.
  *
  * Chave DESLIGADA (o padrão do backend falso: agentes_ia_liberado não devolve
  * true): o menu não tem "Agentes de IA" e o endereço volta ao Dashboard, sem
@@ -10,8 +10,10 @@ import { installSupabaseMock, IDS, type MockRole } from './support/supabaseMock'
  *
  * Chave LIGADA (agentes_ia_liberado devolve true): o menu tem o item, a página
  * mostra os cartões, "Criar novo agente" abre o painel de passos na mesma
- * página, e o passo "Testar e ligar" diz que a IA ainda não foi escolhida, com
- * o botão Ligar travado. O Atendente vê, sem botão de criar.
+ * página, e o passo "Testar e ligar" diz "IA não configurada", com o botão
+ * Ligar travado. Com tudo certo, testa e liga. O Atendente vê, sem botão de
+ * criar. Em Conversas: a sugestão com um clique, a marca na mensagem gravada e
+ * "Pausar agente nesta conversa".
  *
  * Backend falso (e2e/support/supabaseMock.ts): nada chega ao Supabase.
  *
@@ -43,6 +45,9 @@ const AGENTE = {
   instancias: [IDS.instance],
   horario: { modo: 'sempre' },
   passagem: {},
+  contatos: 'todos',
+  modo_sugestao: true,
+  site: null,
   followup_ligado: false,
   followup_sequencia_id: null,
   criado_por: null,
@@ -130,9 +135,66 @@ test.describe('chave ligada', () => {
     await passos.getByRole('button', { name: /Onde e quando/ }).click();
     await expect(painel.getByText('Fica salvo, mas só começa a valer quando o agente for ligado.')).toBeVisible();
 
+    await expect(painel.getByRole('switch', { name: 'Modo sugestão' })).toBeChecked();
+
     await passos.getByRole('button', { name: /Testar e ligar/ }).click();
-    await expect(page.getByTestId('ia-nao-escolhida')).toContainText('A IA ainda não foi escolhida');
+    await expect(page.getByTestId('ia-nao-configurada')).toContainText('IA não configurada');
+    await expect(page.getByTestId('falta-para-ligar')).toContainText('limite de gasto por mês');
     await expect(page.getByTestId('botao-ligar')).toBeDisabled();
+    await expect(page.getByRole('textbox', { name: 'Mensagem de teste' })).toBeDisabled();
+  });
+
+  test('gestor: muda onde e quando, e salva tudo', async ({ context }) => {
+    const salvos: Array<Record<string, unknown>> = [];
+    const page = await preparar(context, 'gestor', true);
+    await context.route(/\/rest\/v1\/agentes_ia\?/, (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      salvos.push(route.request().postDataJSON());
+      return route.fulfill({ status: 204, headers: CORS });
+    });
+    await page.goto('/dashboard/ai-agents');
+    await page.getByRole('button', { name: /Editar o agente Ana/ }).click();
+    const painel = page.getByTestId('painel-do-agente');
+    await painel.getByRole('button', { name: /Onde e quando/ }).click();
+    await painel.getByRole('switch', { name: 'Modo sugestão' }).click();
+    await painel.getByRole('radio', { name: /Só dentro do horário/ }).click();
+    await painel.getByRole('radio', { name: /Só contatos novos/ }).click();
+    const site = painel.getByRole('textbox', { name: /Site da Loja/ });
+    await site.fill('meu site');
+    await painel.getByRole('button', { name: /^Salvar$/ }).click();
+    await expect(painel.getByText('Escreva só o endereço do site, como exemplo.com.br.')).toBeVisible();
+    await site.fill('https://www.exemplo.com.br/loja');
+    await painel.getByRole('button', { name: /^Salvar$/ }).click();
+    await expect.poll(() => salvos.length).toBe(1);
+    expect(salvos[0]).toMatchObject({ contatos: 'novos', site: 'exemplo.com.br', modo_sugestao: false, horario: { modo: 'dentro_do_horario' } });
+    expect(salvos[0]).not.toHaveProperty('ligado');
+  });
+
+  test('gestor: com tudo certo, conversa com o agente e liga', async ({ context }) => {
+    const page = await preparar(context, 'gestor', true);
+    const chamadas: unknown[] = [];
+    await context.route(/\/rpc\/agente_ia_situacao/, (route) =>
+      route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: CORS }) : json(route, { ligado: false, bloqueios: [] }),
+    );
+    await context.route(/\/rpc\/agente_ia_ligar/, (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+      chamadas.push(route.request().postDataJSON());
+      return json(route, true);
+    });
+    await context.route(/\/functions\/v1\/agente-ia-teste/, (route) =>
+      route.request().method() === 'OPTIONS'
+        ? route.fulfill({ status: 204, headers: CORS })
+        : json(route, { ok: true, acao: 'passar', motivo: 'pagamento', frase: 'O cliente falou de pagamento', texto: 'Vou chamar a equipe.' }),
+    );
+    await page.goto('/dashboard/ai-agents');
+    await page.getByRole('button', { name: /Editar o agente Ana/ }).click();
+    await page.getByTestId('painel-do-agente').getByRole('button', { name: /Testar e ligar/ }).click();
+    await page.getByRole('textbox', { name: 'Mensagem de teste' }).fill('Manda o pix');
+    await page.getByRole('button', { name: 'Enviar mensagem de teste' }).click();
+    await expect(page.getByTestId('falas-do-teste')).toContainText('Aqui ele passa a conversa para a equipe. O cliente falou de pagamento.');
+    await page.getByTestId('botao-ligar').click();
+    await expect(page.getByText('Agente ligado.')).toBeVisible();
+    expect(chamadas).toEqual([{ p_agente: AGENTE.id, p_ligado: true }]);
   });
 
   test('atendente: vê os agentes, sem criar nem salvar', async ({ context }) => {
@@ -164,4 +226,164 @@ test.describe('celular', () => {
       expect(sobra, String(nome)).toBeLessThanOrEqual(0);
     }
   });
+});
+
+// ----------------------------------------------------------------- Conversas
+
+const CONTATO = 'cccccccc-0000-4000-8000-000000000000';
+const SUGESTAO = { id: 'aaaaaaaa-0000-4000-8000-000000000321', texto: 'Abrimos sábado, das 9h às 13h.', tipo: 'resposta' };
+
+async function abrirConversa(context: BrowserContext, liberada: boolean, viewport = { width: 1280, height: 900 }) {
+  await installSupabaseMock(context, 'atendente', { agentesIa: liberada });
+  const visto = { gravadas: [] as Array<Record<string, unknown>>, decisoes: [] as unknown[], pausas: [] as unknown[], consultas: 0, pendente: true };
+  const rota = (padrao: RegExp, responder: (route: Route) => unknown) =>
+    context.route(padrao, (route) => (route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: CORS }) : responder(route)));
+
+  await rota(/\/rest\/v1\/agentes_ia(\?|$)/, (r) => {
+    visto.consultas += 1;
+    return json(r, [{ ...AGENTE, ligado: true }]);
+  });
+  await rota(/\/rest\/v1\/agentes_ia_conversas/, (r) => {
+    visto.consultas += 1;
+    return json(r, { estado: 'com_pessoa', motivo: 'reclamacao', resumo: 'O cliente recebeu a peça errada e quer trocar.', pausado: false });
+  });
+  await rota(/\/rest\/v1\/agentes_ia_sugestoes/, (r) => {
+    if (r.request().method() === 'PATCH') {
+      visto.decisoes.push(r.request().postDataJSON());
+      visto.pendente = false;
+      return json(r, [{ id: SUGESTAO.id }]);
+    }
+    visto.consultas += 1;
+    return visto.pendente ? json(r, SUGESTAO) : route406(r);
+  });
+  await rota(/\/rpc\/agente_ia_pausar/, (r) => {
+    visto.pausas.push(r.request().postDataJSON());
+    return json(r, true);
+  });
+  await rota(/\/functions\/v1\/whatsapp-send-message/, (r) => json(r, { ok: true, messageId: 'wamid.E2E' }));
+  await context.route(/\/rest\/v1\/messages(\?|$)/, (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    const corpo = r.request().postDataJSON() as Record<string, unknown>;
+    visto.gravadas.push(corpo);
+    return json(r, { id: 'eeeeeeee-0000-4000-8000-0000000000f2', created_at: agora, ...corpo });
+  });
+  const page = await context.newPage();
+  await page.setViewportSize(viewport);
+  await page.goto(`/dashboard/conversations?contact=${CONTATO}`);
+  await expect(page.locator('[data-rodape-fixo]').first()).toBeVisible();
+  return { page, visto };
+}
+
+/** PostgREST: maybeSingle sem linha nenhuma. */
+const route406 = (route: Route) =>
+  route.fulfill({
+    status: 406,
+    headers: { ...CORS, 'content-type': 'application/json' },
+    body: JSON.stringify({ code: 'PGRST116', details: 'The result contains 0 rows', hint: null, message: 'no rows' }),
+  });
+
+test.describe('na conversa', () => {
+  test('Loja sem liberação: nada do agente, e nenhuma consulta sai', async ({ context }) => {
+    const { page, visto } = await abrirConversa(context, false);
+    await expect(page.getByTestId('faixa-do-agente')).toHaveCount(0);
+    expect(visto.consultas).toBe(0);
+  });
+
+  test('a sugestão sai com um clique, com a marca do agente, e some', async ({ context }) => {
+    const { page, visto } = await abrirConversa(context, true);
+    const faixa = page.getByTestId('faixa-do-agente');
+    await expect(faixa.getByTestId('passagem-do-agente')).toContainText('O cliente reclamou');
+    await expect(faixa.getByTestId('sugestao-do-agente')).toContainText(SUGESTAO.texto);
+    await faixa.getByRole('button', { name: 'Enviar' }).click();
+    await expect.poll(() => visto.gravadas.length).toBe(1);
+    expect(visto.decisoes).toEqual([{ estado: 'enviada' }]);
+    expect(visto.gravadas[0]).toMatchObject({ content: SUGESTAO.texto, is_from_bot: false, metadata: { agente_ia_sugestao: SUGESTAO.id } });
+    await expect(faixa.getByTestId('sugestao-do-agente')).toHaveCount(0);
+  });
+
+  test('editar põe o texto no campo; apagar tudo devolve a sugestão', async ({ context }) => {
+    const { page, visto } = await abrirConversa(context, true);
+    const faixa = page.getByTestId('faixa-do-agente');
+    await faixa.getByRole('button', { name: 'Editar' }).click();
+    const campo = page.locator('[data-rodape-fixo] textarea').first();
+    await expect(campo).toHaveValue(SUGESTAO.texto);
+    await expect(faixa.getByTestId('sugestao-do-agente')).toHaveCount(0);
+    await campo.fill('');
+    await expect(faixa.getByTestId('sugestao-do-agente')).toBeVisible();
+    await faixa.getByRole('button', { name: 'Editar' }).click();
+    await campo.fill('Sábado abrimos das 9h às 13h!');
+    await campo.press('Enter');
+    await expect.poll(() => visto.gravadas.length).toBe(1);
+    expect(visto.gravadas[0]).toMatchObject({ content: 'Sábado abrimos das 9h às 13h!', metadata: { agente_ia_sugestao: SUGESTAO.id } });
+  });
+
+  test('celular: a faixa cabe, sem rolagem lateral, e o agente volta com "Retomar agente"', async ({ context }) => {
+    const { page, visto } = await abrirConversa(context, true, { width: 375, height: 812 });
+    const faixa = page.getByTestId('faixa-do-agente');
+    await expect(faixa).toBeVisible();
+    const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(sobra).toBeLessThanOrEqual(0);
+    await faixa.getByRole('button', { name: 'Retomar agente' }).click();
+    await expect.poll(() => visto.pausas.length).toBe(1);
+    expect(visto.pausas[0]).toMatchObject({ p_pausar: false });
+  });
+});
+
+// ------------------------------------------------------------ administração
+
+test.describe('Admin › Ajustes de IA', () => {
+  for (const largura of [1440, 375]) {
+    test(`superadmin: sem chave a IA não liga; complemento, repasse e limite (${largura} px)`, async ({ context }) => {
+      await installSupabaseMock(context, 'superadmin');
+      const salvos: Array<[string, unknown]> = [];
+      await context.route(/\/rpc\/agentes_ia_admin_salvar_(\w+)/, (route) => {
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+        salvos.push([/agentes_ia_admin_salvar_(\w+)/.exec(route.request().url())?.[1] ?? '', route.request().postDataJSON()]);
+        return route.fulfill({ status: 204, headers: CORS });
+      });
+      const page = await context.newPage();
+      await page.setViewportSize({ width: largura, height: 900 });
+      await page.goto('/dashboard/admin/ai-agents');
+
+      await expect(page.getByTestId('ia-nao-configurada')).toContainText('IA não configurada');
+      await expect(page.getByTestId('ligar-a-ia')).toBeDisabled();
+
+      await page.getByRole('combobox', { name: 'Modelo das conversas' }).click();
+      await page.getByRole('option', { name: /Claude Sonnet/ }).click();
+      await page.getByRole('textbox', { name: 'Preço do complemento por mês (R$)' }).fill('97,00');
+      await page.getByRole('button', { name: 'Salvar ajustes' }).click();
+      await expect.poll(() => salvos.length).toBe(1);
+
+      const conta = page.getByTestId('conta-da-ia').first();
+      await conta.getByRole('combobox', { name: 'Gasto com a IA da Conta Conta Exemplo' }).click();
+      await page.getByRole('option', { name: 'Absorver o gasto' }).click();
+      await expect.poll(() => salvos.length).toBe(2);
+
+      await conta.getByRole('textbox', { name: 'Limite de gasto por mês da Loja Loja Centro' }).fill('50');
+      await conta.getByRole('button', { name: 'Salvar o limite da Loja Loja Centro' }).click();
+      await expect.poll(() => salvos.length).toBe(3);
+
+      expect(salvos[0]).toEqual([
+        'plataforma',
+        { p_dados: { modelo_conversa: 'anthropic/claude-sonnet-5.5', modelo_apoio: 'google/gemini-3.5-flash-lite', preco_mensal_centavos: 9700, cotacao_dolar: 6 } },
+      ]);
+      expect(salvos[1]).toEqual(['conta', expect.objectContaining({ p_complemento: true, p_gasto: 'absorver' })]);
+      expect(salvos[2]).toEqual(['loja', expect.objectContaining({ p_liberada: true, p_teto_centavos: 5000 })]);
+
+      const gasto = page.getByTestId('quadro-do-gasto');
+      await expect(gasto).toContainText('Para repassar aos clientes');
+      await expect(gasto).toContainText('Loja Praia');
+      const sobra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(sobra).toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const papel of ['gerente', 'gestor', 'atendente'] as MockRole[]) {
+    test(`${papel} não abre os ajustes`, async ({ context }) => {
+      await installSupabaseMock(context, papel);
+      const page = await context.newPage();
+      await page.goto('/dashboard/admin/ai-agents');
+      await expect(page.getByTestId('sem-acesso')).toBeVisible();
+    });
+  }
 });

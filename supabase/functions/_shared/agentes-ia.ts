@@ -24,5 +24,21 @@ export {
   TETO_PADRAO_CENTAVOS,
   MENSAGEM_AO_SEGURAR,
   instrucoesDeSeguranca,
-  conferirResposta,
 } from '../../../src/lib/agentesIa/regrasDeSeguranca.ts';
+export {
+  conferirResposta,
+  dominioDe,
+  semAcento,
+  type BaseDaConferencia,
+  type ResultadoDaConferencia,
+} from '../../../src/lib/agentesIa/conferencia.ts';
+export {
+  MODELOS,
+  MODELO_PADRAO_DA_CONVERSA,
+  MODELO_PADRAO_DE_APOIO,
+  custoEmDolar,
+  modeloPorId,
+  modelosPara,
+  type UsoDoModelo,
+} from '../../../src/lib/agentesIa/modelos.ts';
+export { MOTIVOS_DA_PASSAGEM, fraseDoMotivo, type MotivoDaPassagem } from '../../../src/lib/agentesIa/motivos.ts';

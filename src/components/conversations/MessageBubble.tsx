@@ -9,6 +9,7 @@ import {
 import {
   AlertCircle,
   Bot,
+  BrainCircuit,
   Download,
   ExternalLink,
   FileText,
@@ -72,6 +73,8 @@ export type RenderableMessage = {
   } | null;
   /** Identifies the send origin: 'campaign', 'chatbot', or null for manual. */
   source?: string | null;
+  /** Escrita pelo Agente de IA e enviada por quem atende (modo sugestão). */
+  sugestao_ia?: boolean;
   /** When source === 'campaign', this links to mass_message_campaigns.id. */
   campaign_id?: string | null;
   /** Resolved campaign name — optionally injected by the parent. */
@@ -347,6 +350,16 @@ function OriginBadge({ message }: { message: RenderableMessage }) {
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-sm font-medium bg-accent/15 text-accent">
         <Megaphone className="w-3 h-3" />
         {label}
+      </span>
+    );
+  }
+
+  // Agente de IA: respondeu sozinho, ou escreveu e uma pessoa enviou.
+  if (source === 'agente_ia' || message.sugestao_ia) {
+    return (
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-sm font-medium bg-primary/20 text-primary-foreground">
+        <BrainCircuit className="w-3 h-3" />
+        {message.sugestao_ia ? 'Sugestão do Agente de IA' : 'Agente de IA'}
       </span>
     );
   }

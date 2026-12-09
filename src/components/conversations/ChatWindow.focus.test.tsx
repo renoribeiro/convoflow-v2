@@ -48,6 +48,7 @@ const conversation = {
   contacts: { id: CONTACT_ID, name: 'Helena Duarte', phone: '5511999998888', contact_tags: [] },
 };
 
+vi.mock('./AgenteIaNaConversa', () => ({ AgenteIaNaConversa: () => null }));
 vi.mock('@/contexts/TenantContext', () => ({
   useTenant: () => ({ tenant: { id: TENANT_ID, name: 'Loja Teste' } }),
 }));

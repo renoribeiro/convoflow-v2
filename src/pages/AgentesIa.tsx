@@ -1,9 +1,9 @@
 /**
- * Agentes de IA (/dashboard/ai-agents), fase 1 (2026-12-09).
+ * Agentes de IA (/dashboard/ai-agents), desde 2026-12-09.
  *
  * Os cartões dos agentes da Loja e o painel de passos para criar e editar,
- * tudo nesta página. Nenhuma IA foi escolhida ainda: o agente é montado e
- * salvo, mas não liga e não responde ninguém.
+ * tudo nesta página. Sem a IA ligada pelo administrador (Admin › Agentes de
+ * IA) o agente é montado e salvo, mas não liga e não responde ninguém.
  *
  * Escondida até o piloto (registro de telas, `liberacao: 'agentes_ia'`):
  * aparece só para o superadmin e para a Loja liberada em agentes_ia_lojas.
@@ -22,7 +22,6 @@ import { PainelDoAgente } from '@/components/agentesIa/PainelDoAgente';
 import { useCan, useTenant } from '@/contexts/TenantContext';
 import { useAgentesDaLoja, useNumerosDaLoja } from '@/hooks/useAgentesIa';
 import { useAgentesIaLiberado } from '@/hooks/useAgentesIaLiberado';
-import { IA_AINDA_NAO_ESCOLHIDA } from '@/lib/agentesIa/passos';
 
 /** null = painel fechado; 'novo' = criando; senão, o id do agente aberto. */
 type Aberto = null | 'novo' | string;
@@ -95,7 +94,7 @@ const AgentesIa = () => {
         title="Nenhum Agente de IA ainda"
         description={
           podeEditar
-            ? 'Monte o primeiro: diga quem ele é e o que ele sabe. Ele fica desligado até a IA ser escolhida.'
+            ? 'Monte o primeiro: diga quem ele é e o que ele sabe. Ele nasce desligado.'
             : 'O Gestor da Loja ainda não montou nenhum Agente de IA.'
         }
         action={podeEditar ? { label: 'Criar novo agente', onClick: () => setAberto('novo') } : undefined}
@@ -123,9 +122,10 @@ const AgentesIa = () => {
       {liberadaNaLoja && (
         <Alert>
           <BrainCircuit className="h-4 w-4" aria-hidden="true" />
-          <AlertTitle>Em preparação</AlertTitle>
+          <AlertTitle>Em teste</AlertTitle>
           <AlertDescription>
-            {IA_AINDA_NAO_ESCOLHIDA}. Você já pode montar os agentes e ensinar o que eles precisam saber. Nenhum deles responde clientes por enquanto.
+            Monte o agente, ensine o que ele precisa saber e converse com ele no passo "Testar e ligar". Ele só responde clientes
+            depois de ligado.
           </AlertDescription>
         </Alert>
       )}

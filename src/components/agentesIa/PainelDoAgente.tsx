@@ -159,7 +159,7 @@ export function PainelDoAgente({ tenantId, nomeDaLoja, agente, podeEditar, onFec
             onSalvar={(dados) => salvarFollowup.mutate({ id: agente.id, dados })}
           />
         )}
-        {atual === 'testar' && agente && <PassoTestar nome={agente.nome} />}
+        {atual === 'testar' && agente && <PassoTestar agente={agente} podeEditar={podeEditar} />}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
           <div>

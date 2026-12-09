@@ -88,6 +88,7 @@ const mensagens = [
   },
 ];
 
+vi.mock('./AgenteIaNaConversa', () => ({ AgenteIaNaConversa: () => null }));
 vi.mock('@/contexts/TenantContext', () => ({
   useTenant: () => ({ tenant: { id: TENANT_ID, name: 'Conta Teste' } }),
 }));

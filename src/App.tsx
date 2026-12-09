@@ -65,6 +65,7 @@ const Help = React.lazy(TELAS_DO_PAINEL.help);
 const AdminDashboard = React.lazy(TELAS_DO_PAINEL.admin);
 const UsersPage = React.lazy(() => import("./pages/dashboard/admin/UsersPage"));
 const UsageLimitsPage = React.lazy(() => import("./pages/dashboard/admin/UsageLimitsPage"));
+const AgentesIaAdminPage = React.lazy(() => import("./pages/dashboard/admin/AgentesIaAdminPage"));
 const TeamPage = React.lazy(TELAS_DO_PAINEL.team);
 const StoreComparison = React.lazy(TELAS_DO_PAINEL['store-comparison']);
 const WhatsAppNumbers = React.lazy(TELAS_DO_PAINEL['whatsapp-numbers']);
@@ -299,6 +300,13 @@ const App = () => (
                   <TelaGuard chave="admin/usage-limits">
                     <Suspense fallback={<PageLoadingSkeleton />}>
                       <UsageLimitsPage />
+                    </Suspense>
+                  </TelaGuard>
+                } />
+                <Route path="admin/ai-agents" element={
+                  <TelaGuard chave="admin/ai-agents">
+                    <Suspense fallback={<PageLoadingSkeleton />}>
+                      <AgentesIaAdminPage />
                     </Suspense>
                   </TelaGuard>
                 } />

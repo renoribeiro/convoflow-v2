@@ -23,6 +23,7 @@ const adapter = {
   getProfilePicture: vi.fn(() => Promise.resolve(null)),
 };
 
+vi.mock('./AgenteIaNaConversa', () => ({ AgenteIaNaConversa: () => null }));
 vi.mock('@/contexts/TenantContext', () => ({
   useTenant: () => ({ tenant: { id: 'tenant-1', name: 'Loja Teste' } }),
 }));

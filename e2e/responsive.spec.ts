@@ -122,6 +122,7 @@ const SCREENS: Screen[] = [
   { name: 'Admin/settings', path: '/dashboard/admin', roles: ['superadmin'], tab: 'Configurações' },
   { name: 'Admin/UsersPage', path: '/dashboard/admin/users', roles: ['superadmin'] },
   { name: 'Admin/UsageLimits', path: '/dashboard/admin/usage-limits', roles: ['superadmin'] },
+  { name: 'Admin/AgentesIa', path: '/dashboard/admin/ai-agents', roles: ['superadmin'] },
 ];
 
 interface Violation { width: number; kind: string; detail: string }

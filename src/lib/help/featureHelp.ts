@@ -1076,19 +1076,23 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
   'page:ai-agents': {
     title: 'Agentes de IA',
     whatItDoes:
-      'Um Agente de IA é um assistente virtual que responde os clientes da Loja no WhatsApp com o que você ensinar a ele. Não confunda com o Atendente, que é uma pessoa da equipe. Por enquanto você monta e salva os agentes, mas nenhum deles responde: a IA ainda não foi escolhida.',
+      'Um Agente de IA é um assistente virtual que responde os clientes da Loja no WhatsApp com o que você ensinar a ele. Não confunda com o Atendente, que é uma pessoa da equipe. Ele nasce em modo sugestão: escreve a resposta em Conversas e a equipe envia com um clique. Você decide quando ele passa a responder sozinho.',
     howToConfigure: [
       'Escolha a Loja no topo da tela. Cada agente é de uma Loja.',
       'Clique em "Criar novo agente" e preencha o passo 1, "Quem é". O agente nasce desligado.',
       'Siga os passos: o que ele sabe, onde e quando responde, e o follow up. Cada passo tem o próprio botão "Salvar".',
-      'No passo 6, "Testar e ligar", confira as regras que todo agente segue. O teste e o botão "Ligar" chegam quando a IA for escolhida.',
+      'No passo 6, "Testar e ligar", converse com o agente como se fosse um cliente. Gostou? Clique em "Ligar". Se faltar algo, a tela diz o quê.',
+      'Com ele ligado, abra uma conversa: a faixa "Agente de IA", acima do campo de mensagem, mostra a resposta sugerida e o botão "Pausar agente nesta conversa".',
     ],
     example:
       'Crie a "Ana", de atendimento, com tom amigável. Cole o horário e os serviços da Loja e envie o PDF da tabela de preços. Marque o número principal e deixe pronta a passagem para a equipe quando o cliente pedir uma pessoa.',
     tips: [
-      'Gerente e Gestor criam, mudam e apagam agentes. O Atendente vê como estão, sem mudar nada.',
+      'Gerente e Gestor criam, mudam, ligam e apagam agentes. O Atendente vê como estão, envia as sugestões e pausa o agente na conversa.',
+      'O agente para sozinho quando uma pessoa da equipe escreve na conversa, e nunca entra enquanto um chatbot está atendendo. Enviar uma sugestão dele não conta como escrever.',
+      'Depois que a equipe assume, ele fica fora por 12 horas sem mensagem da equipe, ou até alguém clicar em "Retomar agente".',
+      'Ele responde no WhatsApp, por qualquer tipo de número. No Instagram, não.',
       'Como Gerente, escolha a Loja no seletor do topo antes: na visão da Conta a página pede uma Loja.',
-      'Os Agentes de IA estão em teste e aparecem só nas Lojas liberadas pelo ConvoFlow.',
+      'Os Agentes de IA são um complemento pago, estão em teste e aparecem só nas Lojas liberadas pelo ConvoFlow.',
       'Apagar um agente apaga tudo o que ele sabe, inclusive os arquivos enviados, e não dá para desfazer.',
     ],
     category: 'tela',
@@ -1146,16 +1150,20 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
   'page:ai-agents-onde': {
     title: 'Agentes de IA › Onde e quando',
     whatItDoes:
-      'Diz em quais números da Loja o agente responde, em que horário e quando ele passa a conversa para uma pessoa da equipe. Fica salvo e só começa a valer quando o agente for ligado.',
+      'Diz como o agente responde (sugerindo ou sozinho), em quais números da Loja, em que horário, para quem, e quando ele passa a conversa para uma pessoa da equipe. Com o agente ligado, o que você salvar vale na hora.',
     howToConfigure: [
+      'Deixe "Modo sugestão" ligado enquanto estiver conhecendo o agente: ele escreve e a equipe envia. Desligue para ele responder o cliente sozinho.',
       'Marque os números em que ele responde. Sem número marcado ele não responde em lugar nenhum.',
-      'Escolha quando: a qualquer hora, só fora do horário de atendimento da Loja, ou em dias e horas que você marcar.',
-      'Diga quando ele passa para a equipe: quando o cliente pede uma pessoa, quando escreve uma das palavras da lista, ou depois de um número de mensagens.',
+      'Escolha quando: a qualquer hora, só fora ou só dentro do horário de atendimento da Loja, ou em dias e horas que você marcar. Depois escolha para quem: todos os contatos ou só os novos.',
+      'Se quiser que ele mande links, escreva o site da Loja. Ele só manda link desse site.',
+      'Veja os motivos em que ele sempre passa a conversa. Se quiser, acrescente palavras da Loja e um número de mensagens.',
       'Ajuste a mensagem que o cliente recebe ao passar e clique em "Salvar".',
     ],
     tips: [
-      'Na dúvida o agente sempre passa a conversa, mesmo sem nenhuma regra marcada aqui.',
-      '"Só fora do horário de atendimento" segue o horário de Configurações › Horário de atendimento.',
+      'Na dúvida o agente sempre passa a conversa. Quem recebe o aviso no sino é o Atendente da conversa ou, sem ele, o Gestor da Loja.',
+      'Os modos por horário seguem Configurações › Horário de atendimento. Com a Loja fechada, a mensagem de passagem diz quando a equipe volta.',
+      '"Só contatos novos" vale para quem escreve para a Loja pela primeira vez.',
+      'No número da API Oficial ele só responde dentro das 24 horas da última mensagem do cliente.',
     ],
     category: 'tela',
     area: 'Marketing',
@@ -1165,7 +1173,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
   'page:ai-agents-followup': {
     title: 'Agentes de IA › Follow up',
     whatItDoes:
-      'Liga o follow up do agente: o cliente que ele atender entra numa sequência de follow up da Loja e recebe as mensagens dela. Fica salvo e só começa a valer quando o agente for ligado.',
+      'Liga o follow up do agente: o cliente que ele atender entra numa sequência de follow up da Loja e recebe as mensagens dela. Por enquanto fica só salvo: o agente ainda não inscreve ninguém sozinho.',
     howToConfigure: [
       'Ligue "Inscrever o cliente numa sequência de follow up".',
       'Escolha a sequência. A lista mostra as sequências da tela Follow ups desta Loja.',
@@ -1180,15 +1188,17 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
   'page:ai-agents-testar': {
     title: 'Agentes de IA › Testar e ligar',
     whatItDoes:
-      'Aqui você vai conversar com o agente como se fosse um cliente e, quando estiver bom, ligar. Por enquanto a IA ainda não foi escolhida: o teste e o botão "Ligar" ficam desligados, e tudo o que você preencheu fica salvo.',
+      'Aqui você conversa com o agente como se fosse um cliente e, quando estiver bom, liga. O teste usa a mesma inteligência e as mesmas regras da conversa de verdade, e nada chega aos clientes. Com "IA não configurada", o teste e o botão "Ligar" ficam travados e tudo o que você preencheu continua salvo.',
     howToConfigure: [
-      'Confira as regras que todo Agente de IA segue, sempre.',
-      'Quando a IA for escolhida, escreva no teste como se fosse um cliente e veja as respostas.',
-      'Com tudo certo, clique em "Ligar".',
+      'Escreva no teste como se fosse um cliente e veja a resposta. Quando ele fosse passar a conversa para a equipe, a tela diz o motivo.',
+      'Teste também o que ele não deve fazer: peça desconto, PIX ou uma pessoa.',
+      'Veja a lista "O que falta para ligar" e resolva cada item.',
+      'Com tudo certo, clique em "Ligar". Para parar, volte aqui e clique em "Desligar".',
     ],
     tips: [
-      'Regras fixas: se apresenta como assistente virtual, nunca envia link de pagamento, PIX ou boleto, nunca promete desconto ou prazo fora do que sabe, e na dúvida passa para uma pessoa.',
-      'Cada Loja vai ter um teto de gasto por mês. Chegou no teto, o agente para e a conversa vai para a equipe.',
+      'Regras fixas: se apresenta como assistente virtual, nunca envia link de pagamento, PIX ou boleto, só manda link do site da Loja, nunca promete preço, desconto ou prazo fora do que sabe, e na dúvida passa para uma pessoa. O ConvoFlow confere cada resposta antes de ela sair.',
+      'Cada Loja tem um limite de gasto por mês, definido pelo ConvoFlow. Chegou no limite, o agente para e a conversa vai para a equipe.',
+      'A conversa de teste também entra no gasto do mês.',
     ],
     category: 'tela',
     area: 'Marketing',
@@ -1888,6 +1898,30 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Cadastros por hora e por dia somam os cadastros do site inteiro, de qualquer pessoa. Passou, o visitante lê que muitos cadastros estão chegando e tenta mais tarde. Se o servidor não conseguir contar, o cadastro é recusado: falha fechada.',
       'O Superadmin e a Conta liberada à mão nunca são limitados.',
       'Os limites que valem para a Conta paga também não moram aqui: as 5 Lojas do plano (mais as contratadas em Assinatura) e as vagas de Atendente de cada Loja (2, mais as extras em Faturamento › Atendentes). As linhas de "equipe" da tabela de baixo não mudam nenhum dos dois.',
+    ],
+    category: 'tela',
+    area: 'Admin',
+  },
+  'page:admin-ai-agents': {
+    minRole: 'superadmin',
+    title: 'Ajustes de IA',
+    whatItDoes:
+      'Liga e desliga a IA dos Agentes de IA no sistema inteiro, escolhe o modelo, decide quais Contas e Lojas usam, e mostra quanto está custando. Um agente só responde quando tudo está certo: IA ligada, complemento da Conta ligado, Loja liberada e Loja com limite de gasto.',
+    howToConfigure: [
+      'No quadro "A IA", escolha o modelo das conversas e o modelo das tarefas de apoio, Gemini ou Claude, e clique em "Salvar ajustes".',
+      'Clique em "Ligar a IA". O ConvoFlow testa os dois modelos antes; sem a chave do Vercel no servidor aparece "IA não configurada" e o botão fica travado.',
+      'Em "Contas e Lojas", ligue o complemento da Conta e escolha "Repassar o gasto" ou "Absorver o gasto".',
+      'Na Loja, escreva o limite de gasto por mês, clique em "Salvar limite" e ligue "Loja liberada".',
+      'Em "Gasto por mês", veja quanto cada Loja gastou e quanto é para repassar aos clientes.',
+    ],
+    example:
+      'A Conta piloto entra com o complemento ligado, "Absorver o gasto", e uma Loja liberada com limite de 50 reais por mês. No fim do mês você vê quanto ela gastou e decide o preço.',
+    tips: [
+      'Loja liberada passa a ver a tela Agentes de IA no menu. As outras não veem nada.',
+      'Sem limite, o agente da Loja não liga. Tirar o limite ou a liberação desliga os agentes dela na hora.',
+      'Trocar o modelo com a IA ligada testa o modelo novo na hora. Se ele não responder, a IA fica desligada até você escolher outro.',
+      'O gasto é uma estimativa em reais, pelo preço de cada modelo e pela cotação do dólar que está na tela. O valor exato está no painel do Vercel.',
+      'O preço do complemento fica só registrado por enquanto: nada é cobrado sozinho.',
     ],
     category: 'tela',
     area: 'Admin',

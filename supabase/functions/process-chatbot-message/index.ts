@@ -29,6 +29,41 @@ import {
   WhatsAppInstanceLike,
 } from '../_shared/chatbot-engine.ts';
 
+/**
+ * Entrega a mensagem ao Agente de IA (função agente-ia), se a Loja tem um
+ * ligado neste número. Sem a chave da IA, sai na primeira linha. Um erro aqui
+ * nunca atrapalha o chatbot.
+ */
+async function chamarAgenteDeIA(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  alvo: { tenant_id: string; whatsapp_instance_id: string; contact_id: string; phone: string },
+  segredo: string,
+  logger: ReturnType<typeof createLogger>,
+): Promise<void> {
+  if (!(Deno.env.get('AI_GATEWAY_API_KEY') ?? '').trim()) return;
+  try {
+    const { data } = await supabase
+      .from('agentes_ia')
+      .select('id')
+      .eq('tenant_id', alvo.tenant_id)
+      .eq('ligado', true)
+      .contains('instancias', [alvo.whatsapp_instance_id])
+      .limit(1);
+    if (!data?.length) return;
+    const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/agente-ia`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-internal-secret': segredo },
+      body: JSON.stringify(alvo),
+      signal: AbortSignal.timeout(10_000),
+    });
+    await r.body?.cancel();
+    if (!r.ok) logger.warn('agente-ia recusou', { status: r.status });
+  } catch (err) {
+    logger.warn('agente-ia não respondeu', { error: String(err) });
+  }
+}
+
 serve(async (req) => {
   const logger = createLogger(req);
 
@@ -165,6 +200,11 @@ serve(async (req) => {
     });
 
     logger.info('Chatbot engine result', result);
+
+    // A mensagem não era de chatbot nenhum: pode ser do Agente de IA.
+    if (!result.acted) {
+      await chamarAgenteDeIA(supabase, { tenant_id, whatsapp_instance_id, contact_id, phone }, engineSecret, logger);
+    }
 
     return new Response(JSON.stringify({ success: true, ...result }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

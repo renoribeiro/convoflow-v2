@@ -11,6 +11,7 @@ import {
   Bell,
   Bot,
   BrainCircuit,
+  BrainCog,
   CalendarClock,
   CircleUser,
   FileBarChart,
@@ -54,6 +55,7 @@ export const ICONES_DAS_TELAS: Readonly<Record<string, LucideIcon>> = {
   admin: ShieldCheck,
   'admin/users': UserCog,
   'admin/usage-limits': GaugeCircle,
+  'admin/ai-agents': BrainCog,
   profile: CircleUser,
   notifications: Bell,
 };
