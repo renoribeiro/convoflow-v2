@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Bot, MessageSquare, Shield, Eye, Database, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { VoltarParaOndeEstava } from '@/components/shared/VoltarParaOndeEstava';
+import { fraseDaVigencia } from '@/lib/legal/avisoDosTermos';
 
 export default function PrivacyPolicy() {
   return (
@@ -28,6 +29,7 @@ export default function PrivacyPolicy() {
               <p className="text-center text-muted-foreground">
                 Última atualização: 10 de dezembro de 2026 • Conforme LGPD
               </p>
+              <p className="text-center text-muted-foreground">{fraseDaVigencia()}</p>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
               <div className="space-y-8">

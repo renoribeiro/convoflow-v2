@@ -4,6 +4,7 @@ import { MessageSquare } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { VoltarParaOndeEstava } from '@/components/shared/VoltarParaOndeEstava';
 import { LIMITES_PADRAO } from '@/lib/billing/limitesDoTesteTexto';
+import { fraseDaVigencia } from '@/lib/legal/avisoDosTermos';
 
 export default function TermsOfService() {
   return (
@@ -29,6 +30,7 @@ export default function TermsOfService() {
               <p className="text-center text-muted-foreground">
                 Última atualização: 10 de dezembro de 2026
               </p>
+              <p className="text-center text-muted-foreground">{fraseDaVigencia()}</p>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
               <div className="space-y-8">

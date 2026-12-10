@@ -7791,6 +7791,14 @@ export type Database = {
           tenant_id: string
         }[]
       }
+      aviso_legal_atual: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          chave: string
+          vale_desde: string
+        }[]
+      }
+      fechar_aviso_legal: { Args: { p_aviso: string }; Returns: undefined }
       aviso_de_espera_pendentes: {
         Args: { p_now?: string }
         Returns: {

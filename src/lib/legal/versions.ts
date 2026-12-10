@@ -9,6 +9,9 @@
 // aceite de versão diferente da dele, e src/lib/signup/publicSignupHandler.test.ts
 // exige que as duas cópias sejam iguais. Mudou uma página, mude os dois lados
 // e a data na página.
+//
+// Quem já é cliente é avisado 30 dias antes de a versão nova valer: as datas e
+// o texto desse aviso moram em ./avisoDosTermos.ts.
 // =============================================================================
 
 /**

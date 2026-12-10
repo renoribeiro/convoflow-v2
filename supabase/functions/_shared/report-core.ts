@@ -368,11 +368,24 @@ export interface SendEmailArgs {
 export async function sendViaResend(opts: {
   apiKey: string; from: string; to: string[]; subject: string; html: string;
   attachments?: Array<{ filename: string; content: string }>;
+  /** Versão em texto puro do mesmo email. */
+  text?: string;
+  /** Para onde vai a resposta de quem só clica em "Responder". */
+  replyTo?: string;
+  /** O mesmo pedido repetido em 24 h com a mesma chave não manda outro email. */
+  idempotencyKey?: string;
 }): Promise<string | null> {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${opts.apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: opts.from, to: opts.to, subject: opts.subject, html: opts.html, attachments: opts.attachments }),
+    headers: {
+      Authorization: `Bearer ${opts.apiKey}`,
+      'Content-Type': 'application/json',
+      ...(opts.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}),
+    },
+    body: JSON.stringify({
+      from: opts.from, to: opts.to, subject: opts.subject, html: opts.html, attachments: opts.attachments,
+      text: opts.text, reply_to: opts.replyTo,
+    }),
   });
   if (!res.ok) {
     const detail = await res.text();

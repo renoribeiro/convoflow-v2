@@ -502,6 +502,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Os números de atendimento olham conversas iniciadas no período escolhido; só "Esperando uma pessoa agora" é retrato de hoje, seja qual for o período.',
       'A tela se atualiza sozinha a cada 30 segundos. Não precisa recarregar.',
       'Como Gerente ou Superadmin você troca a Conta em foco pelo seletor do topo. Como Gestor ou Atendente, você vê sempre a sua Loja.',
+      'Quando os Termos de Uso ou a Política de Privacidade mudam, Gerentes e Gestores veem uma faixa no alto do sistema com a data em que os textos novos passam a valer e os dois links para ler. Clique no X para fechar: ela não volta para você. Passada a data, some sozinha.',
       'O topo fica preso no alto da janela em todas as telas: mesmo no fim de uma lista longa, o seletor de Loja, a busca, o sino e o seu menu continuam à mão, sem precisar rolar de volta.',
       'Gerente: ao escolher uma Loja em "Escolher Loja", os dados dela aparecem: conversas, contatos, funil, campanhas. Você trabalha dentro dela como o Gestor: atende na caixa de entrada, configura as etapas do funil, os números, as respostas rápidas, a distribuição e o chatbot da Loja.',
       'Gerente: trocar de Loja não recarrega o sistema. O menu e o topo ficam onde estão, uma linha fina aparece embaixo do topo enquanto a Loja nova abre, e só a tela do meio volta com os dados dela.',

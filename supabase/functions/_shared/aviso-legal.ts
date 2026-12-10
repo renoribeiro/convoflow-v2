@@ -1,0 +1,177 @@
+// =============================================================================
+// aviso-legal (núcleo) — o email aos Gerentes quando os Termos e a Política mudam
+// =============================================================================
+// Migração 20261210000001. A edge function aviso-legal é só a casca. Cada
+// chamada olha a linha do aviso e faz UMA coisa:
+//
+//   sem email de teste   manda um só, para a caixa do dono, e marca;
+//   teste enviado        espera: nada sai até alguém gravar liberado_em;
+//   liberado             um email por Conta, até acabar.
+//
+// Nunca dois emails para a mesma Conta, por três travas: a reserva no banco
+// (aviso_legal_proxima_conta, chave primária por Conta), a Conta parada em
+// "enviando" que não volta sozinha para a fila, e a chave de idempotência do
+// Resend (o mesmo pedido repetido em 24 h devolve o primeiro email).
+//
+// No log e no banco só entram a Conta e a situação; nunca um endereço.
+//
+// As Contas de uma Revenda usariam a marca dela, mas Revenda não existe em
+// produção (só no ramo feat/revenda): aqui a marca é sempre ConvoFlow.
+//
+// Sem Deno aqui: src/lib/legal/avisoLegal.test.ts testa tudo.
+// =============================================================================
+
+import {
+  ASSUNTO_DO_EMAIL,
+  CAMINHO_DA_POLITICA,
+  CAMINHO_DOS_TERMOS,
+  CHAVE_DO_AVISO,
+  DATA_DO_AVISO,
+  EMAIL_ABERTURA,
+  EMAIL_FECHO,
+  EMAIL_LINKS,
+  VALE_DESDE,
+  emailQuandoVale,
+} from '../../../src/lib/legal/avisoDosTermos.ts';
+import { EMAIL } from './report-core.ts';
+
+/** O endereço do site nos links do email. */
+export const SITE = 'https://www.convoflow.com.br';
+/** Quem recebe a resposta de "é só responder este email": o contato dos Termos. */
+export const RESPONDER_PARA = 'contato@convoflow.com.br';
+/** O Resend aceita 2 pedidos por segundo. */
+export const PAUSA_ENTRE_ENVIOS_MS = 600;
+/** Teto de segurança de um disparo: muito acima das Contas que existem. */
+export const TETO_POR_DISPARO = 500;
+
+export interface AvisoLegal {
+  chave: string;
+  data_do_aviso: string;
+  vale_desde: string;
+  teste_enviado_em: string | null;
+  liberado_em: string | null;
+}
+
+export interface EmailDoAviso {
+  to: string[];
+  subject: string;
+  html: string;
+  text: string;
+  replyTo: string;
+  idempotencyKey: string;
+}
+
+export interface DepsDoAviso {
+  agora: Date;
+  caixaDeTeste: string[];
+  lerAviso(chave: string): Promise<AvisoLegal | null>;
+  marcarTeste(chave: string): Promise<void>;
+  proximaConta(chave: string): Promise<{ contaId: string; emails: string[] } | null>;
+  marcarConta(chave: string, contaId: string, situacao: 'enviado' | 'falhou'): Promise<void>;
+  enviar(email: EmailDoAviso): Promise<void>;
+  registrar(contaId: string, situacao: 'enviado' | 'falhou'): void;
+  esperar(ms: number): Promise<void>;
+}
+
+export type ResultadoDoAviso =
+  | { etapa: 'recusado'; motivo: 'sem_aviso' | 'datas_diferentes' | 'fora_do_dia' | 'sem_caixa_de_teste' }
+  | { etapa: 'teste_enviado' }
+  | { etapa: 'aguardando_liberacao' }
+  | { etapa: 'envio'; enviados: number; falhas: number };
+
+/** O dia de Brasília, "aaaa-mm-dd". */
+export function diaDeBrasilia(agora: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(agora);
+}
+
+/** O email, igual para o teste e para as Contas. */
+export function montarEmailDoAviso(valeDesde: string): { subject: string; html: string; text: string } {
+  const termos = `${SITE}${CAMINHO_DOS_TERMOS}`;
+  const politica = `${SITE}${CAMINHO_DA_POLITICA}`;
+  const p = (conteudo: string) =>
+    `<p style="font-size:15px;line-height:1.6;color:${EMAIL.ink};margin:0 0 16px;">${conteudo}</p>`;
+  const link = (url: string, nome: string) =>
+    `<a href="${url}" style="color:${EMAIL.ink};font-weight:600;">${nome}</a>`;
+  const html = `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:${EMAIL.bg};font-family:${EMAIL.font.replace(/"/g, "'")};">
+  <div style="max-width:600px;margin:0 auto;padding:24px;">
+    <div style="background:${EMAIL.ink};border-radius:12px 12px 0 0;padding:20px 24px;color:${EMAIL.bg};font-size:20px;font-weight:700;">ConvoFlow</div>
+    <div style="background:${EMAIL.card};border:1px solid ${EMAIL.border};border-top:none;border-radius:0 0 12px 12px;padding:24px 24px 8px;">
+      ${p(EMAIL_ABERTURA)}
+      ${p(emailQuandoVale(valeDesde))}
+      ${p(`${EMAIL_LINKS} ${link(termos, 'Termos de Uso')} e ${link(politica, 'Política de Privacidade')}.`)}
+      ${p(EMAIL_FECHO)}
+    </div>
+  </div>
+</body></html>`;
+  const text = [
+    EMAIL_ABERTURA,
+    emailQuandoVale(valeDesde),
+    `${EMAIL_LINKS}\nTermos de Uso: ${termos}\nPolítica de Privacidade: ${politica}`,
+    EMAIL_FECHO,
+  ].join('\n\n');
+  return { subject: ASSUNTO_DO_EMAIL, html, text };
+}
+
+export async function rodarAvisoLegal(deps: DepsDoAviso): Promise<ResultadoDoAviso> {
+  const aviso = await deps.lerAviso(CHAVE_DO_AVISO);
+  if (!aviso) return { etapa: 'recusado', motivo: 'sem_aviso' };
+
+  // A data do email tem de ser a mesma das páginas e do banco.
+  if (aviso.data_do_aviso !== DATA_DO_AVISO || aviso.vale_desde !== VALE_DESDE) {
+    return { etapa: 'recusado', motivo: 'datas_diferentes' };
+  }
+  // Depois do dia do aviso, os 30 dias não fechariam mais.
+  if (diaDeBrasilia(deps.agora) !== aviso.data_do_aviso) {
+    return { etapa: 'recusado', motivo: 'fora_do_dia' };
+  }
+
+  const corpo = montarEmailDoAviso(aviso.vale_desde);
+
+  if (!aviso.teste_enviado_em) {
+    if (deps.caixaDeTeste.length === 0) return { etapa: 'recusado', motivo: 'sem_caixa_de_teste' };
+    await deps.enviar({
+      ...corpo,
+      to: deps.caixaDeTeste,
+      replyTo: RESPONDER_PARA,
+      idempotencyKey: `${aviso.chave}/teste`,
+    });
+    await deps.marcarTeste(aviso.chave);
+    return { etapa: 'teste_enviado' };
+  }
+
+  if (!aviso.liberado_em) return { etapa: 'aguardando_liberacao' };
+
+  let enviados = 0;
+  let falhas = 0;
+  for (let i = 0; i < TETO_POR_DISPARO; i++) {
+    const conta = await deps.proximaConta(aviso.chave);
+    if (!conta) break;
+    if (i > 0) await deps.esperar(PAUSA_ENTRE_ENVIOS_MS);
+
+    let saiu = false;
+    try {
+      await deps.enviar({
+        ...corpo,
+        to: conta.emails,
+        replyTo: RESPONDER_PARA,
+        idempotencyKey: `${aviso.chave}/${conta.contaId}`,
+      });
+      saiu = true;
+    } catch {
+      // O motivo do Resend pode citar o endereço: não vai para o log.
+    }
+    const situacao = saiu ? 'enviado' : 'falhou';
+    if (saiu) enviados++;
+    else falhas++;
+    deps.registrar(conta.contaId, situacao);
+    await deps.marcarConta(aviso.chave, conta.contaId, situacao);
+  }
+  return { etapa: 'envio', enviados, falhas };
+}

@@ -9,6 +9,7 @@ import { LojaOnlyNotice } from '@/components/auth/LojaOnlyNotice';
 import { useRole, useTenant } from '@/contexts/TenantContext';
 import { MaintenanceBanner } from '@/components/maintenance/MaintenanceBanner';
 import { TourHost } from '@/components/onboarding/TourHost';
+import { AvisoDosTermos } from '@/components/legal/AvisoDosTermos';
 
 export const DashboardLayout = () => {
   // Barra fixa expandida/recolhida (desktop). No mobile quem manda é o drawer.
@@ -99,6 +100,10 @@ export const DashboardLayout = () => {
           sidebarOpen ? 'lg:ml-60' : 'lg:ml-14',
         )}
       >
+        {/* Termos e Política mudaram (Gerente e Gestor). Fora do topo preso de
+            propósito: rola com a página e não rouba a altura do celular. */}
+        <AvisoDosTermos />
+
         {/* O topo inteiro fica preso no alto da janela quando a página rola:
             faixa de manutenção, Navbar e a faixa de "Abrindo a Loja", num
             bloco só (presos um a um, a faixa e o Navbar se sobrepunham).
