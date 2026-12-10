@@ -58,8 +58,8 @@ import {
  * src/lib/legal/versions.ts — src/lib/signup/publicSignupHandler.test.ts exige
  * que as duas sejam iguais. Mudou a página, mude os dois.
  */
-export const SIGNUP_TERMS_VERSION = '2026-11-09';
-export const SIGNUP_PRIVACY_VERSION = '2026-11-09';
+export const SIGNUP_TERMS_VERSION = '2026-12-10';
+export const SIGNUP_PRIVACY_VERSION = '2026-12-10';
 
 /** A ação declarada no widget do Turnstile; o servidor confere. */
 export const TURNSTILE_ACTION = 'cadastro';

@@ -27,7 +27,7 @@ export default function TermsOfService() {
             <CardHeader>
               <CardTitle className="text-3xl text-center">Termos de Uso</CardTitle>
               <p className="text-center text-muted-foreground">
-                Última atualização: 9 de novembro de 2026
+                Última atualização: 10 de dezembro de 2026
               </p>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
@@ -154,10 +154,30 @@ export default function TermsOfService() {
                         já pago. Se o cliente o religar antes do fim do ciclo já pago, não há nova cobrança nesse
                         ciclo. O preço do complemento segue a regra de reajuste do parágrafo abaixo.
                       </p>
+                      <p className="text-muted-foreground mb-2">
+                        O complemento <strong>"Agentes de IA"</strong>, opcional e disponível nas lojas liberadas pelo
+                        ConvoFlow, é contratado por Conta e cobrado por mês, de forma cumulativa à mensalidade do
+                        plano, pelo <strong>preço informado ao cliente antes da contratação</strong>. Contratado no
+                        meio do ciclo, o primeiro mês é proporcional aos dias restantes do ciclo e vem na fatura
+                        seguinte. Desligado pelo cliente, deixa de ser cobrado a partir do ciclo seguinte,{' '}
+                        <strong>sem crédito proporcional</strong>, e os agentes funcionam até o fim do ciclo já pago.
+                        Se o cliente o religar antes do fim do ciclo já pago, não há nova cobrança nesse ciclo. O preço
+                        segue a regra de reajuste do parágrafo abaixo.
+                      </p>
+                      <p className="text-muted-foreground mb-2">
+                        <strong>Uso da inteligência artificial.</strong> Cada resposta, teste ou estudo do Agente de IA
+                        tem um custo com os fornecedores de inteligência artificial, e esse custo{' '}
+                        <strong>pode ser repassado ao cliente</strong>. Antes de ligar o complemento, o ConvoFlow
+                        informa se o uso já está incluído no preço ou se será repassado. Quando repassado, o uso do mês
+                        vem na fatura seguinte ao fim do mês, na linha "Uso do Agente de IA", uma para cada loja, mesmo
+                        que o complemento tenha sido desligado depois. O valor é calculado pelos preços dos fornecedores
+                        e pela cotação do dólar registrada na plataforma. Cada loja tem um limite de gasto por mês: ao
+                        chegar nele, o agente para de responder e o atendimento segue com a equipe da loja.
+                      </p>
                       <p className="text-muted-foreground">
                         Cada loja adicional é contratada por <strong>R$ 99,90 (noventa e nove reais e noventa
                         centavos) por mês</strong>, cobrada de forma cumulativa à mensalidade do plano. Os preços do
-                        plano, das lojas adicionais e do complemento podem ser reajustados mediante comunicação prévia de, no mínimo, 30 (trinta) dias,
+                        plano, das lojas adicionais e dos complementos podem ser reajustados mediante comunicação prévia de, no mínimo, 30 (trinta) dias,
                         aplicando-se o novo valor somente aos ciclos posteriores ao aviso. O cliente que não
                         concordar com o reajuste poderá cancelar a assinatura antes de sua vigência, sem ônus.
                       </p>
@@ -198,8 +218,8 @@ export default function TermsOfService() {
                         acrescida das lojas adicionais e dos atendentes adicionais contratados, <strong>é cobrada
                         automaticamente na data de término do teste</strong>, no cartão cadastrado. Lojas e
                         atendentes adicionais contratados durante o teste também não são cobrados antes do término
-                        dele. O complemento "API e integrações" não pode ser contratado durante o teste grátis; ele
-                        fica disponível a partir da primeira mensalidade paga. A partir dessa data, a assinatura
+                        dele. Os complementos "API e integrações" e "Agentes de IA" não podem ser contratados durante o
+                        teste grátis, só a partir da primeira mensalidade paga. A partir dessa data, a assinatura
                         segue a renovação mensal da cláusula 4.2.
                       </p>
                       <p className="text-muted-foreground mb-2">
@@ -289,7 +309,8 @@ export default function TermsOfService() {
                         <strong>finais e já incluem todos os tributos</strong> incidentes sobre a prestação do
                         serviço. Não há taxa de adesão, taxa de instalação ou qualquer cobrança adicional além das
                         expressamente previstas nesta seção: o plano, as lojas adicionais, os atendentes
-                        adicionais e o complemento "API e integrações". A nota fiscal correspondente é emitida a cada ciclo de faturamento.
+                        adicionais, os complementos "API e integrações" e "Agentes de IA" e, quando repassado, o uso
+                        da inteligência artificial. A nota fiscal correspondente é emitida a cada ciclo de faturamento.
                       </p>
                     </div>
                   </div>
@@ -473,6 +494,59 @@ export default function TermsOfService() {
                       (e) Conteúdo de mensagens lido por agentes de inteligência artificial pode conter instruções
                       escritas pelos próprios clientes finais. O ConvoFlow entrega os dados como estão; cabe ao
                       cliente configurar o agente que usa.
+                    </p>
+                  </div>
+                  {/*
+                    8.4 descreve os Agentes de IA do próprio ConvoFlow (docs/RUNBOOK_agentes_ia.md);
+                    a 8.3 fala dos agentes de terceiros que o cliente liga pela API. Conferido no
+                    código em 10/12/2026: as regras fixas (src/lib/agentesIa/regrasDeSeguranca.ts), o
+                    aviso ao atendente (src/lib/agentesIa/aprender.ts) e a cobrança da 4.1
+                    (supabase/functions/_shared/agentes-ia-addon.ts). Mudou lá, mude aqui e suba a
+                    versão (src/lib/legal/versions.ts e o servidor).
+                  */}
+                  <h3 className="font-medium mt-4 mb-2">8.4. Agentes de IA do ConvoFlow</h3>
+                  <div className="space-y-2 text-muted-foreground leading-relaxed">
+                    <p>
+                      (a) O Agente de IA é um assistente virtual que responde os clientes finais da loja no WhatsApp,
+                      sozinho ou sugerindo respostas para a equipe enviar. Com o complemento contratado e a loja
+                      liberada, <strong>quem liga o agente é a loja</strong>, que também escolhe os números, os
+                      horários e para quem ele responde, e pode desligar a qualquer momento.
+                    </p>
+                    <p>
+                      (b) <strong>A loja é responsável pelo que ensina ao agente:</strong> textos, perguntas e
+                      respostas, arquivos e o site dela. Cabe à loja garantir que esse conteúdo seja verdadeiro,
+                      esteja atualizado, respeite a lei e possa ser usado por ela. No site, a loja só informa o
+                      endereço do próprio site ou de um site que ela tenha autorização para usar.
+                    </p>
+                    <p>
+                      (c) <strong>A inteligência artificial pode errar.</strong> O ConvoFlow aplica regras fixas de
+                      segurança e confere as respostas antes do envio, mas não garante que todas estejam certas. Cabe à
+                      loja testar o agente antes de ligar, acompanhar as conversas, corrigir o que for preciso e
+                      responder pelo atendimento feito em nome dela. O agente não substitui a orientação de um
+                      profissional em assuntos de saúde, jurídicos ou financeiros.
+                    </p>
+                    <p>
+                      (d) <strong>O agente se apresenta como assistente virtual da loja.</strong> A loja não pode
+                      esconder isso nem levar o cliente final a acreditar que fala com uma pessoa, e deve ter alguém da
+                      equipe para assumir quando o cliente final pedir ou quando o agente passar a conversa.
+                    </p>
+                    <p>
+                      (e) Antes de usar a função "Aprender com a equipe", <strong>a loja informa o atendente</strong> de
+                      que as conversas dele serão estudadas para ensinar o agente. A plataforma só começa o estudo
+                      depois dessa confirmação e registra quem confirmou.
+                    </p>
+                    <p>
+                      (f) Ao ligar o agente, a loja, controladora dos dados dos clientes finais, instrui o ConvoFlow a
+                      enviar o texto das conversas aos fornecedores de inteligência artificial indicados na seção 12 da
+                      nossa{' '}
+                      <Link to="/privacy-policy" className="text-primary underline">Política de Privacidade</Link>,
+                      inclusive fora do Brasil. Cabe à loja ter base legal para isso, informar os clientes finais e
+                      cuidar dos dados sensíveis que houver nas conversas.
+                    </p>
+                    <p>
+                      (g) O agente depende de fornecedores de inteligência artificial e pode ficar indisponível. O
+                      ConvoFlow pode trocar o modelo usado e pode suspender um agente para proteger a plataforma, os
+                      titulares ou a própria loja, avisando o cliente. O preço e a cobrança estão na cláusula 4.1.
                     </p>
                   </div>
                 </section>

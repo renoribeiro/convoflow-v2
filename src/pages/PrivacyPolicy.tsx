@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { MessageSquare, Shield, Eye, Database, Users } from 'lucide-react';
+import { Bot, MessageSquare, Shield, Eye, Database, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { VoltarParaOndeEstava } from '@/components/shared/VoltarParaOndeEstava';
 
@@ -26,7 +26,7 @@ export default function PrivacyPolicy() {
             <CardHeader>
               <CardTitle className="text-3xl text-center">Política de Privacidade</CardTitle>
               <p className="text-center text-muted-foreground">
-                Última atualização: 9 de novembro de 2026 • Conforme LGPD
+                Última atualização: 10 de dezembro de 2026 • Conforme LGPD
               </p>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
@@ -105,7 +105,10 @@ export default function PrivacyPolicy() {
                         definir as finalidades do tratamento, assegurar a base legal adequada, obter e comprovar o
                         consentimento (opt-in) dos destinatários, respeitar pedidos de descadastramento (opt-out) e
                         responder às solicitações dos titulares. O ConvoFlow não utiliza esses dados para finalidades
-                        próprias, não os comercializa e não os emprega para treinar modelos ou para publicidade.
+                        próprias, não os comercializa, não os usa em publicidade e <strong>não treina modelos de
+                        inteligência artificial com eles</strong>. Quando a loja cliente liga o Agente de IA, o texto
+                        das conversas é enviado a fornecedores de inteligência artificial só para prestar esse serviço,
+                        e esses fornecedores também não treinam modelos com ele. Os detalhes estão na seção 12.
                       </p>
                     </div>
 
@@ -170,6 +173,7 @@ export default function PrivacyPolicy() {
                         <li><strong>Mensagens:</strong> Conteúdo das conversas processadas</li>
                         <li><strong>Contatos:</strong> Números e perfis de destinatários</li>
                         <li><strong>Métricas:</strong> Status de entrega e engajamento</li>
+                        <li><strong>Agente de IA, quando a loja o liga:</strong> Respostas, sugestões e resumos de conversa escritos por ele (seção 12)</li>
                       </ul>
                       <p className="text-sm text-muted-foreground mt-2 mb-0">
                         Estes dados são fornecidos e controlados pela loja cliente, conforme a seção 2. O ConvoFlow os
@@ -237,6 +241,10 @@ export default function PrivacyPolicy() {
                     <div className="p-3 border-l-4 border-accent bg-accent/10">
                       <strong className="text-accent">Por instrução da loja cliente:</strong>
                       <span className="text-muted-foreground"> Quando a loja cliente liga o complemento "API e integrações", cria uma chave de API, cadastra um webhook ou exporta dados, entregamos os dados escolhidos por ela aos destinatários que ela escolheu (por exemplo, ferramentas de automação ou agentes de inteligência artificial). Essa entrega é instrução da loja, controladora dos dados dos clientes dela (seção 2); o tratamento feito por esses destinatários é responsabilidade da loja e deles.</span>
+                    </div>
+                    <div className="p-3 border-l-4 border-border bg-muted">
+                      <strong className="text-foreground">Inteligência artificial:</strong>
+                      <span className="text-muted-foreground"> Quando a loja cliente liga o Agente de IA, o texto das conversas passa pelo Vercel AI Gateway e é lido por um modelo do Google (Gemini) ou da Anthropic (Claude), que podem ficar fora do Brasil. Veja a seção 12.</span>
                     </div>
                     <div className="p-3 border-l-4 border-info bg-info/10">
                       <strong className="text-info">Transferência de Negócio:</strong>
@@ -408,6 +416,7 @@ export default function PrivacyPolicy() {
                         </li>
                         <li><strong>Falhas de envio de email de login:</strong> 90 dias, apagadas automaticamente</li>
                         <li><strong>Dados de mensagens e mídias:</strong> Enquanto a Conta estiver ativa; após o encerramento, eliminados mediante solicitação</li>
+                        <li><strong>Agente de IA:</strong> o que a loja ensinou e o jeito de falar aprovado ficam até a loja apagar; respostas, sugestões e resumos seguem o prazo das mensagens; o prazo dos fornecedores está na seção 12</li>
                         <li><strong>Logs de acesso:</strong> 6 meses para segurança</li>
                         <li><strong>Registro de uso da API</strong> (quem pediu o quê, quando, de qual endereço IP): 6 meses, apagado automaticamente depois disso</li>
                         <li><strong>Dados financeiros:</strong> Conforme legislação fiscal (5-10 anos)</li>
@@ -583,6 +592,137 @@ export default function PrivacyPolicy() {
                     Quanto aos dados de clientes finais, tratados na condição de operador, a definição e a
                     comprovação da base legal competem à loja cliente, na qualidade de controladora.
                   </p>
+                </section>
+
+                {/*
+                  Seção 12 (10/12/2026). NÃO ALTERAR SEM VERIFICAR O CÓDIGO E OS FORNECEDORES. O que a
+                  sustenta:
+                    - supabase/functions/_shared/ia/provedores/gateway.ts: todo pedido leva
+                      zeroDataRetention: true. Tirou isso, o item "Por quanto tempo" deixa de ser verdade;
+                    - _shared/ia/chamar-ia.ts (montarPedido): o pedido não leva nome nem telefone do
+                      cadastro, e só texto;
+                    - _shared/ia/anonimizar.ts e o CHECK agentes_ia_estudos_so_o_aprovado: o estudo;
+                    - _shared/ia/site.ts: a leitura do site;
+                    - src/lib/agentesIa/modelos.ts: modelo de outro fornecedor exige mudar esta seção.
+                  As fontes oficiais, com a data da leitura, estão em docs/RUNBOOK_agentes_ia.md.
+                */}
+                <section className="bg-primary/5 p-6 rounded-lg border">
+                  <div className="flex items-center mb-4">
+                    <Bot className="w-6 h-6 text-primary mr-3" />
+                    <h2 className="text-xl font-semibold mb-0">12. Agentes de IA</h2>
+                  </div>
+                  <p className="text-muted-foreground leading-relaxed mb-4">
+                    O Agente de IA é um assistente virtual que responde os clientes finais no WhatsApp ou sugere respostas
+                    para a equipe. Esta seção só vale para as lojas que ligam o agente. A loja é a controladora dos
+                    dados, e o ConvoFlow trata esses dados por instrução dela (seção 2).
+                  </p>
+
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="font-medium mb-2">O que é enviado à inteligência artificial:</h3>
+                      <ul className="list-disc pl-6 text-muted-foreground">
+                        <li>O texto das mensagens mais recentes da conversa, o nome da loja e o que a loja ensinou ao agente.</li>
+                        <li>
+                          O nome e o telefone que estão no cadastro do contato não são enviados. Se a pessoa escrever
+                          dados pessoais na mensagem, eles vão junto com o texto.
+                        </li>
+                        <li>Áudios, fotos e arquivos enviados pelo cliente final não são enviados.</li>
+                      </ul>
+                    </div>
+
+                    <div>
+                      <h3 className="font-medium mb-2">Quem recebe:</h3>
+                      <p className="text-muted-foreground">
+                        O texto sai do ConvoFlow pelo <strong>Vercel AI Gateway</strong>, da Vercel, e chega a um modelo do{' '}
+                        <strong>Google (Gemini)</strong> ou da <strong>Anthropic (Claude)</strong>. Os modelos da Anthropic
+                        podem funcionar em servidores dela, da Amazon ou do Google. As regras de cada empresa estão na{' '}
+                        <a href="https://vercel.com/docs/ai-gateway/security-and-compliance/zdr" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          página da Vercel
+                        </a>, na{' '}
+                        <a href="https://docs.cloud.google.com/vertex-ai/generative-ai/docs/vertex-ai-zero-data-retention" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          página do Google
+                        </a>{' '}
+                        e nos{' '}
+                        <a href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          termos da Anthropic
+                        </a>.
+                      </p>
+                    </div>
+
+                    <div>
+                      <h3 className="font-medium mb-2">Transferência internacional:</h3>
+                      <p className="text-muted-foreground">
+                        Essas empresas têm sede nos Estados Unidos e podem tratar o texto lá e em outros países, fora do
+                        Brasil. Ao ligar o agente, a loja cliente instrui essa transferência, como controladora, e cabe a ela
+                        informar os clientes dela e observar o art. 33 da LGPD.
+                      </p>
+                    </div>
+
+                    <div>
+                      <h3 className="font-medium mb-2">Por quanto tempo os fornecedores guardam:</h3>
+                      <ul className="list-disc pl-6 text-muted-foreground">
+                        <li>
+                          Em cada pedido, o ConvoFlow exige que o texto só passe por fornecedores que têm com a Vercel um
+                          acordo de não guardar o conteúdo depois de responder.
+                        </li>
+                        <li>
+                          A Vercel apaga o conteúdo assim que o pedido termina e guarda só dados técnicos, como o modelo
+                          usado, a quantidade de texto e o custo.
+                        </li>
+                        <li>
+                          Pode haver uma cópia temporária, de até 24 horas, para acelerar as respostas. As regras dos
+                          fornecedores também permitem guardar por mais tempo o que a lei exigir ou o que indicar mau uso
+                          da inteligência artificial.
+                        </li>
+                      </ul>
+                    </div>
+
+                    <div>
+                      <h3 className="font-medium mb-2">Ninguém treina modelos com as conversas:</h3>
+                      <p className="text-muted-foreground">
+                        O ConvoFlow não treina modelos de inteligência artificial. Pelas regras publicadas por eles, a
+                        Vercel, o Google e a Anthropic também não usam o conteúdo enviado por esse serviço pago para treinar
+                        os modelos deles.
+                      </p>
+                    </div>
+
+                    <div>
+                      <h3 className="font-medium mb-2">Estudo das conversas de um atendente:</h3>
+                      <p className="text-muted-foreground mb-2">
+                        A loja pode pedir que o agente aprenda o jeito de falar de alguém da equipe, depois de avisar essa
+                        pessoa. O sistema lê as conversas dela naquela loja, de até 6 meses, e a inteligência artificial
+                        escreve um guia do jeito de falar e exemplos de respostas.
+                      </p>
+                      <ul className="list-disc pl-6 text-muted-foreground">
+                        <li>
+                          Antes de o texto sair do ConvoFlow, o sistema tira nomes, telefones, emails, CPF, CNPJ, endereços e
+                          valores. Essa retirada é automática e pode deixar passar algum dado, por isso o resultado é limpo
+                          de novo e revisado pela loja.
+                        </li>
+                        <li>
+                          <strong>Só o resultado aprovado pela loja fica gravado</strong>, junto com o registro de quem
+                          confirmou o aviso, de qual pessoa e de qual período. O estudo não faz outra cópia das conversas.
+                        </li>
+                      </ul>
+                    </div>
+
+                    <div>
+                      <h3 className="font-medium mb-2">Leitura do site da loja:</h3>
+                      <p className="text-muted-foreground">
+                        Se a loja pedir, o ConvoFlow lê as páginas públicas do site que ela informar, e só desse site,
+                        respeitando o que o site não permite ler. O texto lido fica guardado com o agente e é usado nas
+                        respostas, como o resto do que a loja ensinou.
+                      </p>
+                    </div>
+
+                    <div>
+                      <h3 className="font-medium mb-2">Para quem conversa com o agente:</h3>
+                      <p className="text-muted-foreground">
+                        O agente se apresenta como assistente virtual da loja, e você pode pedir para falar com uma pessoa da
+                        equipe. Para exercer seus direitos sobre a conversa, procure a loja, como explica a seção 8.
+                      </p>
+                    </div>
+                  </div>
                 </section>
 
                 <section className="bg-muted/50 p-6 rounded-lg">
