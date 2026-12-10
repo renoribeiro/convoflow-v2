@@ -25,6 +25,8 @@
 // webhook responde 500 e o Stripe reenvia; a gravação é idempotente.
 // =============================================================================
 
+import { USO_TIPO } from './agentes-ia-addon.ts';
+
 export type ChargeEventPointer =
   | { kind: 'invoice'; invoiceId: string }
   | { kind: 'refund'; chargeId: string }
@@ -139,13 +141,15 @@ export function invoiceMetadataTenant(invoice: Obj): string | null {
 /**
  * O período cobrado: as linhas de assinatura da fatura (o `period_*` da
  * própria fatura é o período ANTERIOR numa fatura de assinatura). Sem linhas,
- * cai no da fatura.
+ * cai no da fatura. A linha "Uso do Agente de IA" fica de fora: ela é do mês
+ * passado e esticaria o período da nota.
  */
 export function invoicePeriod(invoice: Obj): { start: string | null; end: string | null } {
   const linhas = ((invoice.lines as { data?: unknown } | undefined)?.data ?? []) as Array<Obj>;
   let ini: number | null = null;
   let fim: number | null = null;
   for (const l of Array.isArray(linhas) ? linhas : []) {
+    if (((l?.metadata ?? {}) as Obj).convoflow_kind === USO_TIPO) continue;
     const p = (l?.period ?? {}) as Obj;
     const s = num(p.start);
     const e = num(p.end);

@@ -12,12 +12,16 @@ import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
 
 export type Gasto = 'repassar' | 'absorver';
 
+export type MotivoDoComplemento = 'teste_gratis' | 'pago' | 'ate_fim_do_ciclo' | 'manual' | 'desligado' | 'sem_conta';
+
 export interface PlataformaDaIa {
   ia_ligada: boolean;
   modelo_conversa: string;
   modelo_apoio: string;
   preco_mensal_centavos: number | null;
   cotacao_dolar: number;
+  /** O preço já existe no Stripe: a Conta que paga consegue ligar. */
+  preco_no_stripe?: boolean;
 }
 export interface LojaDaIa {
   id: string;
@@ -31,7 +35,14 @@ export interface LojaDaIa {
 export interface ContaDaIa {
   id: string;
   nome: string;
+  /** Liberado sem cobrança (só Conta que não paga assinatura). */
   complemento_ligado: boolean;
+  /** public.agentes_ia_complemento_estado */
+  complemento: MotivoDoComplemento;
+  /** Desligado, mas funciona até aqui. */
+  ate: string | null;
+  /** A assinatura que cobra, ou null: Conta sem assinatura. */
+  assinatura: 'active' | 'trialing' | 'past_due' | null;
   gasto: Gasto;
   lojas: LojaDaIa[];
 }
@@ -49,13 +60,16 @@ export interface GastoDaLoja {
   tokens_entrada: number;
   tokens_saida: number;
   custo_centavos: number;
+  /** absorvido, mes_aberto, a_lancar, lancada, paga ou nao_cobrada. */
+  cobranca: string;
+  cobranca_motivo: string | null;
 }
 
 const FUNCAO = 'agentes-ia-admin';
 const CHAVE = ['agentes-ia-admin'] as const;
 
-async function chamar<T>(acao: 'situacao' | 'ligar', fallback: string): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(FUNCAO, { body: { acao } });
+async function chamar<T>(body: Record<string, unknown>, fallback: string, funcao = FUNCAO): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(funcao, { body });
   if (error) throw new Error(await mensagemDaEdgeFunction(error, fallback, { soDoServidor: true }));
   const r = data as { ok?: boolean; error?: string } | null;
   if (!r?.ok) throw new Error(r?.error || fallback);
@@ -83,7 +97,7 @@ export function useChaveDaIa() {
   return useQuery({
     queryKey: [...CHAVE, 'chave'],
     staleTime: 0,
-    queryFn: async () => (await chamar<{ chave?: boolean }>('situacao', 'Não foi possível ver se a chave existe.')).chave === true,
+    queryFn: async () => (await chamar<{ chave?: boolean }>({ acao: 'situacao' }, 'Não foi possível ver se a chave existe.')).chave === true,
   });
 }
 
@@ -103,7 +117,7 @@ export function useGravarAjustesDaIa() {
   const atualizar = () => qc.invalidateQueries({ queryKey: CHAVE });
 
   const ligar = useMutation({
-    mutationFn: () => chamar('ligar', 'Não foi possível ligar a IA agora. Tente de novo em instantes.'),
+    mutationFn: () => chamar({ acao: 'ligar' }, 'Não foi possível ligar a IA agora. Tente de novo em instantes.'),
     onSuccess: () => toast.success('IA ligada. Os dois modelos responderam ao teste.'),
     onError: avisar('A IA não ligou'),
     onSettled: atualizar,
@@ -130,7 +144,7 @@ export function useGravarAjustesDaIa() {
       if (error) throw error;
       if (!religar) return 'Ajustes salvos.';
       try {
-        await chamar('ligar', 'O modelo novo não respondeu.');
+        await chamar({ acao: 'ligar' }, 'O modelo novo não respondeu.');
       } catch (e) {
         throw new Error(`O modelo foi trocado, mas a IA ficou desligada. ${e instanceof Error ? e.message : ''}`.trim());
       }
@@ -138,6 +152,24 @@ export function useGravarAjustesDaIa() {
     },
     onSuccess: (frase) => toast.success(frase),
     onError: avisar('Confira os ajustes'),
+    onSettled: atualizar,
+  });
+
+  /** Cria o preço no Stripe. null tira o preço. */
+  const salvarPreco = useMutation({
+    mutationFn: (centavos: number | null) =>
+      chamar({ acao: 'salvar_preco', preco_centavos: centavos }, 'O preço não foi salvo. Tente de novo em instantes.'),
+    onSuccess: (_r, centavos) => toast.success(centavos === null ? 'Preço tirado.' : 'Preço salvo.'),
+    onError: avisar('O preço não foi salvo'),
+    onSettled: atualizar,
+  });
+
+  /** Conta que paga: o complemento entra ou sai da assinatura dela. */
+  const mudarComplemento = useMutation({
+    mutationFn: ({ conta, ligar }: { conta: string; ligar: boolean }) =>
+      chamar({ conta_id: conta, ligar }, 'Não foi possível mudar o complemento agora. Tente de novo.', 'agentes-ia-complemento'),
+    onSuccess: (_r, { ligar }) => toast.success(ligar ? 'Complemento ligado na assinatura da Conta.' : 'Complemento desligado.'),
+    onError: avisar('O complemento não mudou'),
     onSettled: atualizar,
   });
 
@@ -170,5 +202,5 @@ export function useGravarAjustesDaIa() {
     onSettled: atualizar,
   });
 
-  return { ligar, desligar, salvarPlataforma, salvarConta, salvarLoja };
+  return { ligar, desligar, salvarPlataforma, salvarPreco, mudarComplemento, salvarConta, salvarLoja };
 }

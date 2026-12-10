@@ -355,10 +355,14 @@ export function montarPortas(db: SupabaseClient, cfg: { ambiente: Ambiente; url:
         headers: { Authorization: `Bearer ${chave}`, 'Stripe-Version': '2024-12-18.acacia' },
       });
       if (!res.ok) throw new Error(`Stripe respondeu ${res.status}`);
+      // O produto dos Agentes de IA nasce quando o superadmin salva o preço: mora no banco.
+      const { data: ia, error } = await db.from('agentes_ia_plataforma').select('stripe_produto_id').maybeSingle();
+      if (error) throw new Error(`não li o produto dos Agentes de IA: ${error.message}`);
       return itensDasLinhasDaFatura(await res.json(), {
         precoLojaExtra: Deno.env.get('STRIPE_PRICE_STORE_SLOT') ?? null,
         produtoAtendente: Deno.env.get('STRIPE_PRODUCT_ATTENDANT') ?? null,
         produtoApi: Deno.env.get('STRIPE_PRODUCT_API') ?? null,
+        produtoAgentesIa: ia?.stripe_produto_id ?? null,
       });
     },
     async codigoIbge(cidade, uf) {

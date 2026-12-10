@@ -6,6 +6,7 @@ import type { TenantBillingRow } from '../_shared/subscription-state.ts'
 import { recordChargeFromEvent, type ChargeRow } from '../_shared/billing-charges.ts'
 import { avisarFalhaDoWebhook, type FalhaDoWebhook } from '../_shared/alerta-webhook-stripe.ts'
 import { sendViaResend } from '../_shared/report-core.ts'
+import { agentesIaNoWebhook } from '../_shared/agentes-ia-addon.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
   apiVersion: '2024-12-18.acacia' as Stripe.LatestApiVersion,
@@ -13,6 +14,14 @@ const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
 });
 
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
+// A fatura só traz as 10 primeiras linhas, e as do gasto com a IA (uma por Loja)
+// podem empurrar o plano para fora: aqui vêm todas (até 100).
+async function faturaInteira(id: string) {
+  const fatura = await stripe.invoices.retrieve(id);
+  if (fatura.lines?.has_more) fatura.lines = await stripe.invoices.listLineItems(id, { limit: 100 });
+  return fatura;
+}
 
 const SLOT_PRICE = Deno.env.get('STRIPE_PRICE_STORE_SLOT') ?? '';
 // Produto 'Atendente extra' (reconhecido pelo PRODUTO, não pelo preço). Vazio = não mexe.
@@ -102,11 +111,13 @@ serve(async (req) => {
     })
   }
 
-  // Dois trabalhos independentes por evento: o estado da assinatura na Conta
-  // (o de sempre, intocado) e o registro da cobrança (nota fiscal, parte 1).
-  // Um não impede o outro; se qualquer um falhar, a resposta é 500 e o Stripe
-  // reenvia — os dois são idempotentes.
+  // Três trabalhos independentes por evento: o estado da assinatura na Conta
+  // (o de sempre, intocado), o registro da cobrança (nota fiscal, parte 1) e os
+  // Agentes de IA. Um não impede o outro; se qualquer um falhar, a resposta é
+  // 500 e o Stripe reenvia — os três são idempotentes.
   const falhas: string[] = []
+  // O que os dois primeiros leram no Stripe, para o terceiro não ler de novo.
+  const visto: { contaId?: string | null; assinatura?: unknown; fatura?: unknown } = {}
 
   try {
     // Todo evento de assinatura -- checkout, customer.subscription.* e
@@ -115,7 +126,7 @@ serve(async (req) => {
     // passado, pode chegar fora de ordem, e a fatura de R$ 0 do inicio do
     // teste gratis marcaria o teste como pago. Ver _shared/subscription-state.ts.
     const outcome = await syncSubscriptionFromEvent(event, {
-      retrieveSubscription: (id) => stripe.subscriptions.retrieve(id),
+      retrieveSubscription: async (id) => (visto.assinatura = await stripe.subscriptions.retrieve(id)),
       loadTenantById: async (id) => {
         const { data, error } = await supabase
           .from('tenants').select(COLUNAS_DA_CONTA).eq('id', id).maybeSingle();
@@ -148,6 +159,7 @@ serve(async (req) => {
 
     switch (outcome.result) {
       case 'written':
+        visto.contaId = outcome.tenantId
         console.log(`Conta ${outcome.tenantId}: assinatura ${outcome.subscriptionId} -> ${outcome.status} (${outcome.action}, vagas extras: ${outcome.patch.store_slots_extra ?? 'inalterado'}, atendentes extras: ${outcome.patch.atendentes_extra_cobrados ?? 'inalterado'}, cancela: ${outcome.patch.subscription_will_cancel})`)
         break;
       case 'ignored':
@@ -170,7 +182,7 @@ serve(async (req) => {
     // Toda fatura paga vira uma linha de billing_charges (uma por fatura) e
     // todo reembolso é anotado nela. Ver _shared/billing-charges.ts.
     const cobranca = await recordChargeFromEvent(event, {
-      retrieveInvoice: (id) => stripe.invoices.retrieve(id),
+      retrieveInvoice: async (id) => (visto.fatura = await faturaInteira(id)),
       retrieveCharge: (id) => stripe.charges.retrieve(id, { expand: ['refunds'] }),
       loadAccountBySubscriptionId: async (subscriptionId) => {
         const { data, error } = await supabase
@@ -241,6 +253,33 @@ serve(async (req) => {
   } catch (err) {
     console.error(`Erro ao gravar a cobranca do evento ${event.id}: ${err.message}`)
     falhas.push(`cobranca: ${err.message}`)
+  }
+
+  try {
+    // Agentes de IA: o complemento está na assinatura? A fatura paga tem a
+    // linha do gasto repassado? Ver _shared/agentes-ia-addon.ts.
+    const ia = await agentesIaNoWebhook(visto, {
+      produtoId: async () => {
+        const { data, error } = await supabase.from('agentes_ia_plataforma').select('stripe_produto_id').maybeSingle();
+        if (error) throw error;
+        return (data?.stripe_produto_id as string | null | undefined) ?? null;
+      },
+      sincronizar: async (contaId, cobrado) => {
+        const { error } = await supabase.rpc('agentes_ia_complemento_sincronizar', { p_conta: contaId, p_cobrado: cobrado });
+        if (error) throw error;
+      },
+      linhasDaFatura: async (id) => (await stripe.invoices.listLineItems(id, { limit: 100 })).data,
+      marcarPagos: async (ids, invoiceId) => {
+        const { data, error } = await supabase.rpc('agentes_ia_uso_pago', { p_ids: ids, p_fatura: invoiceId });
+        if (error) throw error;
+        return Number(data) || 0;
+      },
+    });
+    if (ia.cobrado !== undefined) console.log(`Conta ${visto.contaId}: complemento Agentes de IA ${ia.cobrado ? 'cobrado' : 'fora da assinatura'}.`)
+    if (ia.pagos) console.log(`Agentes de IA: ${ia.pagos} linha(s) de uso pagas.`)
+  } catch (err) {
+    console.error(`Erro nos Agentes de IA do evento ${event.id}: ${err.message}`)
+    falhas.push(`agentes_ia: ${err.message}`)
   }
 
   if (falhas.length) {

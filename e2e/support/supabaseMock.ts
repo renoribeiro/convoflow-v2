@@ -321,19 +321,20 @@ function rpcResponse(name: string, role: MockRole): unknown {
       { ...person(2), nome: PEOPLE[2], cargo: 'atendente', conversas: 3, mensagens: 12 },
     ].map(({ id, nome, cargo, conversas, mensagens }) => ({ id, nome, cargo, conversas, mensagens }));
     case 'agentes_ia_admin_ler': return {
-      plataforma: { ia_ligada: false, modelo_conversa: 'google/gemini-3.8-flash', modelo_apoio: 'google/gemini-3.5-flash-lite', preco_mensal_centavos: null, cotacao_dolar: 6 },
+      plataforma: { ia_ligada: false, modelo_conversa: 'google/gemini-3.8-flash', modelo_apoio: 'google/gemini-3.5-flash-lite', preco_mensal_centavos: null, cotacao_dolar: 6, preco_no_stripe: false },
       contas: [
-        { id: uid(1, 't'), nome: 'Conta Exemplo', complemento_ligado: true, gasto: 'repassar', lojas: [
+        { id: uid(1, 't'), nome: 'Conta Exemplo', complemento_ligado: true, complemento: 'manual', ate: null, assinatura: null, gasto: 'repassar', lojas: [
           { id: uid(2, 't'), nome: 'Loja Centro', liberada: true, teto_centavos: null, gasto_mes_centavos: 0, agentes: 1, ligados: 0 },
           { id: uid(3, 't'), nome: 'Loja Praia', liberada: false, teto_centavos: 5000, gasto_mes_centavos: 1234.5, agentes: 2, ligados: 1 },
         ] },
-        { id: uid(4, 't'), nome: 'Outra Conta', complemento_ligado: false, gasto: 'absorver', lojas: [] },
+        { id: uid(4, 't'), nome: 'Outra Conta', complemento_ligado: false, complemento: 'desligado', ate: null, assinatura: 'active', gasto: 'absorver', lojas: [] },
       ],
     };
     case 'agentes_ia_admin_gastos': return [
-      { conta_id: uid(1, 't'), conta: 'Conta Exemplo', loja_id: uid(3, 't'), loja: 'Loja Praia', gasto: 'repassar', chamadas: 42, tokens_entrada: 120000, tokens_saida: 8000, custo_centavos: 1234.5 },
-      { conta_id: uid(1, 't'), conta: 'Conta Exemplo', loja_id: uid(2, 't'), loja: 'Loja Centro', gasto: 'absorver', chamadas: 3, tokens_entrada: 900, tokens_saida: 120, custo_centavos: 10 },
+      { conta_id: uid(1, 't'), conta: 'Conta Exemplo', loja_id: uid(3, 't'), loja: 'Loja Praia', gasto: 'repassar', chamadas: 42, tokens_entrada: 120000, tokens_saida: 8000, custo_centavos: 1234.5, cobranca: 'mes_aberto', cobranca_motivo: null },
+      { conta_id: uid(1, 't'), conta: 'Conta Exemplo', loja_id: uid(2, 't'), loja: 'Loja Centro', gasto: 'absorver', chamadas: 3, tokens_entrada: 900, tokens_saida: 120, custo_centavos: 10, cobranca: 'absorvido', cobranca_motivo: null },
     ];
+    case 'agentes_ia_meu_complemento': return { ativo: false, motivo: 'desligado', ate: null, gasto: 'absorver', preco_centavos: null };
     case 'loja_message_counts': return [{ tenant_id: IDS.tenant, inbound: 120, outbound: 340, total: 460 }];
     case 'contact_has_conversation': return true;
     case 'loja_response_rule_preview': return [{ unanswered: 3, would_reassign: 1 }];

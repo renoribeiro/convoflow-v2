@@ -536,6 +536,13 @@ test.describe('Admin › Ajustes de IA', () => {
         salvos.push([/agentes_ia_admin_salvar_(\w+)/.exec(route.request().url())?.[1] ?? '', route.request().postDataJSON()]);
         return route.fulfill({ status: 204, headers: CORS });
       });
+      const precos: unknown[] = [];
+      await context.route(/\/functions\/v1\/agentes-ia-admin/, (route) => {
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+        const pedido = route.request().postDataJSON() as { acao?: string };
+        if (pedido.acao === 'salvar_preco') precos.push(pedido);
+        return route.fulfill({ status: 200, headers: CORS, json: { ok: true, chave: false } });
+      });
       const page = await context.newPage();
       await page.setViewportSize({ width: largura, height: 900 });
       await page.goto('/dashboard/admin/ai-agents');
@@ -545,9 +552,17 @@ test.describe('Admin › Ajustes de IA', () => {
 
       await page.getByRole('combobox', { name: 'Modelo das conversas' }).click();
       await page.getByRole('option', { name: /Claude Sonnet/ }).click();
-      await page.getByRole('textbox', { name: 'Preço do complemento por mês (R$)' }).fill('97,00');
       await page.getByRole('button', { name: 'Salvar ajustes' }).click();
       await expect.poll(() => salvos.length).toBe(1);
+
+      // O preço cria o produto no Stripe: só depois do "sim".
+      await page.getByRole('textbox', { name: 'Preço do complemento por mês (R$)' }).fill('97,00');
+      await page.getByRole('button', { name: 'Salvar preço' }).click();
+      await expect(page.getByRole('alertdialog')).toContainText('97,00 por mês');
+      expect(precos).toEqual([]);
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Salvar preço' }).click();
+      await expect.poll(() => precos).toEqual([{ acao: 'salvar_preco', preco_centavos: 9700 }]);
+      await expect(page.getByRole('alertdialog')).toBeHidden();
 
       const conta = page.getByTestId('conta-da-ia').first();
       await conta.getByRole('combobox', { name: 'Gasto com a IA da Conta Conta Exemplo' }).click();
@@ -560,10 +575,13 @@ test.describe('Admin › Ajustes de IA', () => {
 
       expect(salvos[0]).toEqual([
         'plataforma',
-        { p_dados: { modelo_conversa: 'anthropic/claude-sonnet-5.5', modelo_apoio: 'google/gemini-3.5-flash-lite', preco_mensal_centavos: 9700, cotacao_dolar: 6 } },
+        { p_dados: { modelo_conversa: 'anthropic/claude-sonnet-5.5', modelo_apoio: 'google/gemini-3.5-flash-lite', cotacao_dolar: 6 } },
       ]);
       expect(salvos[1]).toEqual(['conta', expect.objectContaining({ p_complemento: true, p_gasto: 'absorver' })]);
       expect(salvos[2]).toEqual(['loja', expect.objectContaining({ p_liberada: true, p_teto_centavos: 5000 })]);
+
+      // Conta que paga assinatura, sem preço salvo: o complemento não liga.
+      await expect(page.getByRole('switch', { name: 'Complemento Agentes de IA da Conta Outra Conta' })).toBeDisabled();
 
       const gasto = page.getByTestId('quadro-do-gasto');
       await expect(gasto).toContainText('Para repassar aos clientes');

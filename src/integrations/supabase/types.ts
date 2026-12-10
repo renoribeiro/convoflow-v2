@@ -353,23 +353,29 @@ export type Database = {
       }
       agentes_ia_contas: {
         Row: {
+          ate: string | null
           atualizado_em: string
           atualizado_por: string | null
+          cobrado: boolean
           complemento_ligado: boolean
           gasto: string
           tenant_id: string
         }
         ComputedFields: never
         Insert: {
+          ate?: string | null
           atualizado_em?: string
           atualizado_por?: string | null
+          cobrado?: boolean
           complemento_ligado?: boolean
           gasto?: string
           tenant_id: string
         }
         Update: {
+          ate?: string | null
           atualizado_em?: string
           atualizado_por?: string | null
+          cobrado?: boolean
           complemento_ligado?: boolean
           gasto?: string
           tenant_id?: string
@@ -612,6 +618,8 @@ export type Database = {
           liberada: boolean
           observacao: string | null
           tenant_id: string
+          teto_avisado_centavos: number | null
+          teto_avisado_mes: string | null
           teto_gasto_mensal_centavos: number | null
           updated_at: string
         }
@@ -621,6 +629,8 @@ export type Database = {
           liberada?: boolean
           observacao?: string | null
           tenant_id: string
+          teto_avisado_centavos?: number | null
+          teto_avisado_mes?: string | null
           teto_gasto_mensal_centavos?: number | null
           updated_at?: string
         }
@@ -629,6 +639,8 @@ export type Database = {
           liberada?: boolean
           observacao?: string | null
           tenant_id?: string
+          teto_avisado_centavos?: number | null
+          teto_avisado_mes?: string | null
           teto_gasto_mensal_centavos?: number | null
           updated_at?: string
         }
@@ -652,6 +664,9 @@ export type Database = {
           modelo_apoio: string
           modelo_conversa: string
           preco_mensal_centavos: number | null
+          stripe_preco_id: string | null
+          stripe_produto_id: string | null
+          stripe_produto_uso_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -663,6 +678,9 @@ export type Database = {
           modelo_apoio?: string
           modelo_conversa?: string
           preco_mensal_centavos?: number | null
+          stripe_preco_id?: string | null
+          stripe_produto_id?: string | null
+          stripe_produto_uso_id?: string | null
         }
         Update: {
           atualizado_em?: string
@@ -673,6 +691,9 @@ export type Database = {
           modelo_apoio?: string
           modelo_conversa?: string
           preco_mensal_centavos?: number | null
+          stripe_preco_id?: string | null
+          stripe_produto_id?: string | null
+          stripe_produto_uso_id?: string | null
         }
         Relationships: []
       }
@@ -860,6 +881,61 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      agentes_ia_uso_mensal: {
+        Row: {
+          conta_id: string
+          created_at: string
+          custo_centavos: number
+          estado: string
+          id: string
+          loja: string
+          mes: string
+          motivo: string | null
+          stripe_invoice_id: string | null
+          stripe_invoice_item_id: string | null
+          tenant_id: string
+          tentativas: number
+          ultimo_erro: string | null
+          updated_at: string
+          valor_centavos: number
+        }
+        ComputedFields: never
+        Insert: {
+          conta_id: string
+          created_at?: string
+          custo_centavos: number
+          estado: string
+          id?: string
+          loja: string
+          mes: string
+          motivo?: string | null
+          stripe_invoice_id?: string | null
+          stripe_invoice_item_id?: string | null
+          tenant_id: string
+          tentativas?: number
+          ultimo_erro?: string | null
+          updated_at?: string
+          valor_centavos: number
+        }
+        Update: {
+          conta_id?: string
+          created_at?: string
+          custo_centavos?: number
+          estado?: string
+          id?: string
+          loja?: string
+          mes?: string
+          motivo?: string | null
+          stripe_invoice_id?: string | null
+          stripe_invoice_item_id?: string | null
+          tenant_id?: string
+          tentativas?: number
+          ultimo_erro?: string | null
+          updated_at?: string
+          valor_centavos?: number
+        }
+        Relationships: []
       }
       alert_rules: {
         Row: {
@@ -7313,6 +7389,7 @@ export type Database = {
         Args: { p_estudo: string; p_resultado: Json }
         Returns: undefined
       }
+      agente_ia_avisar_teto: { Args: { p_loja: string }; Returns: number }
       agente_ia_bloqueios: { Args: { p_agente: string }; Returns: string[] }
       agente_ia_buscar: {
         Args: {
@@ -7435,6 +7512,8 @@ export type Database = {
         Args: { p_mes: string }
         Returns: {
           chamadas: number
+          cobranca: string
+          cobranca_motivo: string
           conta: string
           conta_id: string
           custo_centavos: number
@@ -7462,6 +7541,18 @@ export type Database = {
         Args: { p_escrita: boolean; p_tenant: string }
         Returns: boolean
       }
+      agentes_ia_complemento_estado: {
+        Args: { p_conta: string }
+        Returns: {
+          ate: string
+          ativo: boolean
+          motivo: string
+        }[]
+      }
+      agentes_ia_complemento_sincronizar: {
+        Args: { p_cobrado: boolean; p_conta: string }
+        Returns: undefined
+      }
       agentes_ia_conta_da_loja: { Args: { p_loja: string }; Returns: string }
       agentes_ia_gasto_do_mes: { Args: { p_loja: string }; Returns: number }
       agentes_ia_inicio_do_mes: {
@@ -7469,6 +7560,30 @@ export type Database = {
         Returns: string
       }
       agentes_ia_liberado: { Args: { p_tenant: string }; Returns: boolean }
+      agentes_ia_meu_complemento: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      agentes_ia_uso_fechar: { Args: Record<PropertyKey, never>; Returns: number }
+      agentes_ia_uso_pago: {
+        Args: { p_fatura: string; p_ids: string[] }
+        Returns: number
+      }
+      agentes_ia_uso_pendentes: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          assinatura: string
+          conta: string
+          conta_id: string
+          dono: string
+          dono_id: string
+          id: string
+          loja: string
+          mes: string
+          tentativas: number
+          valor_centavos: number
+        }[]
+      }
       alerta_falha_webhook_stripe: {
         Args: { p_evento?: string; p_tipo: string }
         Returns: boolean

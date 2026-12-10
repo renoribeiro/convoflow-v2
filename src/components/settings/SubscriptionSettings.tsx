@@ -44,6 +44,7 @@ import { useDadosFiscais } from '@/hooks/useDadosFiscais';
 import { DadosFiscaisCard } from '@/components/billing/DadosFiscaisCard';
 import { CobrancasDaConta } from '@/components/billing/CobrancasDaConta';
 import { useAuth } from '@/contexts/AuthContext';
+import { AgentesIaAddonCard } from '@/components/settings/AgentesIaAddonCard';
 import { ApiAddonCard } from '@/components/settings/ApiAddonCard';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import { API_ADDON_PRICE_LABEL, API_ADDON_RELEASED } from '@/lib/api/release';
@@ -541,6 +542,8 @@ export const SubscriptionSettings = () => {
           acessoManual={!!(conta as { manual_access_granted?: boolean | null }).manual_access_granted}
         />
       ) : null}
+
+      {isGerente && <AgentesIaAddonCard status={temAssinatura ? conta.subscription_status : null} />}
 
       {/* Lojas / slots — só para o Gerente */}
       {isGerente && (

@@ -8,6 +8,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Power } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -30,6 +39,7 @@ import {
   type LojaDaIa,
   type PlataformaDaIa,
 } from '@/hooks/useAgentesIaAdmin';
+import { situacaoDoComplemento, textoDaCobranca } from '@/lib/agentesIa/cobranca';
 import { centavosDe, cotacaoDe, textoDosCentavos, ultimosMeses } from '@/lib/agentesIa/dinheiro';
 import { modelosPara, type UsoDoModelo } from '@/lib/agentesIa/modelos';
 import { IA_NAO_CONFIGURADA } from '@/lib/agentesIa/passos';
@@ -41,37 +51,113 @@ const ROTULO_DO_GASTO: Record<Gasto, string> = {
   repassar: 'Repassar o gasto',
 };
 
+/** A confirmação das ações que mexem na cobrança. Fica aberta enquanto salva. */
+function Confirmacao({ titulo, texto, botao, ocupado, fechar, confirmar }: {
+  titulo: string;
+  texto: string;
+  botao: string;
+  ocupado: boolean;
+  fechar: () => void;
+  confirmar: () => void;
+}) {
+  return (
+    <AlertDialog open onOpenChange={(aberto) => !aberto && !ocupado && fechar()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{titulo}</AlertDialogTitle>
+          <AlertDialogDescription>{texto}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={ocupado}>Voltar</AlertDialogCancel>
+          <Button onClick={confirmar} disabled={ocupado}>
+            {ocupado && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+            {botao}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 // ------------------------------------------------------------------ a IA
+
+function PrecoDoComplemento({ salvo }: { salvo: number | null }) {
+  const { salvarPreco } = useGravarAjustesDaIa();
+  const texto = textoDosCentavos(salvo);
+  const [preco, setPreco] = useState(texto);
+  const [erro, setErro] = useState('');
+  /** O preço que espera o "sim". undefined = nada esperando. */
+  const [novo, setNovo] = useState<number | null | undefined>();
+  useEffect(() => setPreco(texto), [texto]);
+
+  const pedir = () => {
+    const centavos = centavosDe(preco);
+    const vale = centavos === null || (centavos !== undefined && centavos >= 100);
+    setErro(vale ? '' : 'Escreva um preço a partir de 1 real, como 97,00, ou deixe vazio.');
+    if (vale) setNovo(centavos);
+  };
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor="preco-complemento">Preço do complemento por mês (R$)</Label>
+        <DicaDoCampo rotulo="Preço do complemento" texto="Vazio enquanto não for decidido. Sem preço, uma Conta que paga assinatura não consegue ligar o complemento." />
+      </div>
+      <div className="flex gap-2">
+        <Input
+          id="preco-complemento"
+          inputMode="decimal"
+          className="min-w-0"
+          placeholder="Ainda não decidido"
+          value={preco}
+          disabled={salvarPreco.isPending}
+          onChange={(e) => setPreco(e.target.value)}
+        />
+        <Button variant="outline" className="shrink-0" disabled={preco.trim() === texto || salvarPreco.isPending} onClick={pedir}>
+          Salvar preço
+        </Button>
+      </div>
+      {erro && <p className="text-sm text-destructive">{erro}</p>}
+      {novo !== undefined && (
+        <Confirmacao
+          titulo={novo === null ? 'Tirar o preço do complemento?' : `Cobrar ${formatCents(novo)} por mês?`}
+          texto={
+            novo === null
+              ? 'Nenhuma Conta que paga consegue ligar o complemento até você salvar outro preço. Quem já tem continua como está.'
+              : 'O preço passa a existir na cobrança de verdade e vale para a Conta que ligar o complemento a partir de agora. Quem já tem continua com o preço antigo.'
+          }
+          botao={novo === null ? 'Tirar o preço' : 'Salvar preço'}
+          ocupado={salvarPreco.isPending}
+          fechar={() => setNovo(undefined)}
+          confirmar={() => salvarPreco.mutate(novo, { onSuccess: () => setNovo(undefined) })}
+        />
+      )}
+    </div>
+  );
+}
 
 function QuadroDaIa({ plataforma, chave }: { plataforma: PlataformaDaIa; chave: boolean | undefined }) {
   const { ligar, desligar, salvarPlataforma } = useGravarAjustesDaIa();
   const [conversa, setConversa] = useState(plataforma.modelo_conversa);
   const [apoio, setApoio] = useState(plataforma.modelo_apoio);
-  const [preco, setPreco] = useState(textoDosCentavos(plataforma.preco_mensal_centavos));
   const [cotacao, setCotacao] = useState(String(plataforma.cotacao_dolar).replace('.', ','));
-  const [erros, setErros] = useState<{ preco?: string; cotacao?: string }>({});
+  const [erroDaCotacao, setErroDaCotacao] = useState('');
 
   useEffect(() => {
     setConversa(plataforma.modelo_conversa);
     setApoio(plataforma.modelo_apoio);
-    setPreco(textoDosCentavos(plataforma.preco_mensal_centavos));
     setCotacao(String(plataforma.cotacao_dolar).replace('.', ','));
-  }, [plataforma.modelo_conversa, plataforma.modelo_apoio, plataforma.preco_mensal_centavos, plataforma.cotacao_dolar]);
+  }, [plataforma.modelo_conversa, plataforma.modelo_apoio, plataforma.cotacao_dolar]);
 
   const ocupado = ligar.isPending || desligar.isPending || salvarPlataforma.isPending;
   const trocouModelo = conversa !== plataforma.modelo_conversa || apoio !== plataforma.modelo_apoio;
 
   const salvar = () => {
-    const centavos = centavosDe(preco);
     const dolar = cotacaoDe(cotacao);
-    const novos = {
-      preco: centavos === undefined ? 'Escreva o preço em reais, como 97,00, ou deixe vazio.' : undefined,
-      cotacao: dolar === null ? 'Escreva quanto vale um dólar, como 6,05.' : undefined,
-    };
-    setErros(novos);
-    if (centavos === undefined || dolar === null) return;
+    setErroDaCotacao(dolar === null ? 'Escreva quanto vale um dólar, como 6,05.' : '');
+    if (dolar === null) return;
     salvarPlataforma.mutate({
-      dados: { modelo_conversa: conversa, modelo_apoio: apoio, preco_mensal_centavos: centavos, cotacao_dolar: dolar },
+      dados: { modelo_conversa: conversa, modelo_apoio: apoio, cotacao_dolar: dolar },
       religar: plataforma.ia_ligada && trocouModelo,
     });
   };
@@ -139,21 +225,14 @@ function QuadroDaIa({ plataforma, chave }: { plataforma: PlataformaDaIa; chave: 
             setApoio,
             <DicaDoCampo rotulo="Modelo das tarefas de apoio" texto="Mais barato. Escreve o resumo que a equipe lê quando o agente passa a conversa e estuda as conversas da equipe." />,
           )}
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="preco-complemento">Preço do complemento por mês (R$)</Label>
-              <DicaDoCampo rotulo="Preço do complemento" texto="Vazio enquanto não for decidido. Por enquanto fica só registrado: nada é cobrado sozinho." />
-            </div>
-            <Input id="preco-complemento" inputMode="decimal" placeholder="Ainda não decidido" value={preco} disabled={ocupado} onChange={(e) => setPreco(e.target.value)} />
-            {erros.preco && <p className="text-sm text-destructive">{erros.preco}</p>}
-          </div>
+          <PrecoDoComplemento salvo={plataforma.preco_mensal_centavos} />
           <div className="space-y-1">
             <div className="flex items-center gap-1.5">
               <Label htmlFor="cotacao-dolar">Quanto vale um dólar (R$)</Label>
               <DicaDoCampo rotulo="Cotação do dólar" texto="O Vercel cobra em dólar. Esta cotação transforma o gasto em reais, para o limite de cada Loja e para o relatório." />
             </div>
             <Input id="cotacao-dolar" inputMode="decimal" value={cotacao} disabled={ocupado} onChange={(e) => setCotacao(e.target.value)} />
-            {erros.cotacao && <p className="text-sm text-destructive">{erros.cotacao}</p>}
+            {erroDaCotacao && <p className="text-sm text-destructive">{erroDaCotacao}</p>}
           </div>
         </div>
 
@@ -246,10 +325,13 @@ function LinhaDaLoja({ loja }: { loja: LojaDaIa }) {
   );
 }
 
-function CartaoDaConta({ conta }: { conta: ContaDaIa }) {
-  const { salvarConta } = useGravarAjustesDaIa();
+function CartaoDaConta({ conta, preco }: { conta: ContaDaIa; preco: number | null }) {
+  const { salvarConta, mudarComplemento } = useGravarAjustesDaIa();
+  /** Conta que paga: liga e desliga só depois do "sim". */
+  const [confirmando, setConfirmando] = useState<boolean | null>(null);
   const salvar = (mudou: Partial<Pick<ContaDaIa, 'complemento_ligado' | 'gasto'>>) =>
     salvarConta.mutate({ id: conta.id, complemento_ligado: conta.complemento_ligado, gasto: conta.gasto, ...mudou });
+  const situacao = situacaoDoComplemento(conta, preco);
 
   return (
     <div className="space-y-3 rounded-md border p-4" data-testid="conta-da-ia">
@@ -263,9 +345,9 @@ function CartaoDaConta({ conta }: { conta: ContaDaIa }) {
             <Switch
               id={`complemento-${conta.id}`}
               aria-label={`Complemento Agentes de IA da Conta ${conta.nome}`}
-              checked={conta.complemento_ligado}
-              disabled={salvarConta.isPending}
-              onCheckedChange={(v) => salvar({ complemento_ligado: v })}
+              checked={situacao.ligado}
+              disabled={situacao.travado || salvarConta.isPending || mudarComplemento.isPending}
+              onCheckedChange={(v) => (conta.assinatura ? setConfirmando(v) : salvar({ complemento_ligado: v }))}
             />
           </div>
           <Select value={conta.gasto} disabled={salvarConta.isPending} onValueChange={(v) => salvar({ gasto: v as Gasto })}>
@@ -279,6 +361,24 @@ function CartaoDaConta({ conta }: { conta: ContaDaIa }) {
           </Select>
         </div>
       </div>
+      {situacao.texto && <p className="text-sm text-muted-foreground">{situacao.texto}</p>}
+      {conta.gasto === 'repassar' && situacao.ligado && !conta.assinatura && (
+        <p className="text-sm text-warning">Sem assinatura não há fatura: o gasto desta Conta fica só no relatório.</p>
+      )}
+      {confirmando !== null && (
+        <Confirmacao
+          titulo={confirmando ? `Ligar o complemento na Conta ${conta.nome}?` : `Desligar o complemento na Conta ${conta.nome}?`}
+          texto={
+            confirmando
+              ? `São ${formatCents(preco ?? 0)} por mês na assinatura da Conta. Na próxima fatura entra o valor proporcional aos dias que faltam deste mês.`
+              : 'O valor sai da próxima fatura, sem crédito. Os agentes funcionam até o fim do mês já pago.'
+          }
+          botao={confirmando ? 'Ligar e cobrar' : 'Desligar'}
+          ocupado={mudarComplemento.isPending}
+          fechar={() => setConfirmando(null)}
+          confirmar={() => mudarComplemento.mutate({ conta: conta.id, ligar: confirmando }, { onSuccess: () => setConfirmando(null) })}
+        />
+      )}
       {conta.lojas.length === 0 ? (
         <p className="text-sm text-muted-foreground">Esta Conta ainda não tem Loja.</p>
       ) : (
@@ -292,7 +392,7 @@ function CartaoDaConta({ conta }: { conta: ContaDaIa }) {
   );
 }
 
-function QuadroDasContas({ contas }: { contas: ContaDaIa[] }) {
+function QuadroDasContas({ contas, preco }: { contas: ContaDaIa[]; preco: number | null }) {
   const [busca, setBusca] = useState('');
   const termo = normalizeForSearch(busca);
   const mostradas = termo
@@ -310,7 +410,7 @@ function QuadroDasContas({ contas }: { contas: ContaDaIa[] }) {
           />
         </div>
         <CardDescription>
-          "Repassar" soma o gasto da IA para você cobrar do cliente. "Absorver" deixa o gasto com o ConvoFlow. Loja liberada passa a ver a tela Agentes de IA.
+          "Repassar" põe o gasto com a IA na fatura seguinte do cliente, numa linha separada. "Absorver" deixa o gasto com o ConvoFlow. Loja liberada passa a ver a tela Agentes de IA.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -318,7 +418,7 @@ function QuadroDasContas({ contas }: { contas: ContaDaIa[] }) {
         {mostradas.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhuma Conta encontrada.</p>
         ) : (
-          mostradas.map((c) => <CartaoDaConta key={c.id} conta={c} />)
+          mostradas.map((c) => <CartaoDaConta key={c.id} conta={c} preco={preco} />)
         )}
       </CardContent>
     </Card>
@@ -334,6 +434,7 @@ const COLUNAS: ResponsiveColumn<GastoDaLoja>[] = [
   { key: 'chamadas', header: 'Chamadas à IA', cell: (g) => Number(g.chamadas).toLocaleString('pt-BR') },
   { key: 'tokens', header: 'Tokens lidos e escritos', hideBelow: 'lg', cell: (g) => `${Number(g.tokens_entrada).toLocaleString('pt-BR')} e ${Number(g.tokens_saida).toLocaleString('pt-BR')}` },
   { key: 'custo', header: 'Gasto estimado', cell: (g) => formatCents(Number(g.custo_centavos)) },
+  { key: 'cobranca', header: 'Na fatura', cell: (g) => textoDaCobranca(g.cobranca, g.cobranca_motivo) },
 ];
 
 function QuadroDoGasto() {
@@ -361,7 +462,7 @@ function QuadroDoGasto() {
           </Select>
         </div>
         <CardDescription>
-          Estimativa pelo preço de cada modelo e pela cotação do dólar no dia. Conversas de teste e estudos das conversas da equipe entram na conta.
+          Estimativa pelo preço de cada modelo e pela cotação do dólar no dia. Conversas de teste e estudos das conversas da equipe entram na conta. O que é para repassar vai para a fatura quando o mês acaba.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -416,7 +517,7 @@ export default function AgentesIaAdminPage() {
         <>
           {/* Erro ao perguntar pela chave: mostra como "ainda não sei", com Ligar travado. */}
           <QuadroDaIa plataforma={ajustes.data.plataforma} chave={chave.data} />
-          <QuadroDasContas contas={ajustes.data.contas} />
+          <QuadroDasContas contas={ajustes.data.contas} preco={ajustes.data.plataforma.preco_no_stripe ? ajustes.data.plataforma.preco_mensal_centavos : null} />
           <QuadroDoGasto />
         </>
       )}

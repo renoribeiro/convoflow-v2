@@ -1,16 +1,21 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
+import Stripe from 'npm:stripe@14.14.0';
+import { precoValido, salvarPrecoNoStripe, type PlataformaStripe } from '../_shared/agentes-ia-addon.ts';
 import { createLogger } from '../_shared/logger.ts';
 import { buildCorsHeaders } from '../_shared/validation.ts';
 import { criarGateway } from '../_shared/ia/provedores/gateway.ts';
 
 /**
  * Admin › Ajustes de IA, o que o banco não consegue fazer: saber se a chave do
- * Vercel AI Gateway existe (secret AI_GATEWAY_API_KEY) e ligar a IA.
+ * Vercel AI Gateway existe (secret AI_GATEWAY_API_KEY), ligar a IA e salvar o
+ * preço do complemento, que cria o produto e o preço no Stripe.
  *
  * JSON: { acao: 'situacao' } → { chave: true | false }
  *       { acao: 'ligar' }    → testa os dois modelos escolhidos com uma frase
  *                              curta e só então liga a chave geral.
+ *       { acao: 'salvar_preco', preco_centavos: 9700 | null } → o preço novo
+ *                              vale para quem liga a partir de agora; null tira.
  * Desligar é pela função do banco (agentes_ia_admin_salvar_plataforma).
  *
  * Só o superadmin ativo. A chave nunca é devolvida nem registrada.
@@ -47,10 +52,33 @@ Deno.serve(async (req: Request) => {
   const { data: chamador } = await admin.from('profiles').select('role, status').eq('user_id', user.id).maybeSingle();
   if (chamador?.role !== 'superadmin' || chamador.status !== 'active') return responder({ ok: false, error: 'Sem permissão.' }, 403);
 
-  const body = (await req.json().catch(() => null)) as { acao?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { acao?: unknown; preco_centavos?: unknown } | null;
   const gateway = criarGateway(Deno.env.get('AI_GATEWAY_API_KEY'));
 
   if (body?.acao === 'situacao') return responder({ ok: true, chave: gateway !== null }, 200);
+
+  if (body?.acao === 'salvar_preco') {
+    const centavos = precoValido(body.preco_centavos);
+    if (centavos === undefined) return responder({ ok: false, error: 'Escreva um preço de R$ 1,00 a R$ 100.000,00.' }, 400);
+    const chaveStripe = Deno.env.get('STRIPE_SECRET_KEY');
+    if (!chaveStripe) return responder({ ok: false, error: 'A cobrança não está configurada no servidor.' }, 500);
+    const { data: p, error } = await admin.from('agentes_ia_plataforma').select('stripe_produto_id, stripe_preco_id, stripe_produto_uso_id').maybeSingle();
+    if (error || !p) return responder({ ok: false, error: 'Não foi possível ler os ajustes agora.' }, 500);
+    const stripe = new Stripe(chaveStripe, { apiVersion: '2024-12-18.acacia' as Stripe.LatestApiVersion, httpClient: Stripe.createFetchHttpClient() });
+    try {
+      const ids = await salvarPrecoNoStripe(stripe, p as PlataformaStripe, centavos);
+      const { error: erroSalvar } = await admin
+        .from('agentes_ia_plataforma')
+        .update({ ...ids, preco_mensal_centavos: centavos, atualizado_em: new Date().toISOString(), atualizado_por: user.id })
+        .eq('id', true);
+      if (erroSalvar) throw new Error(erroSalvar.message);
+      logger.info('agentes-ia-admin: preço salvo', { centavos });
+      return responder({ ok: true }, 200);
+    } catch (e) {
+      logger.error('agentes-ia-admin: o preço não foi salvo', { erro: e instanceof Error ? e.message : String(e) });
+      return responder({ ok: false, error: 'O preço não foi salvo. Tente de novo em instantes.' }, 500);
+    }
+  }
 
   if (body?.acao === 'ligar') {
     if (!gateway) {
