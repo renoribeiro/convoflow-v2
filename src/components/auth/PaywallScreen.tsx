@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Lock, Check, LogOut, Loader2, RefreshCw, AlertTriangle, Mail, Gift, Info } from 'lucide-react';
+import { Lock, Check, LogOut, Loader2, RefreshCw, AlertTriangle, Mail, Gift, Info, Barcode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,6 +13,17 @@ import { FeatureHelp } from '@/components/shared/FeatureHelp';
 import { DadosFiscaisCard } from '@/components/billing/DadosFiscaisCard';
 import { motivoSemAssinatura } from '@/lib/billing/subscriptionView';
 import { useDadosFiscais } from '@/hooks/useDadosFiscais';
+import { useEstadoDoBoleto } from '@/hooks/useEstadoDoBoleto';
+import { BoletoDaConta } from '@/components/billing/BoletoDaConta';
+import { EscolhaDaForma, GerarBoletoDaAssinatura, type FormaDePagamento } from '@/components/billing/FormaDePagamento';
+import {
+  ESTADO_SEM_BOLETO,
+  situacaoDoBoleto,
+  TEXTO_LIBERA,
+  type BoletoNaTela,
+  type EstadoDoBoleto,
+  type ResultadoDaAssinaturaPorBoleto,
+} from '@/lib/billing/boletoNaTela';
 import {
   COMO_CANCELAR_NO_TESTE,
   TRIAL_DAYS,
@@ -80,6 +91,14 @@ import {
  * esta tela, sem chegar à aba Assinatura. Sem eles o botão fica travado (e o
  * create-checkout-session recusaria do mesmo jeito).
  *
+ * BOLETO (sessão 3, escondido até a sessão 4). O servidor diz se a Conta do
+ * Gerente pode pagar por boleto (cobranca-boleto › estado). Liberada, a tela
+ * oferece "Cartão" ou "Boleto" antes do botão; com um boleto em aberto (o
+ * primeiro, esperando o pagamento, ou a mensalidade que passou do prazo e
+ * trancou a Conta), a tela mostra o boleto, "Ver boleto" e "Gerar novo
+ * boleto" no lugar de assinar de novo: o Gerente paga e volta sem falar com
+ * ninguém. Sem resposta do servidor, a tela é a de sempre, só com cartão.
+ *
  * QUEM É O DONO DA CONTA. Seria útil dizer ao gestor "fale com fulano", e
  * deliberadamente não dizemos: o RLS de `tenants` só entrega a linha da própria
  * Loja (`id = get_current_user_tenant_id()`), e o perfil do Gerente vive em
@@ -100,6 +119,8 @@ export const PaywallScreen = () => {
   const [demorando, setDemorando] = useState(false);
   // Lido uma vez: é como a pessoa CHEGOU aqui (o Stripe devolve com ?checkout=).
   const [retorno] = useState(() => checkoutReturnFrom(window.location?.search));
+  const [forma, setForma] = useState<FormaDePagamento>('cartao');
+  const [boletoGerado, setBoletoGerado] = useState<BoletoNaTela | null>(null);
 
   const podeAssinar = role === 'gerente' && CHECKOUT_ENABLED;
 
@@ -129,6 +150,15 @@ export const PaywallScreen = () => {
   });
   const disponibilidade = lerDisponibilidadeDoTeste(consultaConta.data);
   const limitesDoTeste = useLimitesDaPlataforma(perguntarConta);
+
+  // Boleto: o servidor responde só ao Gerente da própria Conta.
+  const boleto = useEstadoDoBoleto(contaId, podeAssinar);
+  const estadoDoBoleto: EstadoDoBoleto | null = boletoGerado
+    ? { ...(boleto.estado ?? ESTADO_SEM_BOLETO), forma: 'boleto', boleto: boletoGerado }
+    : boleto.estado;
+  const situacaoBoleto = situacaoDoBoleto(estadoDoBoleto);
+  const escolherForma = !!estadoDoBoleto?.liberado && !estadoDoBoleto.boleto;
+  const porBoleto = escolherForma && forma === 'boleto';
 
   // O motivo do bloqueio, para o Gerente (achado 118): ele lê a linha da
   // própria Conta. Gestor e Atendente não leem a Conta (RLS de tenants) e
@@ -233,8 +263,23 @@ export const PaywallScreen = () => {
     }
   };
 
+  const quandoGerouOBoleto = async (r: ResultadoDaAssinaturaPorBoleto) => {
+    if (r.situacao === 'boleto') {
+      setBoletoGerado(r.boleto);
+      void boleto.recarregar();
+      return;
+    }
+    toast({
+      title: 'Assinatura ativa',
+      description: 'O cupom cobriu o valor inteiro: não há boleto para pagar. O sistema abre em seguida.',
+    });
+    await handleReconferir();
+  };
+
   const dataDaCobranca = trialChargeDateLabel();
-  const carregandoConta = perguntarConta && consultaConta.isLoading && variante !== 'confirmando';
+  const carregandoConta =
+    ((perguntarConta && consultaConta.isLoading) || boleto.carregando) && variante !== 'confirmando';
+  const mostrarBoleto = podeAssinar && variante !== 'confirmando' && !!estadoDoBoleto?.boleto;
 
   return (
     <div className="min-h-screen bg-muted/30 flex items-center justify-center p-4">
@@ -290,6 +335,66 @@ export const PaywallScreen = () => {
               <ContatoDeSuporte titulo="Passou muito tempo e nada?" />
             </CardContent>
           </>
+        ) : mostrarBoleto && estadoDoBoleto ? (
+          <>
+            <CardHeader className="text-center">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-muted">
+                {situacaoBoleto?.chave === 'bloqueado' ? (
+                  <Lock className="h-7 w-7 text-muted-foreground" />
+                ) : (
+                  <Barcode className="h-7 w-7 text-muted-foreground" />
+                )}
+              </div>
+              <div className="flex items-center justify-center gap-1.5">
+                <CardTitle className="text-2xl">
+                  {situacaoBoleto?.chave === 'bloqueado'
+                    ? 'Acesso bloqueado por falta de pagamento'
+                    : situacaoBoleto?.chave === 'primeiro_vencido'
+                      ? 'Boleto vencido'
+                      : boletoGerado
+                        ? 'Boleto gerado'
+                        : 'Falta pagar o boleto'}
+                </CardTitle>
+                <FeatureHelp helpKey="page:paywall" docsLink={false} />
+              </div>
+              <CardDescription>
+                {nome && ehConta ? (
+                  <>
+                    Conta <strong>{nome}</strong>.{' '}
+                  </>
+                ) : null}
+                {situacaoBoleto?.chave === 'primeiro_vencido'
+                  ? 'Nada foi cobrado.'
+                  : `Pague o boleto para liberar o sistema para você e suas Lojas. ${TEXTO_LIBERA}`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <BoletoDaConta
+                estado={estadoDoBoleto}
+                temAssinatura={false}
+                comCartao={false}
+                detalhesAbertos={!!boletoGerado || situacaoBoleto?.chave === 'bloqueado'}
+                onMudou={async () => {
+                  setBoletoGerado(null);
+                  await boleto.recarregar();
+                }}
+              />
+              <Button
+                variant="outline"
+                onClick={handleReconferir}
+                disabled={reconferindo}
+                className="w-full gap-2"
+              >
+                {reconferindo ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-4 h-4" />
+                )}
+                Já paguei, reconferir acesso
+              </Button>
+              <ContatoDeSuporte titulo="Prefere resolver com uma pessoa?" />
+            </CardContent>
+          </>
         ) : variante === 'teste-gratis' ? (
           <>
             <CardHeader className="text-center">
@@ -297,7 +402,9 @@ export const PaywallScreen = () => {
                 <Gift className="h-7 w-7 text-muted-foreground" />
               </div>
               <div className="flex items-center justify-center gap-1.5">
-                <CardTitle className="text-2xl">Comece seu teste grátis de {TRIAL_DAYS} dias</CardTitle>
+                <CardTitle className="text-2xl">
+                  {porBoleto ? 'Assine o ConvoFlow' : `Comece seu teste grátis de ${TRIAL_DAYS} dias`}
+                </CardTitle>
                 <FeatureHelp helpKey="page:paywall" docsLink={false} />
               </div>
               <CardDescription>
@@ -308,10 +415,26 @@ export const PaywallScreen = () => {
                 ) : (
                   <>Sua Conta está pronta. </>
                 )}
-                Falta cadastrar o cartão para liberar o sistema para você e suas Lojas.
+                {porBoleto
+                  ? 'Falta pagar o primeiro boleto para liberar o sistema para você e suas Lojas.'
+                  : 'Falta cadastrar o cartão para liberar o sistema para você e suas Lojas.'}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
+              {escolherForma ? (
+                <EscolhaDaForma
+                  forma={forma}
+                  onChange={setForma}
+                  notaCartao={`Teste grátis de ${TRIAL_DAYS} dias. Hoje você não paga nada.`}
+                  id="forma-teste"
+                />
+              ) : null}
+              {porBoleto ? (
+                <p className="text-center text-sm text-muted-foreground">
+                  {PLAN_PRICE_LABEL} por mês ({PLAN_NAME} com {INCLUDED_SLOTS} Lojas incluídas).
+                </p>
+              ) : (
+              <>
               <ul className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm" data-testid="termos-do-teste">
                 <li>
                   <strong>Hoje você não paga nada.</strong>
@@ -338,6 +461,8 @@ export const PaywallScreen = () => {
                   </p>
                 </div>
               ) : null}
+              </>
+              )}
 
               <ul className="space-y-2 text-sm">
                 {PLAN_FEATURES.map((f) => (
@@ -362,18 +487,24 @@ export const PaywallScreen = () => {
                 </Alert>
               ) : null}
 
-              <Button
-                onClick={handleAssinar}
-                disabled={enviando || faltamDadosFiscais}
-                className="w-full bg-success hover:bg-success/90 text-success-foreground"
-              >
-                {enviando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                Começar teste grátis
-              </Button>
+              {porBoleto ? (
+                <GerarBoletoDaAssinatura desabilitado={faltamDadosFiscais} onPronto={quandoGerouOBoleto} id="boleto-teste" />
+              ) : (
+                <Button
+                  onClick={handleAssinar}
+                  disabled={enviando || faltamDadosFiscais}
+                  className="w-full bg-success hover:bg-success/90 text-success-foreground"
+                >
+                  {enviando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                  Começar teste grátis
+                </Button>
+              )}
               {faltamDadosFiscais ? <AvisoDadosFiscais /> : null}
-              <p className="text-center text-xs text-muted-foreground">
-                O cartão é cadastrado no ambiente seguro do Stripe.
-              </p>
+              {porBoleto ? null : (
+                <p className="text-center text-xs text-muted-foreground">
+                  O cartão é cadastrado no ambiente seguro do Stripe.
+                </p>
+              )}
 
               <Button
                 variant="outline"
@@ -386,7 +517,7 @@ export const PaywallScreen = () => {
                 ) : (
                   <RefreshCw className="w-4 h-4" />
                 )}
-                Já cadastrei o cartão, reconferir acesso
+                {porBoleto ? 'Já paguei, reconferir acesso' : 'Já cadastrei o cartão, reconferir acesso'}
               </Button>
 
               <ContatoDeSuporte titulo="Ficou com alguma dúvida?" />
@@ -452,7 +583,24 @@ export const PaywallScreen = () => {
 
             {retorno === 'cancel' ? <SaiuDoPagamento /> : null}
 
-            {TRIAL_OFFER_ENABLED && disponibilidade.documentoJaUsou === true ? (
+            {situacaoBoleto?.chave === 'primeiro_anulado' ? (
+              <Alert data-testid="boleto-anterior-vencido">
+                <Info className="h-4 w-4" />
+                <AlertTitle>{situacaoBoleto.titulo}</AlertTitle>
+                <AlertDescription>{situacaoBoleto.descricao}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            {escolherForma ? (
+              <EscolhaDaForma
+                forma={forma}
+                onChange={setForma}
+                notaCartao="A cobrança começa hoje, no cartão."
+                id="forma-assinar"
+              />
+            ) : null}
+
+            {TRIAL_OFFER_ENABLED && disponibilidade.documentoJaUsou === true && !porBoleto ? (
               <Alert data-testid="documento-ja-teve-teste">
                 <AlertTitle>Este CNPJ ou CPF já teve um teste grátis</AlertTitle>
                 <AlertDescription>
@@ -478,14 +626,18 @@ export const PaywallScreen = () => {
               </Alert>
             ) : null}
 
-            <Button
-              onClick={handleAssinar}
-              disabled={enviando || faltamDadosFiscais}
-              className="w-full bg-success hover:bg-success/90 text-success-foreground"
-            >
-              {enviando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Assinar agora por {PLAN_PRICE_LABEL}/mês
-            </Button>
+            {porBoleto ? (
+              <GerarBoletoDaAssinatura desabilitado={faltamDadosFiscais} onPronto={quandoGerouOBoleto} id="boleto-assinar" />
+            ) : (
+              <Button
+                onClick={handleAssinar}
+                disabled={enviando || faltamDadosFiscais}
+                className="w-full bg-success hover:bg-success/90 text-success-foreground"
+              >
+                {enviando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                Assinar agora por {PLAN_PRICE_LABEL}/mês
+              </Button>
+            )}
             {faltamDadosFiscais ? <AvisoDadosFiscais /> : null}
 
             <Button

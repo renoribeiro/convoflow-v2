@@ -7,6 +7,8 @@ import { recordChargeFromEvent, type ChargeRow } from '../_shared/billing-charge
 import { avisarFalhaDoWebhook, type FalhaDoWebhook } from '../_shared/alerta-webhook-stripe.ts'
 import { sendViaResend } from '../_shared/report-core.ts'
 import { agentesIaNoWebhook } from '../_shared/agentes-ia-addon.ts'
+import { boletoNoWebhook, type BoletoGravado } from '../_shared/boleto.ts'
+import type { BillingDetailsRow } from '../_shared/billing-details.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
   apiVersion: '2024-12-18.acacia' as Stripe.LatestApiVersion,
@@ -280,6 +282,56 @@ serve(async (req) => {
   } catch (err) {
     console.error(`Erro nos Agentes de IA do evento ${event.id}: ${err.message}`)
     falhas.push(`agentes_ia: ${err.message}`)
+  }
+
+  try {
+    // Boleto (sessão 2): só assinatura marcada metadata.forma = 'boleto'. Gera
+    // o boleto da renovação, grava a fatura em public.boletos (pagar libera a
+    // Conta na hora) e passa a assinatura para fatura enviada depois da
+    // primeira paga. Cartão sai na primeira pergunta. Ver _shared/boleto.ts.
+    const b = await boletoNoWebhook(event, visto, {
+      stripe,
+      contaDaAssinatura: async (subscriptionId, metadataTenant) => {
+        const { data, error } = await supabase
+          .from('tenants').select('id').eq('subscription_id', subscriptionId).eq('kind', 'account').limit(1);
+        if (error) throw error;
+        if (data?.[0]?.id) return data[0].id as string;
+        if (!metadataTenant) return null;
+        const { data: m, error: e2 } = await supabase
+          .from('tenants').select('id').eq('id', metadataTenant).eq('kind', 'account').maybeSingle();
+        if (e2) return null;
+        return (m?.id as string | undefined) ?? null;
+      },
+      dadosDaNota: async (contaId) => {
+        const { data, error } = await supabase
+          .from('tenant_billing_details')
+          .select('person_type, tax_id, legal_name, cep, street, number, complement, district, city, city_ibge_code, state, invoice_email, cpf_cidade_confirmada_em')
+          .eq('tenant_id', contaId).maybeSingle();
+        if (error) throw error;
+        return (data as BillingDetailsRow | null) ?? null;
+      },
+      boletoDaFatura: async (invoiceId) => {
+        const { data, error } = await supabase.from('boletos').select('geracoes, vence_em').eq('stripe_invoice_id', invoiceId).maybeSingle();
+        if (error) throw error;
+        return (data as { geracoes: number; vence_em: string } | null) ?? null;
+      },
+      gravar: async (linha) => {
+        const { data, error } = await supabase.rpc('boleto_gravar', linha);
+        if (error) throw error;
+        return data as BoletoGravado;
+      },
+      agora: () => new Date(),
+    })
+    if (b.resultado === 'feito') {
+      console.log(`Boleto: Conta ${b.conta}, assinatura ${b.assinatura}${b.faturaEnviada ? ', passou para fatura enviada' : ''}${b.gerado ? ', boleto gerado' : ''}${b.linha ? `, fatura ${b.linha.stripe_invoice_id} ${b.linha.situacao} (geracao ${b.linha.geracoes})` : ''}`)
+    } else if (b.resultado === 'sem_conta') {
+      console.warn(`Boleto: assinatura ${b.assinatura} sem Conta correspondente.`)
+    }
+  } catch (err) {
+    // Sem a mensagem do Stripe no log: ela pode repetir dado do pagador.
+    const e = err as { type?: unknown; code?: unknown; message?: unknown }
+    console.error(`Erro no boleto do evento ${event.id}: ${e?.type ? `${e.type} ${e.code ?? ''}` : String(e?.message ?? err)}`)
+    falhas.push('boleto')
   }
 
   if (falhas.length) {

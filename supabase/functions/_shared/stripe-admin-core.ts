@@ -35,6 +35,7 @@ import {
   type AttendantBillingDeps,
 } from './attendant-billing.ts';
 import { API_PRICE_ENV, API_PRODUCT_ENV, ensureApiProduct } from './api-addon.ts';
+import { contaComBoletoEmAtraso } from './boleto.ts';
 
 // ---------------------------------------------------------------------------
 // Contrato
@@ -1358,6 +1359,8 @@ async function attendantDeps(deps: StripeAdminDeps): Promise<AttendantBillingDep
   return {
     stripe,
     db: deps.db,
+    // deno-lint-ignore no-explicit-any
+    emAtraso: (contaId: string) => contaComBoletoEmAtraso(deps.db as any, contaId),
     productId: deps.getEnv(ATTENDANT_PRODUCT_ENV)?.trim() || null,
     now: deps.now,
     actorUserId: deps.caller?.kind === 'superadmin' ? deps.caller.userId ?? null : null,

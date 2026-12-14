@@ -18,6 +18,7 @@ import { createLogger } from '../_shared/logger.ts';
 import { buildCorsHeaders } from '../_shared/validation.ts';
 import { apiLiberada } from '../_shared/api/nucleo.ts';
 import { AgentesIaError, contaDoPedido, mudarComplemento, type Caller, type ContaDaIa } from '../_shared/agentes-ia-addon.ts';
+import { contaComBoletoEmAtraso } from '../_shared/boleto.ts';
 
 Deno.serve(async (req: Request) => {
   const logger = createLogger(req);
@@ -74,6 +75,7 @@ Deno.serve(async (req: Request) => {
           if (error) throw new Error(`a assinatura mudou, mas a Conta não: ${error.message}`);
         },
         log: (msg, ctx) => logger.info(msg, ctx),
+        emAtraso: (contaId: string) => contaComBoletoEmAtraso(admin, contaId),
       },
       conta,
       body?.ligar,

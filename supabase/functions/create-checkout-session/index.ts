@@ -15,6 +15,8 @@ import {
   stripeCustomerUpdate,
   type BillingDetailsRow,
 } from "../_shared/billing-details.ts";
+import { clienteDaConta, naoExiste } from "../_shared/stripe-cliente.ts";
+import { MSG_PRIMEIRO_EM_ABERTO } from "../_shared/boleto.ts";
 
 // =============================================================================
 // create-checkout-session
@@ -59,57 +61,6 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
-
-/** O erro do Stripe para "esse id não existe nesta conta do Stripe". */
-function naoExiste(err: unknown): boolean {
-  return (err as { code?: unknown } | null)?.code === "resource_missing";
-}
-
-/**
- * O cliente do Stripe desta Conta: o guardado em tenants.stripe_customer_id se
- * ele ainda existe no Stripe; senão, um novo, gravado na Conta.
- *
- * "Ainda existe" importa: o id guardado pode ser de outra conta do Stripe (a
- * troca de conta do ConvoFlow), do modo de teste, ou de um cliente apagado.
- * Passar um id assim ao checkout derrubaria a assinatura da Conta com um erro
- * que o gerente não entende.
- *
- * A chave de idempotência amarra a criação à Conta e ao id que estava gravado:
- * clique duplo cria UM cliente só (o Stripe devolve o mesmo por 24 h).
- */
-async function clienteDaConta(
-  stripe: Stripe,
-  admin: ReturnType<typeof createClient>,
-  conta: { tenantId: string; nome: string | null; email: string | null; atual: string | null },
-): Promise<string> {
-  if (conta.atual) {
-    try {
-      const existente = await stripe.customers.retrieve(conta.atual);
-      if (!(existente as { deleted?: boolean }).deleted) return conta.atual;
-    } catch (err) {
-      if (!naoExiste(err)) throw err;
-    }
-  }
-
-  const novo = await stripe.customers.create(
-    {
-      email: conta.email ?? undefined,
-      name: conta.nome ?? undefined,
-      metadata: { tenant_id: conta.tenantId },
-    },
-    { idempotencyKey: `convoflow-cliente:${conta.tenantId}:${conta.atual ?? "nenhum"}` },
-  );
-
-  const { error } = await admin
-    .from("tenants")
-    .update({ stripe_customer_id: novo.id })
-    .eq("id", conta.tenantId);
-  // Não gravar não impede a venda: o stripe-webhook grava o cliente da
-  // assinatura quando o checkout terminar.
-  if (error) console.error("Falha ao gravar stripe_customer_id:", error.message);
-
-  return novo.id;
-}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -258,6 +209,24 @@ serve(async (req) => {
     if (bloqueio) {
       return new Response(
         JSON.stringify({ error: bloqueio }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // Boleto da assinatura em aberto (sessão 2 do boleto): pagar no cartão
+    // agora criaria uma segunda assinatura, e o boleto ainda pode ser pago.
+    // Sem resposta do banco, segue como antes: o cartão não para por isto.
+    const { data: primeiroBoleto, error: boletoError } = await admin
+      .from("boletos")
+      .select("stripe_invoice_id")
+      .eq("tenant_id", tenantId)
+      .eq("primeira", true)
+      .eq("situacao", "aberto")
+      .limit(1);
+    if (boletoError) console.error("Falha ao conferir boleto em aberto:", boletoError.code);
+    else if ((primeiroBoleto ?? []).length > 0) {
+      return new Response(
+        JSON.stringify({ error: MSG_PRIMEIRO_EM_ABERTO, code: "boleto_em_aberto" }),
         { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }

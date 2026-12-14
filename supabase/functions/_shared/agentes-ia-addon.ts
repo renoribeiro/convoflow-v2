@@ -34,6 +34,7 @@ import {
   type SubscriptionLike,
 } from './api-addon.ts';
 import { can, normalizeRole } from './capabilities.ts';
+import { BoletoError, MSG_EM_ATRASO } from './boleto.ts';
 
 export type { Caller, StripeLike };
 
@@ -197,6 +198,8 @@ export interface ComplementoDeps {
   saveConta(id: string, patch: { cobrado: boolean; ate?: string | null }): Promise<void>;
   now(): Date;
   log?: (msg: string, ctx?: Record<string, unknown>) => void;
+  /** Boleto vencido e sem pagamento (public.boleto_em_atraso): não muda nada. */
+  emAtraso?(contaId: string): Promise<boolean>;
 }
 
 /** Relê a assinatura no fim: o que fica gravado vem do Stripe, não do pedido. */
@@ -207,6 +210,15 @@ export async function mudarComplemento(deps: ComplementoDeps, contaId: string, l
   if (conta.subscription_status === 'trialing') throw new AgentesIaError(MSG_TESTE_GRATIS, 409);
   if (conta.subscription_status === 'past_due') throw new AgentesIaError(MSG_PAGAMENTO_PENDENTE, 409);
   if (!conta.subscription_id || conta.subscription_status !== 'active') throw new AgentesIaError(MSG_SEM_ASSINATURA, 409);
+  if (deps.emAtraso) {
+    let atrasado: boolean;
+    try {
+      atrasado = await deps.emAtraso(conta.id);
+    } catch (e) {
+      throw new AgentesIaError(e instanceof BoletoError ? e.message : 'Não foi possível conferir os boletos da Conta.', 503);
+    }
+    if (atrasado) throw new AgentesIaError(MSG_EM_ATRASO, 409);
+  }
   if (!deps.produtoId || (ligar && !deps.precoId)) throw new AgentesIaError(MSG_SEM_PRECO, 409);
   if (ligar) {
     let preco: (PriceLike & { active?: boolean | null }) | null = null;

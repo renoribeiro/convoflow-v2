@@ -38,6 +38,7 @@ import {
   type SlotAccountRow,
   type SlotCaller,
 } from '../_shared/store-slots.ts';
+import { BoletoError, MSG_EM_ATRASO, contaComBoletoEmAtraso } from '../_shared/boleto.ts';
 
 const json = (body: unknown, status: number, cors: Record<string, string>) =>
   new Response(JSON.stringify(body), {
@@ -143,6 +144,16 @@ Deno.serve(async (req: Request) => {
       throw new SecureError(authz.error, 'FORBIDDEN', authz.status);
     }
     const account = conta as SlotAccountRow;
+
+    // 2b) Boleto vencido e sem pagamento: a vaga entraria num boleto atrasado.
+    //     Só Conta de boleto tem linha em public.boletos; cartão passa direto.
+    let emAtraso: boolean;
+    try {
+      emAtraso = await contaComBoletoEmAtraso(admin, account.id);
+    } catch (e) {
+      throw new SecureError(e instanceof BoletoError ? e.message : 'Erro interno.', 'BOLETO_INDISPONIVEL', 503);
+    }
+    if (emAtraso) throw new SecureError(MSG_EM_ATRASO, 'BOLETO_EM_ATRASO', 409);
 
     // 3) Quanto.
     const qtd = validateSlotQuantity(body.totalExtraSlots);

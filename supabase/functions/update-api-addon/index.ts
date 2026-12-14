@@ -26,6 +26,7 @@ import {
   type ContaApi,
 } from '../_shared/api-addon.ts';
 import { apiLiberada } from '../_shared/api/nucleo.ts';
+import { contaComBoletoEmAtraso } from '../_shared/boleto.ts';
 
 const json = (body: unknown, status: number, cors: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -94,6 +95,7 @@ Deno.serve(async (req: Request) => {
           if (error) throw new ApiAddonError(`A assinatura foi atualizada, mas a Conta não: ${error.message}`, 500);
         },
         log: (level, msg, ctx) => console[level === 'info' ? 'log' : level](msg, DataSanitizer.sanitizeForLog(ctx ?? {})),
+        emAtraso: (contaId: string) => contaComBoletoEmAtraso(admin, contaId),
       },
       caller,
       body.ligar,

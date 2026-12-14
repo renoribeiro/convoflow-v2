@@ -370,6 +370,7 @@ export type AttendantSyncState =
   | 'legacy'
   | 'subscription_ended'
   | 'past_due'
+  | 'boleto_em_atraso'
   | 'no_price'
   | 'invalid_price'
   | 'synced';

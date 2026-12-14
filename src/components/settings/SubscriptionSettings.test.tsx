@@ -158,6 +158,9 @@ describe('botões por cargo e situação', () => {
   });
 });
 
+/** As chamadas ao servidor menos a do boleto (a tela pergunta o estado dele ao abrir; sem resposta, nada muda). */
+const semBoleto = () => mockInvoke.mock.calls.filter((c) => c[0] !== 'cobranca-boleto');
+
 describe('confirmação', () => {
   it('no teste: pergunta a data ao servidor, mostra o texto do teste, e só então agenda', async () => {
     tenant = { ...CONTA_ATIVA, subscription_status: 'trialing', trial_ends_at: '2026-10-05T12:00:00Z' };
@@ -176,14 +179,14 @@ describe('confirmação', () => {
     const aviso = await screen.findByTestId('confirmacao-cancelamento');
     await waitFor(() => expect(aviso).toHaveTextContent('nada é cobrado no seu cartão'));
     expect(aviso).toHaveTextContent('05/10/2026');
-    expect(mockInvoke).toHaveBeenCalledTimes(1);
-    expect(mockInvoke.mock.calls[0]![1].body.action).toBe('preview');
+    expect(semBoleto()).toHaveLength(1);
+    expect(semBoleto()[0]![1].body.action).toBe('preview');
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancelar o teste' }));
     });
     await waitFor(() =>
-      expect(mockInvoke.mock.calls.map((c) => c[1].body.action)).toEqual(['preview', 'schedule_cancel']),
+      expect(semBoleto().map((c) => c[1].body.action)).toEqual(['preview', 'schedule_cancel']),
     );
     await waitFor(() =>
       expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Cancelamento agendado' })),
@@ -230,7 +233,9 @@ describe('dados para a nota fiscal (parte 1)', () => {
     expect(assinar).toBeDisabled();
     expect(screen.getByTestId('assinar-precisa-dados')).toHaveTextContent('Preencha e salve os dados');
     fireEvent.click(assinar);
-    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(semBoleto()).toEqual([]);
+    // Com o boleto desligado (resposta vazia) não há escolha de forma de pagamento.
+    expect(screen.queryByTestId('forma-de-pagamento')).toBeNull();
     // Loja extra antes de assinar também passa pelo checkout: travada igual.
     expect(botao(/Contratar 1 Loja/)).toBeDisabled();
     // o email do login já vem sugerido

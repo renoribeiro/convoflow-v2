@@ -825,3 +825,18 @@ describe('stripe-webhook grava os atendentes extras cobrados', () => {
     expect(r).toMatchObject({ plan: 49990, extraStores: 19980, extraAttendants: 14970, other: 0, gross: 84940 });
   });
 });
+
+describe('syncAttendantItem com boleto vencido (sessão 2 do boleto)', () => {
+  it('boleto vencido e sem pagamento → não mexe no item e diz por quê', async () => {
+    const t = montar({ sub: assinatura('active', [itemPlano(), itemLoja(2)]) });
+    const r = await syncAttendantItem({ ...t.deps, emAtraso: async () => true }, CONTA);
+    expect(r.state).toBe('boleto_em_atraso');
+    expect(r.message).toMatch(/boleto vencido/);
+    expect(t.escritasEmItem()).toEqual([]);
+  });
+  it('sem boleto em atraso → sincroniza como sempre', async () => {
+    const t = montar({ sub: assinatura('active', [itemPlano(), itemLoja(2)]) });
+    const r = await syncAttendantItem({ ...t.deps, emAtraso: async () => false }, CONTA);
+    expect(r.state).toBe('synced');
+  });
+});

@@ -24,6 +24,7 @@
 // =============================================================================
 
 import { can, normalizeRole, type Capability } from './capabilities.ts';
+import { BoletoError, MSG_EM_ATRASO } from './boleto.ts';
 
 export const API_PRODUCT_ENV = 'STRIPE_PRODUCT_API';
 export const API_PRICE_ENV = 'STRIPE_PRICE_API';
@@ -232,6 +233,8 @@ export interface ApiAddonDeps {
   saveConta(id: string, patch: { api_addon_cobrado: boolean; api_addon_ate?: string | null }): Promise<void>;
   now(): Date;
   log?: (level: 'info' | 'warn' | 'error', msg: string, ctx?: Record<string, unknown>) => void;
+  /** Boleto vencido e sem pagamento (public.boleto_em_atraso): não muda nada. */
+  emAtraso?(contaId: string): Promise<boolean>;
 }
 
 export interface ApiAddonResult {
@@ -251,6 +254,16 @@ export async function changeApiAddon(deps: ApiAddonDeps, caller: Caller, ligar: 
   const authz = authorizeApiAddonChange(caller, conta);
   if (!authz.ok) throw new ApiAddonError(authz.error, authz.status);
   const c = conta as ContaApi;
+
+  if (deps.emAtraso) {
+    let atrasado: boolean;
+    try {
+      atrasado = await deps.emAtraso(c.id);
+    } catch (e) {
+      throw new ApiAddonError(e instanceof BoletoError ? e.message : 'Não foi possível conferir os boletos da Conta.', 503);
+    }
+    if (atrasado) throw new ApiAddonError(MSG_EM_ATRASO, 409);
+  }
 
   if (!deps.productId || !deps.priceId) throw new ApiAddonError(MSG_NAO_CONFIGURADO, 500);
   if (ligar) {

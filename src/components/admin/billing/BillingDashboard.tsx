@@ -47,6 +47,7 @@ import { CouponManager } from '@/components/admin/billing/CouponManager';
 import { StripeConnectionStatus } from '@/components/admin/billing/StripeConnectionStatus';
 import { AttendantSeatsDialog } from '@/components/admin/billing/AttendantSeatsDialog';
 import { CobrancasDaPlataforma } from '@/components/admin/billing/CobrancasDaPlataforma';
+import { BoletosDaPlataforma } from '@/components/admin/billing/BoletosDaPlataforma';
 
 /**
  * Administração › Faturamento (superadmin).
@@ -235,6 +236,7 @@ export function BillingDashboard() {
           <TabsTrigger value="contas">Contas</TabsTrigger>
           <TabsTrigger value="stripe">Stripe</TabsTrigger>
           <TabsTrigger value="cobrancas">Cobranças</TabsTrigger>
+          <TabsTrigger value="boletos">Boletos</TabsTrigger>
           <TabsTrigger value="coupons">Cupons</TabsTrigger>
           <TabsTrigger value="conexao">Conexão</TabsTrigger>
         </TabsList>
@@ -288,6 +290,10 @@ export function BillingDashboard() {
 
         <TabsContent value="cobrancas" className="space-y-4">
           <CobrancasDaPlataforma />
+        </TabsContent>
+
+        <TabsContent value="boletos" className="space-y-4">
+          <BoletosDaPlataforma />
         </TabsContent>
 
         <TabsContent value="coupons" className="space-y-4">

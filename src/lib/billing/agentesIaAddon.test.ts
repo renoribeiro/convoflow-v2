@@ -29,6 +29,7 @@ import {
   type UsoPendente,
 } from '../../../supabase/functions/_shared/agentes-ia-addon';
 import { invoicePeriod } from '../../../supabase/functions/_shared/billing-charges';
+import { MSG_EM_ATRASO } from '../../../supabase/functions/_shared/boleto';
 import { descricaoDoServico, resumoDaFatura } from '../../../supabase/functions/_shared/nfse/descricao';
 
 const CONTA = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -408,5 +409,19 @@ describe('a nota fiscal da fatura', () => {
 
   it('a linha de uso, que é do mês passado, não estica o período da nota', () => {
     expect(invoicePeriod({ lines: { data: [linhaDoPlano, linhaDeUso(USO)] } })).toEqual({ start: new Date(100_000).toISOString(), end: new Date(200_000).toISOString() });
+  });
+});
+
+describe('boleto vencido (sessão 2 do boleto)', () => {
+  it('com boleto vencido e sem pagamento, nem liga nem desliga, e não toca no Stripe', async () => {
+    const c = cenario();
+    const deps = { ...c.deps, emAtraso: async () => true };
+    await expect(mudarComplemento(deps, CONTA, true)).rejects.toThrow(MSG_EM_ATRASO);
+    await expect(mudarComplemento(deps, CONTA, false)).rejects.toMatchObject({ status: 409 });
+    expect(c.stripe.ops).toEqual([]);
+  });
+  it('sem boleto em atraso, liga como sempre', async () => {
+    const c = cenario();
+    expect(await mudarComplemento({ ...c.deps, emAtraso: async () => false }, CONTA, true)).toEqual({ cobrado: true, ate: null });
   });
 });

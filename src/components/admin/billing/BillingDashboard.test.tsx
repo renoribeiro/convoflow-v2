@@ -356,9 +356,9 @@ describe('Faturamento — o que saiu da tela', () => {
     expect(screen.queryByText('Total Faturado')).toBeNull();
   });
 
-  it('as abas: Contas, Stripe, Cobranças, Cupons e Conexão', async () => {
+  it('as abas: Contas, Stripe, Cobranças, Boletos, Cupons e Conexão', async () => {
     renderTab();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Contas', 'Stripe', 'Cobranças', 'Cupons', 'Conexão']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Contas', 'Stripe', 'Cobranças', 'Boletos', 'Cupons', 'Conexão']);
   });
 
   it('aba Cobranças: toda cobrança, com a Conta, o total e a sem Conta identificada', async () => {

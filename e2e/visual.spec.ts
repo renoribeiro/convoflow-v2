@@ -3,6 +3,7 @@ import path from 'node:path';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { IDS, installSupabaseMock, type MockRole } from './support/supabaseMock';
+import * as boleto from './support/boletoMock';
 import { TELAS, TELAS_SO_DE_LOJA, caminhoDaTela } from '../src/lib/access/telas';
 import { ABAS_DE_CONFIGURACOES } from '../src/lib/access/abasConfiguracoes';
 import { DEFAULT_CAPABILITIES } from '../src/types/userHierarchy';
@@ -973,4 +974,86 @@ test.describe('visual: janelas abertas', () => {
       conferir('gerente', tela, await medirTela(page, 'gerente', tela, { abrir: j.abrir, escopo: j.escopo, vistas: VISTAS_DAS_JANELAS }));
     });
   }
+});
+
+// Boleto (sessão 3): as telas novas só aparecem com o boleto liberado para a
+// Conta (modo de teste); medidas aqui com o estado montado pelo backend falso.
+test.describe('visual: boleto', () => {
+  const STRIPE_VAZIO = {
+    generatedAt: '2026-12-14T12:00:00Z', mode: 'live', currency: 'brl',
+    mrr: { net: 0, gross: 0, plan: 0, extraStores: 0, extraAttendants: 0, other: 0, discounts: 0, subscriptions: 0 },
+    upcoming: [], revenueByMonth: [], failedPayments: [], legacy: [], warnings: [],
+  };
+  const assinante = { subscription_id: 'sub_FAKEatual', subscription_status: 'past_due', manual_access_granted: false };
+
+  test('tela de bloqueio com a escolha Boleto', async ({ context }) => {
+    await prepararTema(context);
+    await installSupabaseMock(context, 'gerente');
+    await boleto.contaTrancada(context);
+    await boleto.dadosDaNotaCompletos(context);
+    await context.route(/\/rest\/v1\/rpc\/teste_gratis_disponivel/, (r) => boleto.json(r, 'conta_ja_assinou'));
+    await boleto.servirCobrancaBoleto(context, { estado: () => boleto.estadoDe([], { assinatura: null }) });
+    const page = await context.newPage();
+    const tela = { nome: 'bloqueio-escolha-boleto', caminho: '/dashboard' };
+    const abrir = async (p: Page) => { await p.getByRole('radio', { name: /^Boleto/ }).click(); };
+    conferir('gerente', tela, await medirTela(page, 'gerente', tela, { abrir }));
+  });
+
+  test('tela de bloqueio da Conta bloqueada por boleto', async ({ context }) => {
+    await prepararTema(context);
+    await installSupabaseMock(context, 'gerente');
+    await boleto.contaTrancada(context);
+    await boleto.dadosDaNotaCompletos(context);
+    const linha = boleto.linhaDoBoleto({ venceEmDias: -6, boletoValeDias: 3 });
+    await boleto.servirCobrancaBoleto(context, { estado: () => boleto.estadoDe([linha]) });
+    const page = await context.newPage();
+    conferir('gerente', { nome: 'bloqueio-por-boleto', caminho: '/dashboard' }, await medirTela(page, 'gerente', { nome: 'bloqueio-por-boleto', caminho: '/dashboard' }));
+  });
+
+  test('aba Assinatura com boleto vencido', async ({ context }) => {
+    await prepararTema(context);
+    await installSupabaseMock(context, 'gerente');
+    await boleto.linhaDaConta(context, assinante);
+    await boleto.dadosDaNotaCompletos(context);
+    const linha = boleto.linhaDoBoleto({ venceEmDias: -2, boletoValeDias: -2 });
+    await boleto.servirCobrancaBoleto(context, { estado: () => boleto.estadoDe([linha]) });
+    const page = await context.newPage();
+    const tela = { nome: 'assinatura-boleto-vencido', caminho: '/dashboard/settings?tab=subscription' };
+    conferir('gerente', tela, await medirTela(page, 'gerente', tela));
+  });
+
+  test('aba Assinatura com o boleto aberto', async ({ context }) => {
+    await prepararTema(context);
+    await installSupabaseMock(context, 'gerente');
+    await boleto.linhaDaConta(context, { ...assinante, subscription_status: 'active' });
+    await boleto.dadosDaNotaCompletos(context);
+    const linha = boleto.linhaDoBoleto({ venceEmDias: 2 });
+    await boleto.servirCobrancaBoleto(context, { estado: () => boleto.estadoDe([linha]) });
+    const page = await context.newPage();
+    const tela = { nome: 'assinatura-ver-boleto', caminho: '/dashboard/settings?tab=subscription' };
+    const abrir = async (p: Page) => { await p.getByRole('button', { name: 'Ver boleto' }).click(); };
+    conferir('gerente', tela, await medirTela(page, 'gerente', tela, { abrir }));
+  });
+
+  test('Faturamento › Boletos do superadmin', async ({ context }) => {
+    await prepararTema(context);
+    await installSupabaseMock(context, 'superadmin');
+    await context.route(/\/functions\/v1\/stripe-admin/, (r) => boleto.json(r, STRIPE_VAZIO));
+    const a = boleto.linhaDoBoleto({ venceEmDias: -6, tenant_id: 'aaaaaaaa-0000-4000-8000-000000000001', stripe_invoice_id: 'in_FAKE1' });
+    const b = boleto.linhaDoBoleto({ venceEmDias: 3, tenant_id: 'aaaaaaaa-0000-4000-8000-000000000002', stripe_invoice_id: 'in_FAKE2' });
+    const c = boleto.linhaDoBoleto({ venceEmDias: -30, situacao: 'pago', pago_em: '2026-11-15T12:00:00Z', tenant_id: 'aaaaaaaa-0000-4000-8000-000000000002', stripe_invoice_id: 'in_FAKE3' });
+    await boleto.servirPainelDeBoletos(context, [
+      boleto.linhaDoPainel(a, 'Conta Alfa', { subscription_status: 'past_due' }),
+      boleto.linhaDoPainel(b, 'Conta Beta Comércio de Roupas'),
+      boleto.linhaDoPainel(c, 'Conta Beta Comércio de Roupas'),
+    ]);
+    const page = await context.newPage();
+    const tela = { nome: 'faturamento-boletos', caminho: '/dashboard/admin' };
+    const abrir = async (p: Page) => {
+      await p.getByRole('tab', { name: 'Faturamento' }).click();
+      await p.getByRole('tab', { name: 'Boletos' }).click();
+      await p.getByTestId('boletos-da-plataforma').waitFor();
+    };
+    conferir('superadmin', tela, await medirTela(page, 'superadmin', tela, { abrir }));
+  });
 });

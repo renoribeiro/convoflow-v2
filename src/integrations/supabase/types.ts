@@ -7809,6 +7809,30 @@ export type Database = {
           whatsapp_instance_id: string
         }[]
       }
+      boletos_painel: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          assinatura_atual: boolean
+          bloqueado: boolean
+          bloqueia_em: string | null
+          boleto_pdf: string | null
+          boleto_url: string | null
+          boleto_vence_em: string | null
+          conta: string | null
+          conta_id: string
+          created_at: string
+          em_atraso: boolean
+          fatura_url: string | null
+          geracoes: number
+          pago_em: string | null
+          primeira: boolean
+          situacao: string
+          stripe_invoice_id: string
+          subscription_status: string | null
+          valor_centavos: number
+          vence_em: string
+        }[]
+      }
       business_minutes_between: {
         Args: { p_from: string; p_settings: Json; p_to: string }
         Returns: number

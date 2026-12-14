@@ -23,6 +23,7 @@ import { PUBLIC_SIGNUP_ENABLED } from '@/lib/signup/release';
 import { API_ADDON_PRICE_LABEL, API_ADDON_RELEASED } from '@/lib/api/release';
 import { COMO_CANCELAR_NO_TESTE, TRIAL_DAYS, TRIAL_OFFER_ENABLED } from '@/lib/billing/trialOffer';
 import { LIMITES_PADRAO } from '@/lib/billing/limitesDoTesteTexto';
+import { BOLETO_NA_AJUDA } from '@/lib/billing/boletoAjuda';
 
 /** A regra dos limites do teste grátis, dita igual em toda tela que tem um. */
 const LIMITE_DO_TESTE_FIM =
@@ -1636,6 +1637,37 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     category: 'tela',
     area: 'Configuração',
   },
+  // O boleto (sessão 3 de 4). Sub-tela: aparece no quadro "Pagamento por
+  // boleto" da aba Assinatura e na tela de bloqueio. Oculta na página de Ajuda
+  // até a sessão 4 ligar o boleto para todos (src/lib/billing/boletoAjuda.ts).
+  'page:boleto': {
+    title: 'Pagamento por boleto',
+    whatItDoes:
+      'Você pode pagar a assinatura da Conta por boleto em vez de cartão. O preço é o mesmo. O boleto vale 5 dias, chega também por email e o acesso libera quando o pagamento é confirmado, em até 1 dia útil.',
+    howToConfigure: [
+      'Para assinar por boleto, na tela de bloqueio ou em Configurações › Assinatura, escolha "Boleto" em "Como você quer pagar?". No boleto não há teste grátis.',
+      'Preencha e salve os dados para a nota fiscal (CPF ou CNPJ, nome e endereço). Eles são os dados do pagador do boleto. Sem eles o botão fica travado.',
+      'Se tiver um cupom de desconto, digite no campo "Cupom de desconto (opcional)". Depois clique em "Gerar boleto".',
+      'Na tela do boleto estão o valor, o vencimento e o código. Clique em "Copiar" e cole no app do banco, ou use "Abrir boleto" e "Baixar PDF".',
+      'Depois de pagar, clique em "Já paguei, reconferir acesso". O sistema abre assim que o banco confirma, em até 1 dia útil.',
+      'Todo mês o boleto da mensalidade chega por email no dia da renovação, com 5 dias para pagar. Em Configurações › Assinatura, o quadro "Pagamento por boleto" diz a situação: "Boleto aguardando pagamento", "Boleto vencido, gere um novo", "Acesso bloqueado por falta de pagamento" ou "Pago". "Ver boleto" mostra o código de novo.',
+      'Venceu sem pagar? Clique em "Gerar novo boleto": sai outro, com mais 5 dias, para a mesma mensalidade.',
+    ],
+    example:
+      'A mensalidade vence dia 10 e você não pagou. Dia 11 o quadro mostra "Boleto vencido, gere um novo" e "Faltam 3 dias para o bloqueio". Você clica em "Gerar novo boleto", copia o código, paga no app do banco e o quadro muda para "Pago".',
+    tips: [
+      'Prazo: a Conta funciona até 3 dias depois do vencimento. À 0h do 4º dia o acesso é bloqueado, para todas as Lojas. Pagar, mesmo atrasado, libera de novo sozinho.',
+      'Com um boleto da mensalidade vencido, Lojas adicionais, atendentes extras, API e Agentes de IA ficam travados até o pagamento: o valor novo entraria num boleto atrasado.',
+      'Se o primeiro boleto, o da assinatura, vencer sem pagamento, nada é cobrado. Em até 1 dia útil você pode assinar de novo, com cartão ou outro boleto.',
+      'A nota fiscal sai depois que o pagamento é confirmado, como no cartão.',
+      'Só o Gerente da Conta vê e paga o boleto. Gestor e Atendente não veem nada disso; se a Conta for bloqueada, eles veem a tela de bloqueio e falam com o Gerente.',
+    ],
+    category: 'tela',
+    area: 'Configuração',
+    minRole: 'gerente',
+    capacidade: 'billing.manage',
+    oculta: !BOLETO_NA_AJUDA,
+  },
   // 'page:settings-notifications' saiu em 2026-10-25 junto com a aba (achado
   // 113 do checkup): a preferência era gravada e nada a lia.
   'page:settings-security': {
@@ -1996,6 +2028,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'No cartão "Nota fiscal automática", acima da lista, confira o ambiente ativo (teste ou produção), até quando o certificado vale (o aviso aparece a menos de 30 dias) e os "Dados de Fortaleza (produção)", com a data da última leitura. Esses dados são só informação: não decidem a emissão.',
       'A nota com validade só sai com duas coisas juntas: o ambiente em produção na Vercel e no Supabase e a chave "Emissão em produção liberada" ligada. Para ligar, clique na chave, leia a janela, digite LIBERAR e clique em "Liberar emissão em produção". Para desligar, clique na chave e em "Desligar emissão em produção": as próximas notas param, os pagamentos ficam na fila e o cancelamento por reembolso continua. O cartão mostra quem mudou por último, e "Últimas mudanças" guarda quem e quando.',
       'Para mudar o percentual de tributos do Simples, digite o valor com até duas casas (por exemplo 6,00) e clique em "Salvar". Ele vai em toda nota nova, no campo de tributos aproximados (Lei 12.741); nota já emitida não muda. O padrão é 6,00, do Anexo III, primeira faixa. Se o Fator R ficar abaixo de 28%, a empresa cai no Anexo V: use 15,50. O anexo do mês aparece no extrato do DAS. Abaixo do campo ficam as 5 últimas mudanças, com o valor anterior, o novo, quem mudou e quando.',
+      'Em "Boletos", veja as Contas que pagam por boleto. Os quatro números do topo são "Contas no boleto", "Boletos em aberto" (ainda no prazo), "Boletos vencidos" e "Contas bloqueadas" (passaram 3 dias do vencimento sem pagar). A lista "Em aberto" traz cada boleto com a Conta, a situação, o valor, o vencimento e o dia do bloqueio; os links "Boleto", "PDF" e "Fatura" abrem as páginas do Stripe. "Pagos e anulados" mostra os mais recentes. A aba só lê: quem gera um boleto novo é o Gerente da Conta.',
       'Em "Conexão", confira se o Stripe está conectado, se os dois preços do checkout (Plano da Conta e Loja extra) e o "Produto do atendente extra" existem na conta conectada e se o webhook aponta para o endereço mostrado, com os 8 eventos marcados. "Testar Conexão" só consulta de novo; não grava nada. Se faltar algum evento, clique em "Marcar os eventos que faltam": ele só acrescenta os que faltam ao webhook do Stripe, sem tirar nenhum.',
       'No cartão "API e integrações", em "Conexão", confira o produto e o preço da API no Stripe. Se faltar algum, "Criar produto e preço da API no Stripe" cria os dois; a tela mostra os códigos com "Copiar" e pede para colá-los nas secrets STRIPE_PRODUCT_API e STRIPE_PRICE_API e publicar as funções de novo.',
       'Para dar mais atendentes a uma Loja, como combinado com o cliente: na aba "Contas", no cartão "Atendentes por Loja", clique em "Atendentes" na linha da Conta. Para cada Loja aparece quanto está em uso e o limite; mude o número em "Extras" e clique em "Salvar". A observação, se preenchida, vai para o histórico junto com quem mudou.',

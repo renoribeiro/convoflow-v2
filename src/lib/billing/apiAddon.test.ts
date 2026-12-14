@@ -29,6 +29,7 @@ import {
   type SubscriptionLike,
 } from '../../../supabase/functions/_shared/api-addon';
 import { syncSubscriptionFromEvent } from '../../../supabase/functions/_shared/stripe-webhook-sync';
+import { MSG_EM_ATRASO } from '../../../supabase/functions/_shared/boleto';
 import { descricaoDoServico, resumoDaFatura } from '../../../supabase/functions/_shared/nfse/descricao';
 
 const PRODUTO = 'prod_FAKEapi';
@@ -327,5 +328,25 @@ describe('nota fiscal', () => {
     expect(itens.api).toBe(true);
     expect(descricaoDoServico({ inicio: null, fim: null, itens })).toMatch(/API e integrações\.$/);
     expect(resumoDaFatura(fatura, {}).api).toBeUndefined();
+  });
+});
+
+describe('boleto vencido (sessão 2 do boleto)', () => {
+  it('com boleto vencido e sem pagamento, nem liga nem desliga, e não toca no Stripe', async () => {
+    const c = cenario();
+    const deps = { ...c.deps, emAtraso: async () => true };
+    const antes = c.stripe.ops.length;
+    await expect(changeApiAddon(deps, gerente, true)).rejects.toMatchObject({ status: 409, message: MSG_EM_ATRASO });
+    await expect(changeApiAddon(deps, gerente, false)).rejects.toMatchObject({ status: 409, message: MSG_EM_ATRASO });
+    expect(c.stripe.ops.length).toBe(antes);
+  });
+  it('sem resposta do banco, não muda (503)', async () => {
+    const c = cenario();
+    const deps = { ...c.deps, emAtraso: async () => { throw new Error('fora'); } };
+    await expect(changeApiAddon(deps, gerente, true)).rejects.toMatchObject({ status: 503 });
+  });
+  it('sem boleto em atraso, liga como sempre', async () => {
+    const c = cenario();
+    await expect(changeApiAddon({ ...c.deps, emAtraso: async () => false }, gerente, true)).resolves.toMatchObject({ cobrado: true });
   });
 });

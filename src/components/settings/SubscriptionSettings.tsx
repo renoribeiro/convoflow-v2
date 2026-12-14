@@ -41,6 +41,17 @@ import {
 } from '@/lib/billing/subscriptionActions';
 import { gerenciarAssinatura, type ManageResponse } from '@/lib/billing/manageSubscription';
 import { useDadosFiscais } from '@/hooks/useDadosFiscais';
+import { useEstadoDoBoleto } from '@/hooks/useEstadoDoBoleto';
+import { BoletoDaConta } from '@/components/billing/BoletoDaConta';
+import { EscolhaDaForma, GerarBoletoDaAssinatura, type FormaDePagamento } from '@/components/billing/FormaDePagamento';
+import {
+  assinarPorBoleto,
+  ESTADO_SEM_BOLETO,
+  situacaoDoBoleto,
+  type BoletoNaTela,
+  type EstadoDoBoleto,
+  type ResultadoDaAssinaturaPorBoleto,
+} from '@/lib/billing/boletoNaTela';
 import { DadosFiscaisCard } from '@/components/billing/DadosFiscaisCard';
 import { CobrancasDaConta } from '@/components/billing/CobrancasDaConta';
 import { useAuth } from '@/contexts/AuthContext';
@@ -92,6 +103,9 @@ export const SubscriptionSettings = () => {
   const [confirmarLojas, setConfirmarLojas] = useState(false);
   const [confirmarRetomada, setConfirmarRetomada] = useState(false);
   const [aguardandoStripe, setAguardandoStripe] = useState(false);
+  // Boleto (sessão 3): a forma escolhida e o boleto que acabou de ser gerado.
+  const [forma, setForma] = useState<FormaDePagamento>('cartao');
+  const [boletoGerado, setBoletoGerado] = useState<BoletoNaTela | null>(null);
 
   // A Conta de cobrança. Para o Gerente é SEMPRE a própria Conta
   // (profile.tenant_id), mesmo com uma Loja em foco pelo seletor: a Loja não
@@ -119,6 +133,9 @@ export const SubscriptionSettings = () => {
       ? (conta.kind === 'account' ? conta.id : ((conta.parent_tenant_id as string | null) ?? null))
       : null;
   const dadosFiscais = useDadosFiscais(contaFiscalId);
+  // O boleto da Conta, como o servidor diz. Só o Gerente pergunta (é dele a
+  // cobrança); sem resposta, a aba segue só com cartão.
+  const boleto = useEstadoDoBoleto(contaId, isGerente);
   // Assinar exige os dados (o create-checkout-session recusa sem eles).
   const podeIrAoCheckout = dadosFiscais.completos;
 
@@ -181,13 +198,49 @@ export const SubscriptionSettings = () => {
   // pagamento pendente (carência) — os mesmos status que liberam o sistema.
   // Antes só 'active' contava, e quem estava no teste via "Sem assinatura" com
   // um botão de assinar de novo.
-  const situacao = describeSubscription(conta);
-  const temAssinatura = situacao.hasSubscription;
+  const situacaoCartao = describeSubscription(conta);
+  const temAssinatura = situacaoCartao.hasSubscription;
+
+  // ---- Boleto ----
+  const estadoDoBoleto: EstadoDoBoleto | null = boletoGerado
+    ? { ...(boleto.estado ?? ESTADO_SEM_BOLETO), forma: 'boleto', boleto: boletoGerado }
+    : boleto.estado;
+  const situacaoBoleto = situacaoDoBoleto(estadoDoBoleto, { temAssinatura });
+  const pagaPorBoleto = estadoDoBoleto?.forma === 'boleto';
+  // O primeiro boleto em aberto: a assinatura existe, esperando o pagamento.
+  // Assinar de novo criaria outra (o servidor recusa o cartão com 409).
+  const primeiroBoletoEmAberto = !!estadoDoBoleto?.boleto?.primeira;
+  const escolherForma = isGerente && !temAssinatura && !!estadoDoBoleto?.liberado && !estadoDoBoleto.boleto;
+  const porBoleto = escolherForma && forma === 'boleto';
+  const adicionaisTravados = !!estadoDoBoleto?.em_atraso;
+  // No boleto, "pagamento pendente" não é cartão recusado: quem explica é o quadro do boleto.
+  const situacao =
+    pagaPorBoleto && temAssinatura
+      ? {
+        ...situacaoCartao,
+        description:
+          conta.subscription_status === 'past_due'
+            ? 'A mensalidade por boleto está em aberto.'
+            : 'Sua assinatura está ativa, paga por boleto.',
+        alert: conta.subscription_status === 'past_due' ? null : situacaoCartao.alert,
+      }
+      : situacaoCartao;
 
   // Colunas de slots são adicionadas pela migração V2 — leitura defensiva.
   const includedSlots = (conta as { store_slots_included?: number }).store_slots_included ?? INCLUDED_SLOTS;
   const purchasedExtra = (conta as { store_slots_extra?: number }).store_slots_extra ?? 0;
   const totalSlots = includedSlots + purchasedExtra;
+
+  const quandoGerouOBoleto = async (r: ResultadoDaAssinaturaPorBoleto) => {
+    if (r.situacao === 'boleto') {
+      setBoletoGerado(r.boleto);
+      void boleto.recarregar();
+      return;
+    }
+    toast({ title: 'Assinatura ativa', description: 'O cupom cobriu o valor inteiro: não há boleto para pagar.' });
+    await refreshTenant();
+    await queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.TENANT] });
+  };
 
   const startCheckout = async (body: { extraSlots?: number }, setBusy: (v: boolean) => void) => {
     if (!podeIrAoCheckout) {
@@ -235,6 +288,30 @@ export const SubscriptionSettings = () => {
   const handleBuySlots = async () => {
     const pedido = Math.max(1, Math.min(100, extraSlots));
 
+    if (!temAssinatura && porBoleto) {
+      // Assinar por boleto já com as Lojas extras: um boleto só, com tudo.
+      if (!podeIrAoCheckout) {
+        toast({
+          title: 'Faltam os dados para a nota fiscal',
+          description: 'Preencha CPF ou CNPJ, nome e endereço no quadro "Dados para a nota fiscal" e salve.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      setBuyingSlots(true);
+      try {
+        await quandoGerouOBoleto(await assinarPorBoleto({ extraSlots: pedido }));
+      } catch (e) {
+        toast({
+          title: 'Boleto não gerado',
+          description: e instanceof Error ? e.message : 'Tente de novo em alguns minutos.',
+          variant: 'destructive',
+        });
+      } finally {
+        setBuyingSlots(false);
+      }
+      return;
+    }
     if (!temAssinatura) {
       await startCheckout({ extraSlots: pedido }, setBuyingSlots);
       return;
@@ -379,6 +456,17 @@ export const SubscriptionSettings = () => {
 
   return (
     <div className="space-y-6">
+      {estadoDoBoleto && situacaoBoleto ? (
+        <BoletoDaConta
+          estado={estadoDoBoleto}
+          temAssinatura={temAssinatura}
+          detalhesAbertos={!!boletoGerado}
+          onMudou={async () => {
+            setBoletoGerado(null);
+            await boleto.recarregar();
+          }}
+        />
+      ) : null}
       {/* Sem assinatura, os dados vêm ANTES do plano: é a ordem de quem vai assinar. */}
       {!temAssinatura ? quadroDadosFiscais : null}
       <Card>
@@ -438,6 +526,9 @@ export const SubscriptionSettings = () => {
               ) : null}
             </ul>
           </div>
+          {escolherForma ? (
+            <EscolhaDaForma forma={forma} onChange={setForma} notaCartao="A cobrança começa hoje, no cartão." id="forma-aba" />
+          ) : null}
         </CardContent>
         <CardFooter className="flex flex-col items-stretch gap-2 md:flex-row md:justify-end md:items-center">
           {aguardandoStripe ? (
@@ -453,7 +544,7 @@ export const SubscriptionSettings = () => {
                   Desfazer cancelamento
                 </Button>
               ) : null}
-              {acoes.updateCard ? (
+              {acoes.updateCard && !pagaPorBoleto ? (
                 <Button variant="outline" onClick={atualizarCartao} disabled={ocupado !== null} className="gap-2">
                   {ocupado === 'cartao' ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
                   Atualizar cartão
@@ -482,6 +573,10 @@ export const SubscriptionSettings = () => {
             <span className="text-xs text-muted-foreground" data-testid="assinar-so-gerente">
               Só o Gerente da Conta assina, entrando com o login dele.
             </span>
+          ) : primeiroBoletoEmAberto ? (
+            <span className="text-xs text-muted-foreground" data-testid="assinatura-espera-boleto">
+              A assinatura espera o pagamento do boleto, no quadro "Pagamento por boleto" acima.
+            </span>
           ) : (
             <>
               {!podeIrAoCheckout && !dadosFiscais.carregando ? (
@@ -489,14 +584,20 @@ export const SubscriptionSettings = () => {
                   Preencha e salve os dados para a nota fiscal acima para assinar.
                 </span>
               ) : null}
-              <Button
-                onClick={handleSubscribe}
-                disabled={loading || !podeIrAoCheckout}
-                className="bg-success hover:bg-success/90 w-full md:w-auto text-success-foreground"
-              >
-                {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                Assinar por {PLAN_PRICE_LABEL}/mês
-              </Button>
+              {porBoleto ? (
+                <div className="w-full md:max-w-sm">
+                  <GerarBoletoDaAssinatura desabilitado={!podeIrAoCheckout} onPronto={quandoGerouOBoleto} id="boleto-aba" />
+                </div>
+              ) : (
+                <Button
+                  onClick={handleSubscribe}
+                  disabled={loading || !podeIrAoCheckout}
+                  className="bg-success hover:bg-success/90 w-full md:w-auto text-success-foreground"
+                >
+                  {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                  Assinar por {PLAN_PRICE_LABEL}/mês
+                </Button>
+              )}
             </>
           )}
         </CardFooter>
@@ -587,10 +688,15 @@ export const SubscriptionSettings = () => {
                 className="w-20"
               />
             </div>
+            {adicionaisTravados ? (
+              <span className="text-xs text-muted-foreground sm:mr-auto" data-testid="lojas-travadas-boleto">
+                Travado até o boleto vencido ser pago.
+              </span>
+            ) : null}
             {/* Sem assinatura, o checkout do Stripe já é a confirmação. */}
             <Button
               onClick={() => (temAssinatura ? setConfirmarLojas(true) : handleBuySlots())}
-              disabled={buyingSlots || (!temAssinatura && !podeIrAoCheckout)}
+              disabled={buyingSlots || adicionaisTravados || primeiroBoletoEmAberto || (!temAssinatura && !podeIrAoCheckout)}
             >
               {buyingSlots ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
               Contratar {extraSlots} Loja{extraSlots > 1 ? 's' : ''} por {SLOT_PRICE_LABEL}/mês cada
@@ -611,7 +717,8 @@ export const SubscriptionSettings = () => {
           <>
             <p>
               Sua Conta passa de {totalSlots} para {totalSlots + extraSlots} Lojas. Cada Loja extra custa {SLOT_PRICE_LABEL} por
-              mês: são {emReais(extraSlots * SLOT_PRICE_CENTAVOS)} a mais por mês, no mesmo cartão da assinatura.
+              mês: são {emReais(extraSlots * SLOT_PRICE_CENTAVOS)} a mais por mês,{' '}
+              {pagaPorBoleto ? 'no boleto da mensalidade.' : 'no mesmo cartão da assinatura.'}
             </p>
             <p>A diferença proporcional deste mês entra na próxima fatura.</p>
             <p>Para reduzir as Lojas extras depois, escreva para contato@convoflow.com.br.</p>
@@ -627,7 +734,11 @@ export const SubscriptionSettings = () => {
         onClose={() => setConfirmarRetomada(false)}
         onConfirm={desfazerCancelamento}
         title="Retomar a assinatura?"
-        description="A assinatura volta a renovar sozinha, e a próxima mensalidade é cobrada no cartão salvo, na data de renovação."
+        description={
+          pagaPorBoleto
+            ? 'A assinatura volta a renovar sozinha, e o boleto da próxima mensalidade chega por email na data de renovação.'
+            : 'A assinatura volta a renovar sozinha, e a próxima mensalidade é cobrada no cartão salvo, na data de renovação.'
+        }
         reversivel
         comoDesfazer='"Cancelar assinatura", nesta mesma tela.'
         confirmText="Retomar assinatura"

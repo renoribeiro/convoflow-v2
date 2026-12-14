@@ -312,6 +312,8 @@ export interface AttendantBillingDeps {
   /** Quem fez a mudança (auth.users.id), para o histórico. */
   actorUserId?: string | null;
   log?: (level: 'info' | 'warn' | 'error', msg: string, ctx?: Record<string, unknown>) => void;
+  /** Boleto vencido e sem pagamento (public.boleto_em_atraso): a cobrança não muda. */
+  emAtraso?(contaId: string): Promise<boolean>;
 }
 
 export interface AttendantConta {
@@ -368,6 +370,7 @@ export type SyncState =
   | 'legacy'
   | 'subscription_ended'
   | 'past_due'
+  | 'boleto_em_atraso'
   | 'no_price'
   | 'invalid_price'
   | 'synced';
@@ -395,6 +398,8 @@ function mensagemDoEstado(state: SyncState, r: { concedidos: number; cobrados: n
       return 'A assinatura desta Conta está encerrada: nada é cobrado agora. Se ela assinar de novo, o checkout já inclui os atendentes extras.';
     case 'past_due':
       return 'Há um pagamento pendente nesta Conta: a cobrança dos atendentes extras não foi mudada. Sincronize de novo quando o pagamento for regularizado.';
+    case 'boleto_em_atraso':
+      return 'Há um boleto vencido e sem pagamento nesta Conta: a cobrança dos atendentes extras não foi mudada. Sincronize de novo quando o boleto for pago.';
     case 'no_price':
       return 'Defina o preço do atendente extra desta Conta para cobrar as vagas extras.';
     case 'invalid_price':
@@ -478,6 +483,9 @@ export async function syncAttendantItem(deps: AttendantBillingDeps, tenantId: un
   }
   if (!SYNC_STATUSES.includes(status ?? '')) {
     return fim('past_due', { subscriptionStatus: status, cobrados: attendantQuantityFromSubscription(sub, deps.productId) });
+  }
+  if (deps.emAtraso && (await deps.emAtraso(conta.id))) {
+    return fim('boleto_em_atraso', { subscriptionStatus: status, cobrados: attendantQuantityFromSubscription(sub, deps.productId) });
   }
 
   if (concedidos > 0) {
