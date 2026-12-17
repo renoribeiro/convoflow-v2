@@ -246,7 +246,7 @@ describe('resumo do Faturamento', () => {
 });
 
 describe('ajuda do boleto', () => {
-  it('existe, é do Gerente e aparece na página de Ajuda (ligado em 2026-12-16)', () => {
+  it('existe, é do Gerente e aparece na página de Ajuda (ligado em 2026-12-17)', () => {
     const e = FEATURE_HELP['page:boleto'];
     expect(e).toMatchObject({ minRole: 'gerente', capacidade: 'billing.manage', oculta: !BOLETO_NA_AJUDA });
     expect(BOLETO_NA_AJUDA).toBe(true);

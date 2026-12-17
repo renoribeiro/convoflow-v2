@@ -8,7 +8,7 @@
 // segunda chave no site para as telas; a única chave do site é a da AJUDA
 // (BOLETO_NA_AJUDA, em boletoAjuda.ts), porque a página de Ajuda é igual para todos.
 //
-// Ligado para todos em 2026-12-16 (docs/RUNBOOK_boleto.md): o secret
+// Ligado para todos em 2026-12-17 (docs/RUNBOOK_boleto.md): o secret
 // BOLETO_LIGADO=true e BOLETO_NA_AJUDA = true (boletoAjuda.ts).
 //
 // As regras de data são as do banco (public.boletos: em_atraso_desde e

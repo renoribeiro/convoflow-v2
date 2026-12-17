@@ -1649,7 +1649,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
   },
   // O boleto. Sub-tela: aparece no quadro "Pagamento por
   // boleto" da aba Assinatura e na tela de bloqueio. Na página de Ajuda desde
-  // 2026-12-16, quando o boleto ligou para todos (src/lib/billing/boletoAjuda.ts).
+  // 2026-12-17, quando o boleto ligou para todos (src/lib/billing/boletoAjuda.ts).
   'page:boleto': {
     title: 'Pagamento por boleto',
     whatItDoes:

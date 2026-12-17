@@ -10,7 +10,7 @@
 //   estado      o que as telas mostram (sessão 3): se a Conta pode assinar por
 //               boleto, o boleto em aberto, o último, atraso e bloqueio.
 //
-// Ligado para todos em 2026-12-16 (BOLETO_LIGADO=true). Sem o secret, só
+// Ligado para todos em 2026-12-17 (BOLETO_LIGADO=true). Sem o secret, só
 // as Contas de BOLETO_CONTAS_TESTE ASSINAM por boleto (503 para as outras).
 // "estado" responde a todas, com liberado = false: é assim que o site sabe
 // esconder a opção. "boleto" e "gerar_novo" passam também para a Conta que já

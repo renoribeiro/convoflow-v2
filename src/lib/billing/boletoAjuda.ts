@@ -1,9 +1,9 @@
 // =============================================================================
-// A ajuda do boleto na página de Ajuda (ligada em 2026-12-16)
+// A ajuda do boleto na página de Ajuda (ligada em 2026-12-17)
 // =============================================================================
 // Sem dependências de propósito: featureHelp.ts importa daqui.
 //
-// O boleto vale para todos os clientes desde 2026-12-16: a entrada
+// O boleto vale para todos os clientes desde 2026-12-17: a entrada
 // 'page:boleto' aparece na página de Ajuda (só para o Gerente, pela regra
 // dela), e as entradas da assinatura e da tela de bloqueio falam dele.
 //
