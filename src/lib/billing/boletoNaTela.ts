@@ -8,8 +8,8 @@
 // segunda chave no site para as telas; a única chave do site é a da AJUDA
 // (BOLETO_NA_AJUDA, em boletoAjuda.ts), porque a página de Ajuda é igual para todos.
 //
-// PARA LIGAR NA SESSÃO 4 (docs/RUNBOOK_boleto.md): o secret BOLETO_LIGADO=true
-// e BOLETO_NA_AJUDA = true (boletoAjuda.ts) no mesmo dia.
+// Ligado para todos em 2026-12-16 (docs/RUNBOOK_boleto.md): o secret
+// BOLETO_LIGADO=true e BOLETO_NA_AJUDA = true (boletoAjuda.ts).
 //
 // As regras de data são as do banco (public.boletos: em_atraso_desde e
 // bloqueia_em, colunas calculadas no horário de Brasília). A tela só as lê.
@@ -145,7 +145,7 @@ export function diasAteOBloqueio(bloqueiaEm: string, agora: Date): number {
 }
 
 // -------------------------------------------------------------- situação
-export type ChaveDaSituacao = 'aguardando' | 'vencido' | 'primeiro_vencido' | 'bloqueado' | 'pago' | 'primeiro_anulado';
+export type ChaveDaSituacao = 'aguardando' | 'vencido' | 'sem_boleto' | 'primeiro_vencido' | 'bloqueado' | 'pago' | 'primeiro_anulado';
 
 export interface SituacaoDoBoleto {
   chave: ChaveDaSituacao;
@@ -222,6 +222,19 @@ export function situacaoDoBoleto(
               : `Faltam ${dias} dias para o bloqueio: sem pagamento, o acesso da Conta é bloqueado à 0h de ${dataBloqueio}.`,
         }
         : null;
+
+    // A mensalidade saiu, o boleto não: o Stripe recusou um dado do pagador.
+    if (!b.boleto_vence_em) {
+      return {
+        chave: 'sem_boleto',
+        titulo: 'Boleto não gerado',
+        descricao:
+          'O boleto da mensalidade não foi gerado por causa dos dados para a nota fiscal. Confira os dados, salve e clique em "Gerar novo boleto": se algum campo não for aceito, a mensagem diz qual.',
+        tom: 'warning',
+        bloqueio,
+        adicionaisTravados: e.em_atraso,
+      };
+    }
 
     if (!b.boleto_valendo) {
       return {

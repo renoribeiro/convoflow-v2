@@ -122,6 +122,7 @@ interface World {
   account?: Row;
   prices?: Record<string, Row>;
   webhooks?: Row[];
+  formas?: Row[];
   subscriptions?: Row[];
   upcoming?: Record<string, Row>;
   invoices?: Row[];
@@ -140,6 +141,9 @@ function fakeStripe(w: World) {
         log('accounts.retrieve');
         return w.account ?? { id: 'acct_nova', email: 'fin@convoflow.test', country: 'BR', business_profile: { name: 'ConvoFlow' } };
       },
+    },
+    paymentMethodConfigurations: {
+      list: async () => (log('paymentMethodConfigurations.list'), { data: w.formas ?? [] }),
     },
     balance: { retrieve: async () => (log('balance.retrieve'), { available: [] }) },
     prices: {
@@ -570,7 +574,7 @@ describe('get_status', () => {
     [PRICE_SLOT]: { id: PRICE_SLOT, active: true, unit_amount: 9990, currency: 'brl', recurring: { interval: 'month', interval_count: 1 }, product: { name: 'Loja extra' } },
   };
 
-  it('conectado: conta, os dois preços e o webhook com os 8 eventos', async () => {
+  it('conectado: conta, os dois preços e o webhook com os 11 eventos', async () => {
     const t = setup({
       world: {
         prices: precos,
@@ -591,7 +595,7 @@ describe('get_status', () => {
     expect(t.db.writes).toEqual([]);
   });
 
-  it('preço de outra conta do Stripe e webhook sem 2 eventos: aparece como problema', async () => {
+  it('preço de outra conta do Stripe e webhook sem alguns eventos: aparece como problema', async () => {
     const t = setup({
       world: {
         prices: { [PRICE_GERENTE]: precos[PRICE_GERENTE] },
@@ -609,7 +613,28 @@ describe('get_status', () => {
     expect(s.prices.storeSlot.found).toBe(false);
     expect(s.prices.storeSlot.error).toBe('O preço de STRIPE_PRICE_STORE_SLOT não existe na conta do Stripe conectada.');
     expect(s.webhook.enabled).toBe(false);
-    expect(s.webhook.missingEvents).toEqual(['customer.subscription.created', 'customer.subscription.updated', 'invoice.paid', 'charge.refunded']);
+    expect(s.webhook.missingEvents).toEqual([
+      'customer.subscription.created', 'customer.subscription.updated', 'invoice.paid', 'charge.refunded',
+      'invoice.finalized', 'invoice.voided', 'invoice.payment_action_required',
+    ]);
+  });
+
+  it('boleto: a permissão da conta e a chave das formas de pagamento, só leitura', async () => {
+    const t = setup({
+      world: {
+        prices: precos,
+        webhooks: [],
+        account: { id: 'acct_nova', country: 'BR', capabilities: { boleto_payments: 'active' } },
+        formas: [
+          { id: 'pmc_app', is_default: true, application: 'ca_FAKE', boleto: { display_preference: { value: 'off' } } },
+          { id: 'pmc_1', is_default: true, application: null, boleto: { display_preference: { value: 'on' } } },
+        ],
+      },
+    });
+    expect(((await t.call('get_status')).body as StripeStatus).boleto).toEqual({ capacidade: 'active', ligado: true, error: null });
+    const vazio = setup({ world: { prices: precos, webhooks: [] } });
+    expect(((await vazio.call('get_status')).body as StripeStatus).boleto).toEqual({ capacidade: null, ligado: null, error: null });
+    expect(t.calls.filter((c) => /update|create|del/.test(c.method))).toEqual([]);
   });
 
   it('sem webhook para o nosso endereço', async () => {

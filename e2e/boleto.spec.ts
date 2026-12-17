@@ -13,9 +13,12 @@ import {
   linhaDoPainel,
   servirCobrancaBoleto,
   servirPainelDeBoletos,
+  servirRecusas,
+  linhaRecusada,
   type Chamada,
 } from './support/boletoMock';
 import { boletoParaTela } from '../supabase/functions/_shared/boleto';
+import { classificarRecusa, respostaDaRecusa } from '../supabase/functions/_shared/boleto-recusa';
 
 /**
  * Boleto, sessão 3 (as telas), no navegador de verdade, com o backend falso.
@@ -117,12 +120,23 @@ test.describe('interruptor desligado: o cliente não vê boleto', () => {
     expect(chamadas).toEqual([]);
   });
 
-  test('Ajuda: nenhuma entrada de boleto para o cliente', async ({ context }) => {
+});
+
+test.describe('página de Ajuda', () => {
+  test('Ajuda: o Gerente acha "Pagamento por boleto"', async ({ context }) => {
     const page = await abrirComo(context, 'gerente');
     await page.goto('/dashboard/help');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.getByRole('searchbox').or(page.getByPlaceholder(/Buscar/)).first().fill('boleto');
-    await expect(page.getByText('Pagamento por boleto')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Pagamento por boleto/ }).first()).toBeVisible();
+  });
+
+  test('Ajuda: o Atendente não vê a entrada do boleto', async ({ context }) => {
+    const page = await abrirComo(context, 'atendente');
+    await page.goto('/dashboard/help');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.getByRole('searchbox').or(page.getByPlaceholder(/Buscar/)).first().fill('boleto');
+    await expect(page.getByRole('button', { name: /Pagamento por boleto/ })).toHaveCount(0);
   });
 });
 
@@ -273,6 +287,22 @@ test.describe('modo de teste: a situação do boleto na aba Assinatura', () => {
     expect(chamadas.filter((c) => c.acao === 'gerar_novo')).toHaveLength(1);
   });
 
+  test('mensalidade recusada: "Boleto não gerado", e o botão diz o campo a conferir', async ({ context }) => {
+    const page = await abrirComo(context, 'gerente');
+    await linhaDaConta(context, assinante);
+    await dadosDaNotaCompletos(context);
+    const semBoleto = linhaDoBoleto({ venceEmDias: 4, boleto_vence_em: null, boleto_numero: null, boleto_url: null, boleto_pdf: null, geracoes: 0 });
+    const r = respostaDaRecusa(classificarRecusa({ type: 'StripeInvalidRequestError', code: 'postal_code_invalid' }), 'gerar_novo');
+    await servirCobrancaBoleto(context, { estado: () => estadoDe([semBoleto]), responder: () => ({ status: r.status, body: { error: r.mensagem, code: r.code } }) });
+    await page.goto('/dashboard/settings?tab=subscription');
+
+    const quadro = page.getByTestId('boleto-da-conta');
+    await expect(quadro).toHaveAttribute('data-situacao', 'sem_boleto');
+    await expect(quadro).toContainText('Boleto não gerado');
+    await page.getByRole('button', { name: 'Gerar novo boleto' }).click();
+    await expect(page.getByText('Confira o CEP nos dados para a nota fiscal, salve e tente de novo.')).toBeVisible();
+  });
+
   test('pago: selo "Pago", sem botões de boleto', async ({ context }) => {
     const page = await abrirComo(context, 'gerente');
     await linhaDaConta(context, assinante);
@@ -290,6 +320,31 @@ test.describe('modo de teste: a situação do boleto na aba Assinatura', () => {
     await expect(page.getByTestId('adicionais-travados')).toHaveCount(0);
   });
 });
+
+// ------------------------------------------------- o Stripe recusou --
+
+for (const [nome, erro, frase] of [
+  ['CPF ou CNPJ', { type: 'StripeInvalidRequestError', code: 'tax_id_invalid' }, 'Confira o CPF ou CNPJ nos dados para a nota fiscal, salve e tente de novo. Nada foi cobrado.'],
+  ['problema nosso', { type: 'StripeAPIError' }, 'Não é problema nos seus dados. Assine com cartão ou tente mais tarde.'],
+  ['motivo desconhecido', { type: 'StripeInvalidRequestError', code: 'novo' }, 'Ainda não sabemos o motivo, e nossa equipe já foi avisada.'],
+] as const) {
+  test(`ao assinar, boleto recusado (${nome}): a tela mostra a frase do servidor e o botão volta`, async ({ context }) => {
+    const page = await abrirComo(context, 'gerente');
+    await contaTrancada(context);
+    await testeGratis(context, 'conta_ja_assinou');
+    await dadosDaNotaCompletos(context);
+    const r = respostaDaRecusa(classificarRecusa(erro), 'assinar');
+    await servirCobrancaBoleto(context, {
+      estado: () => estadoDe([], { assinatura: null }),
+      responder: () => ({ status: r.status, body: { error: r.mensagem, code: r.code } }),
+    });
+    await page.goto('/dashboard');
+    await page.getByRole('radio', { name: /^Boleto/ }).click();
+    await page.getByRole('button', { name: 'Gerar boleto' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Boleto não gerado' })).toContainText(frase);
+    await expect(page.getByRole('button', { name: 'Gerar boleto' })).toBeEnabled();
+  });
+}
 
 // -------------------------------------------- Conta bloqueada por boleto --
 
@@ -344,6 +399,10 @@ test('superadmin: Faturamento › Boletos mostra as Contas no boleto com links',
     linhaDoPainel(aguardando, 'Conta Gama'),
     linhaDoPainel(pago, 'Conta Gama'),
   ]);
+  await servirRecusas(context, [
+    linhaRecusada('Conta Delta'),
+    linhaRecusada('Conta Alfa', { id: 'aaaaaaaa-0000-4000-8000-0000000000b2', momento: 'renovacao', classe: 'nosso', campo: null, tipo: 'StripeAPIError', codigo: null, mensagem: null, pedido: 'req_FAKE2' }),
+  ]);
   await page.goto('/dashboard/admin');
   await page.getByRole('tab', { name: 'Faturamento' }).click();
   await page.getByRole('tab', { name: 'Boletos' }).click();
@@ -356,5 +415,11 @@ test('superadmin: Faturamento › Boletos mostra as Contas no boleto com links',
   await expect(abertos).toContainText('Vencido');
   await expect(abertos).toContainText('Aguardando pagamento');
   await expect(page.getByRole('link', { name: 'Boleto de Conta Alfa', exact: true })).toHaveAttribute('href', URL_BOLETO);
+  const recusados = page.getByRole('table', { name: 'Boletos recusados pelo Stripe' });
+  await expect(recusados).toContainText('Conta Delta');
+  await expect(recusados).toContainText('Dado do cliente: CPF ou CNPJ');
+  await expect(recusados).toContainText('tax_id_invalid');
+  await expect(recusados).toContainText('Pedido req_FAKE1');
+  await expect(recusados).toContainText('Nosso ou do Stripe');
   await expect(painel).toContainText('Pagos e anulados');
 });

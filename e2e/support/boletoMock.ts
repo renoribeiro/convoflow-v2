@@ -160,3 +160,19 @@ export async function servirPainelDeBoletos(context: BrowserContext, linhas: unk
     route.request().method() === 'OPTIONS' ? preflight(route) : json(route, linhas),
   );
 }
+
+/** Uma linha de public.boleto_recusas_painel(). */
+export function linhaRecusada(conta: string, extra: Record<string, unknown> = {}) {
+  return {
+    id: 'aaaaaaaa-0000-4000-8000-0000000000b1', conta_id: IDS.tenant, conta, momento: 'assinar', classe: 'pagador', campo: 'documento',
+    tipo: 'StripeInvalidRequestError', codigo: 'tax_id_invalid', codigo_recusa: null, parametro: null,
+    mensagem: 'The provided Brazilian tax id does not appear to be valid. Please provide a valid CPF or CNPJ.',
+    pedido: 'req_FAKE1', status_http: 400, stripe_invoice_id: 'in_FAKE1', created_at: '2026-12-16T14:06:49Z', ...extra,
+  };
+}
+
+export async function servirRecusas(context: BrowserContext, linhas: unknown[]) {
+  await context.route(/\/rest\/v1\/rpc\/boleto_recusas_painel/, (route) =>
+    route.request().method() === 'OPTIONS' ? preflight(route) : json(route, linhas),
+  );
+}

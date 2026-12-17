@@ -1113,7 +1113,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Confira o selo e a data antes de mexer',
         body:
-          '"EM TESTE" é o teste grátis, com a data em que termina; "ATIVO" é assinatura paga; "PAGAMENTO PENDENTE" é cartão recusado. É essa situação que decide o que acontece se você cancelar.',
+          '"EM TESTE" é o teste grátis, com a data em que termina; "ATIVO" é assinatura paga; "PAGAMENTO PENDENTE" é cartão recusado ou boleto vencido. É essa situação que decide o que acontece se você cancelar.',
       },
       {
         title: 'Clique em "Cancelar assinatura" e leia o aviso',

@@ -10,7 +10,7 @@
 //   estado      o que as telas mostram (sessão 3): se a Conta pode assinar por
 //               boleto, o boleto em aberto, o último, atraso e bloqueio.
 //
-// Escondido dos clientes até a sessão 4: sem o secret BOLETO_LIGADO=true, só
+// Ligado para todos em 2026-12-16 (BOLETO_LIGADO=true). Sem o secret, só
 // as Contas de BOLETO_CONTAS_TESTE ASSINAM por boleto (503 para as outras).
 // "estado" responde a todas, com liberado = false: é assim que o site sabe
 // esconder a opção. "boleto" e "gerar_novo" passam também para a Conta que já
@@ -40,17 +40,19 @@ import {
   BoletoError,
   MSG_CUPOM_INVALIDO,
   MSG_DESLIGADO,
-  MSG_FORA_DO_STRIPE,
   MSG_SEM_BOLETO,
   assinarPorBoleto,
-  boletoForaDoStripe,
+  boletoDaAssinaturaAtual,
   boletoParaTela,
   estadoParaTela,
   gerarNovoBoleto,
+  recusaDoBoleto,
+  recusaDoCupom,
   type BoletoDaConta,
   type BoletoGravado,
   type LinhaDoBoleto,
 } from "../_shared/boleto.ts";
+import type { LinhaDaRecusa } from "../_shared/boleto-recusa.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -119,10 +121,12 @@ Deno.serve(async (req) => {
       .limit(24);
     if (erroLinhas) throw new Error(`boletos: ${erroLinhas.code}`);
     const daConta = (linhas ?? []) as BoletoDaConta[];
+    const atual = (conta.subscription_id as string | null) ?? null;
+    const status = (conta.subscription_status as string | null) ?? null;
 
     // ---- estado: o que as telas mostram (responde com o interruptor desligado) ----
     if (acao === "estado") {
-      return json({ ok: true, ...estadoParaTela(daConta, (conta.subscription_id as string | null) ?? null, liberado, new Date()) });
+      return json({ ok: true, ...estadoParaTela(daConta, atual, liberado, new Date(), status) });
     }
 
     // Ver e trocar o boleto: liberada, ou já com boleto. Assinar: só liberada.
@@ -153,9 +157,20 @@ Deno.serve(async (req) => {
         .eq("situacao", "aberto")
         .order("primeira", { ascending: true })
         .order("vence_em", { ascending: true })
-        .limit(1);
+        .limit(24);
       if (error) throw new Error(`boletos: ${error.code}`);
-      return ((data ?? [])[0] as BoletoGravado | undefined) ?? null;
+      // Renovação de assinatura já encerrada não é o boleto desta Conta hoje.
+      return ((data ?? []) as BoletoGravado[]).find((b) => boletoDaAssinaturaAtual(b, atual, status)) ?? null;
+    };
+    // O motivo de cada recusa do Stripe, para o superadmin (e o sino dele).
+    const registrarRecusa = async (linha: LinhaDaRecusa) => {
+      const { error } = await admin.rpc("boleto_recusa_registrar", linha);
+      if (error) throw error;
+    };
+    const recusasDaFatura = async (invoiceId: string): Promise<number> => {
+      const { count, error } = await admin.from("boleto_recusas").select("id", { count: "exact", head: true }).eq("stripe_invoice_id", invoiceId);
+      if (error) throw new Error(`boleto_recusas: ${error.code}`);
+      return count ?? 0;
     };
     const agora = new Date();
 
@@ -167,7 +182,10 @@ Deno.serve(async (req) => {
 
     // ---- gerar_novo ----
     if (acao === "gerar_novo") {
-      const r = await gerarNovoBoleto({ stripe, boletoEmAberto, dadosDaNota, gravar, agora: () => new Date() }, contaId);
+      const r = await gerarNovoBoleto(
+        { stripe, boletoEmAberto, dadosDaNota, gravar, recusasDaFatura, registrarRecusa, agora: () => new Date() },
+        contaId,
+      );
       console.log(`cobranca-boleto: gerar_novo Conta ${contaId} -> ${r.situacao} (fatura ${r.boleto.stripe_invoice_id})`);
       return json({ ok: true, situacao: r.situacao, boleto: boletoParaTela(r.boleto, new Date()) });
     }
@@ -175,12 +193,12 @@ Deno.serve(async (req) => {
     if (acao !== "assinar") return json({ error: "Ação desconhecida." }, 400);
 
     // ---- assinar ----
-    const bloqueio = checkoutBlockReason(conta.subscription_status as string | null);
+    const bloqueio = checkoutBlockReason(status);
     if (bloqueio) return json({ error: bloqueio }, 409);
 
     // Primeiro boleto ainda em aberto: devolve o mesmo (clique duplo, outra aba).
-    const aberto = await boletoEmAberto(contaId);
-    if (aberto?.primeira) return json({ ok: true, situacao: "boleto", boleto: boletoParaTela(aberto, agora) });
+    const aberto = daConta.find((b) => b.primeira && b.situacao === "aberto");
+    if (aberto) return json({ ok: true, situacao: "boleto", boleto: boletoParaTela(aberto, agora) });
 
     const extraSlots = Math.max(0, Math.min(100, Math.floor(Number(corpo?.extraSlots) || 0)));
     if (extraSlots > 0 && !slotPrice) return json({ error: "Compra de lojas extras ainda não configurada." }, 500);
@@ -221,24 +239,37 @@ Deno.serve(async (req) => {
       email: user.email ?? null,
       atual: (conta.stripe_customer_id as string | null) ?? null,
     });
-    await stripe.customers.update(clienteId, stripeCustomerUpdate(nota as BillingDetailsRow, contaId) as Stripe.CustomerUpdateParams);
+    try {
+      await stripe.customers.update(clienteId, stripeCustomerUpdate(nota as BillingDetailsRow, contaId) as Stripe.CustomerUpdateParams);
+    } catch (err) {
+      // Os mesmos dados do pagador (o email, por exemplo) já podem ser recusados aqui.
+      throw await recusaDoBoleto(registrarRecusa, err, { contaId, momento: "assinar", faturaId: null, pagador: nota });
+    }
 
     const itens: Array<{ price: string; quantity: number }> = [{ price: planoPrice, quantity: 1 }];
     if (extraSlots > 0 && slotPrice) itens.push({ price: slotPrice, quantity: extraSlots });
     const extraAttendants = atendentes.kind === "add" ? atendentes.quantity : 0;
     if (atendentes.kind === "add") itens.push({ price: atendentes.price, quantity: atendentes.quantity });
 
-    // A chave amarra a tentativa à Conta e a quantos boletos ela já teve: clique
-    // duplo cria UMA assinatura; a tentativa seguinte (depois de vencer) é outra.
-    const { count: tentativas } = await admin
+    // A chave amarra a tentativa à Conta e a quantos boletos e recusas ela já
+    // teve: clique duplo cria UMA assinatura; a tentativa seguinte (depois de
+    // vencer, ou de ser recusada e corrigir os dados) é outra.
+    const { count: gerados, error: erroGerados } = await admin
       .from("boletos")
       .select("stripe_invoice_id", { count: "exact", head: true })
       .eq("tenant_id", contaId)
       .eq("primeira", true);
-    const chave = `convoflow-boleto-assinar:${contaId}:${tentativas ?? 0}:${extraSlots}:${extraAttendants}:${codigoPromocional ?? "sem-cupom"}`;
+    const { count: recusados, error: erroRecusados } = await admin
+      .from("boleto_recusas")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", contaId)
+      .eq("momento", "assinar");
+    if (erroGerados || erroRecusados) throw new Error(`tentativas: ${(erroGerados ?? erroRecusados)?.code}`);
+    const tentativas = (gerados ?? 0) + (recusados ?? 0);
+    const chave = `convoflow-boleto-assinar:${contaId}:${tentativas}:${extraSlots}:${extraAttendants}:${codigoPromocional ?? "sem-cupom"}`;
 
     const r = await assinarPorBoleto(
-      { stripe, gravar },
+      { stripe, gravar, registrarRecusa },
       {
         contaId,
         clienteId,
@@ -254,10 +285,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, situacao: r.situacao, boleto: boletoParaTela(r.boleto, new Date()) });
   } catch (err) {
     if (err instanceof BoletoError) return json({ error: err.message, code: err.code }, err.status);
-    // A conta do Stripe ainda não aceita boleto (painel de produção, sessão 4).
-    if (boletoForaDoStripe(err)) return json({ error: MSG_FORA_DO_STRIPE, code: "boleto_fora_do_stripe" }, 503);
-    const tipo = (err as { type?: unknown } | null)?.type;
-    if (tipo === "StripeInvalidRequestError" && /promotion|coupon|discount/i.test(String((err as Error).message))) {
+    if (recusaDoCupom(err)) {
       return json({ error: MSG_CUPOM_INVALIDO, code: "cupom_invalido" }, 422);
     }
     // Erro do Stripe pode repetir dado do pagador: no log, só o tipo e o código.

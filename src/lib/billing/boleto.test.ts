@@ -12,7 +12,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BoletoError,
   DIAS_PARA_PAGAR,
-  MSG_PAGADOR_RECUSADO,
   MSG_PRIMEIRO_VENCIDO,
   MSG_PRIMEIRO_VENCIDO_AGUARDE,
   MSG_SEM_BOLETO,
@@ -32,6 +31,7 @@ import {
   type BoletoGravado,
   type LinhaDoBoleto,
 } from '../../../supabase/functions/_shared/boleto';
+import type { LinhaDaRecusa } from '../../../supabase/functions/_shared/boleto-recusa';
 import { recordChargeFromEvent, type ChargeDeps, type ChargeRow } from '../../../supabase/functions/_shared/billing-charges';
 import type { BillingDetailsRow } from '../../../supabase/functions/_shared/billing-details';
 
@@ -68,8 +68,8 @@ interface Mundo {
   invoices: Record<string, any>;
   pis: Record<string, any>;
   chamadas: Array<[string, ...unknown[]]>;
-  /** O próximo confirm recusa os dados do pagador. */
-  recusarPagador?: boolean;
+  /** O próximo confirm falha com este erro (o formato do Stripe). */
+  recusarCom?: Obj | null;
   /** O próximo subscriptions.create sai com cupom de 100%. */
   cupomTotal?: boolean;
 }
@@ -92,12 +92,27 @@ function boletoEm(m: Mundo, pi: Obj, dias: number) {
 
 function fakeStripe(m: Mundo) {
   let n = 0;
-  const idem = new Map<string, unknown>();
-  const comChave = async <T,>(nome: string, chave: string | undefined, fn: () => T): Promise<T> => {
-    if (chave && idem.has(chave)) return idem.get(chave) as T;
-    const r = fn();
-    if (chave) idem.set(chave, r);
-    return r;
+  // Idempotência como no Stripe: a mesma chave devolve a mesma resposta, erro
+  // inclusive; a mesma chave com outros parâmetros é recusada (medido em 2026-12-16).
+  const idem = new Map<string, { params: string; ok?: unknown; erro?: unknown }>();
+  const comChave = async <T,>(_nome: string, chave: string | undefined, params: unknown, fn: () => T): Promise<T> => {
+    const p = JSON.stringify(params);
+    const antes = chave ? idem.get(chave) : undefined;
+    if (antes) {
+      if (antes.params !== p) {
+        throw Object.assign(new Error('Keys for idempotent requests can only be used with the same parameters'), { type: 'StripeIdempotencyError', statusCode: 400 });
+      }
+      if (antes.erro) throw antes.erro;
+      return antes.ok as T;
+    }
+    try {
+      const r = fn();
+      if (chave) idem.set(chave, { params: p, ok: r });
+      return r;
+    } catch (erro) {
+      if (chave) idem.set(chave, { params: p, erro });
+      throw erro;
+    }
   };
   const fatura = (subId: string, reason: string, collection: string): Obj => {
     const sub = m.subs[subId];
@@ -133,7 +148,7 @@ function fakeStripe(m: Mundo) {
   const stripe = {
     subscriptions: {
       create: vi.fn(async (p: Obj, o?: Obj) =>
-        comChave('subscriptions.create', o?.idempotencyKey, () => {
+        comChave('subscriptions.create', o?.idempotencyKey, p, () => {
           m.chamadas.push(['subscriptions.create', p]);
           const id = `${SUB}${++n}`;
           const total = m.cupomTotal ? 0 : 49990;
@@ -166,15 +181,16 @@ function fakeStripe(m: Mundo) {
     },
     paymentIntents: {
       confirm: vi.fn(async (id: string, p: Obj, o?: Obj) =>
-        comChave('confirm', o?.idempotencyKey, () => {
+        comChave('confirm', o?.idempotencyKey, p, () => {
           m.chamadas.push(['paymentIntents.confirm', id, p, o]);
           const pi = m.pis[id];
           if (pi.status !== 'requires_payment_method') {
             throw Object.assign(new Error('The Boleto PaymentIntent cannot be updated'), { code: 'payment_intent_unexpected_state', type: 'StripeInvalidRequestError' });
           }
-          if (m.recusarPagador) {
-            m.recusarPagador = false;
-            throw Object.assign(new Error('Invalid tax_id'), { type: 'StripeInvalidRequestError', code: 'parameter_invalid' });
+          if (m.recusarCom) {
+            const erro = m.recusarCom;
+            m.recusarCom = null;
+            throw Object.assign(new Error(erro.message), erro);
           }
           boletoEm(m, pi, p.payment_method_options.boleto.expires_after_days);
           return structuredClone(pi);
@@ -256,10 +272,19 @@ function montar(inicio = '2026-12-14T15:00:00Z') {
   const { stripe, acoes } = fakeStripe(m);
   const banco = fakeBanco(m);
   const agora = () => new Date(m.agora * 1000);
+  // public.boleto_recusas em memória.
+  const recusas: LinhaDaRecusa[] = [];
+  const registrarRecusa = vi.fn(async (l: LinhaDaRecusa) => { recusas.push(l); });
+  const recusasDaFatura = vi.fn(async (id: string) => recusas.filter((r) => r.p_fatura === id).length);
+  /** Os dados para a nota de agora (a pessoa corrige no meio do teste). */
+  let nota = NOTA;
+  const corrigir = (n: Partial<BillingDetailsRow>) => { nota = { ...nota, ...n }; };
   const webhookDeps = {
     stripe,
     contaDaAssinatura: vi.fn(async (_s: string, meta: string | null) => meta),
-    dadosDaNota: vi.fn(async () => NOTA),
+    dadosDaNota: vi.fn(async () => nota),
+    recusasDaFatura,
+    registrarRecusa,
     boletoDaFatura: vi.fn(async (id: string) => {
       const l = banco.linhas.get(id);
       return l ? { geracoes: l.geracoes, vence_em: l.vence_em } : null;
@@ -273,14 +298,21 @@ function montar(inicio = '2026-12-14T15:00:00Z') {
   const avancar = (dias: number) => { m.agora += Math.round(dias * DIA); };
   const assinar = (extra: Partial<Parameters<typeof assinarPorBoleto>[1]> = {}) =>
     assinarPorBoleto(
-      { stripe, gravar: banco.gravar },
-      { contaId: CONTA, clienteId: CUS, itens: [{ price: 'price_FAKEplano', quantity: 1 }], codigoPromocional: null, pagador: NOTA, metadata: {}, chave: 'convoflow-boleto-assinar:FAKE:0', ...extra },
+      { stripe, gravar: banco.gravar, registrarRecusa },
+      { contaId: CONTA, clienteId: CUS, itens: [{ price: 'price_FAKEplano', quantity: 1 }], codigoPromocional: null, pagador: nota, metadata: {}, chave: `convoflow-boleto-assinar:FAKE:${recusas.length}`, ...extra },
     );
   const boletoEmAberto = async (id: string) =>
     [...banco.linhas.values()].filter((b) => b.tenant_id === id && b.situacao === 'aberto').sort((a, b) => Number(a.primeira) - Number(b.primeira))[0] ?? null;
-  const gerarNovo = () => gerarNovoBoleto({ stripe, boletoEmAberto, dadosDaNota: async () => NOTA, gravar: banco.gravar, agora }, CONTA);
-  return { m, stripe, acoes, banco, evento, avancar, assinar, gerarNovo, agora, webhookDeps };
+  const gerarNovo = () => gerarNovoBoleto({ stripe, boletoEmAberto, dadosDaNota: async () => nota, gravar: banco.gravar, recusasDaFatura, registrarRecusa, agora }, CONTA);
+  return { recusas, registrarRecusa, corrigir, m, stripe, acoes, banco, evento, avancar, assinar, gerarNovo, agora, webhookDeps };
 }
+
+/** Os erros do Stripe, no formato medido no modo de teste. */
+const INVALIDO = 'StripeInvalidRequestError';
+const DOC_INVALIDO = { type: INVALIDO, code: 'tax_id_invalid', statusCode: 400, requestId: 'req_FAKE1', message: 'The provided Brazilian tax id does not appear to be valid. Please provide a valid CPF or CNPJ.' };
+const CEP_INVALIDO = { type: INVALIDO, code: 'postal_code_invalid', statusCode: 400, requestId: 'req_FAKE2', message: 'Invalid postal code for Brazil.' };
+const STRIPE_FORA = { type: 'StripeAPIError', statusCode: 500, requestId: 'req_FAKE3', message: 'An error occurred.' };
+const DESCONHECIDO = { type: INVALIDO, code: 'codigo_novo', statusCode: 400, requestId: 'req_FAKE4', message: 'Something new.' };
 
 const confirms = (m: Mundo) => m.chamadas.filter(([n]) => n === 'paymentIntents.confirm');
 
@@ -344,7 +376,7 @@ describe('a linha da fatura', () => {
     expect(linhaDaFatura({ ...base, status: 'open', due_date: 1_800_000_000 }, CONTA)?.p_situacao).toBe('aberto');
     expect(linhaDaFatura({ ...base, status: 'paid', due_date: 1_800_000_000 }, CONTA)?.p_situacao).toBe('pago');
     expect(linhaDaFatura({ ...base, status: 'void', due_date: 1_800_000_000 }, CONTA)?.p_situacao).toBe('anulado');
-    expect(linhaDaFatura({ ...base, status: 'uncollectible', due_date: 1_800_000_000 }, CONTA)?.p_situacao).toBe('anulado');
+    expect(linhaDaFatura({ ...base, status: 'uncollectible', due_date: 1_800_000_000 }, CONTA)?.p_situacao).toBe('aberto');
   });
   it('primeira fatura sem boleto ainda não grava (sem data não há o que vigiar)', () => {
     expect(linhaDaFatura({ ...base, status: 'open', billing_reason: 'subscription_create', due_date: null, payment_intent: { id: 'pi_FAKE', next_action: null } }, CONTA)).toBeNull();
@@ -475,13 +507,54 @@ describe('primeiro boleto', () => {
     expect(t.m.subs[r.assinatura]).toMatchObject({ status: 'active', collection_method: 'send_invoice' });
   });
 
-  it('dados do pagador recusados: cancela a assinatura sem boleto e diz o que conferir', async () => {
+  it('documento recusado: cancela a assinatura sem boleto, diz o campo e guarda o motivo do Stripe', async () => {
     const t = montar();
-    t.m.recusarPagador = true;
-    await expect(t.assinar()).rejects.toMatchObject({ status: 422, message: MSG_PAGADOR_RECUSADO });
+    t.m.recusarCom = DOC_INVALIDO;
+    await expect(t.assinar()).rejects.toMatchObject({ status: 422, code: 'pagador_recusado', message: expect.stringContaining('Confira o CPF ou CNPJ') });
     const sub = Object.values(t.m.subs)[0];
     expect(sub!.status).toBe('canceled');
     expect(t.banco.linhas.size).toBe(0);
+    expect(t.recusas).toEqual([expect.objectContaining({
+      p_conta: CONTA, p_momento: 'assinar', p_classe: 'pagador', p_campo: 'documento', p_codigo: 'tax_id_invalid',
+      p_pedido: 'req_FAKE1', p_status: 400, p_fatura: expect.stringMatching(/^in_FAKE/), p_mensagem: DOC_INVALIDO.message,
+    })]);
+  });
+
+  it('corrigiu o dado e tentou de novo na mesma hora: sai o boleto (outra chave de idempotência)', async () => {
+    const t = montar();
+    t.m.recusarCom = DOC_INVALIDO;
+    await expect(t.assinar()).rejects.toMatchObject({ status: 422 });
+    t.corrigir({ tax_id: '11111111111' });
+    expect((await t.assinar()).situacao).toBe('boleto');
+  });
+
+  it.each([
+    ['Stripe fora do ar', STRIPE_FORA, 503, 'Não é problema nos seus dados. Assine com cartão ou tente mais tarde.', 'nosso'],
+    ['motivo desconhecido', DESCONHECIDO, 502, 'Ainda não sabemos o motivo', 'desconhecida'],
+  ])('%s: não culpa o cliente, guarda o motivo, encerra a tentativa', async (_n, erro, status, frase, classe) => {
+    const t = montar();
+    t.m.recusarCom = erro;
+    await expect(t.assinar()).rejects.toMatchObject({ status, message: expect.stringContaining(frase) });
+    expect(Object.values(t.m.subs)[0]!.status).toBe('canceled');
+    expect(t.recusas).toEqual([expect.objectContaining({ p_classe: classe, p_campo: null })]);
+  });
+
+  it('recusa já ao criar a assinatura (boleto não ativado): guardada, sem fatura; a do cupom não é recusa de boleto', async () => {
+    const t = montar();
+    t.stripe.subscriptions.create.mockRejectedValueOnce(Object.assign(new Error('The payment method type "boleto" is invalid. Please ensure the provided type is activated in your dashboard'), { type: INVALIDO, param: 'payment_settings[payment_method_types][0]' }));
+    await expect(t.assinar()).rejects.toMatchObject({ status: 503, code: 'boleto_fora_do_stripe' });
+    expect(t.recusas).toEqual([expect.objectContaining({ p_momento: 'assinar', p_classe: 'nosso', p_fatura: null })]);
+    const cupom = Object.assign(new Error('This promotion code cannot be redeemed'), { type: INVALIDO });
+    t.stripe.subscriptions.create.mockRejectedValueOnce(cupom);
+    await expect(t.assinar()).rejects.toBe(cupom);
+    expect(t.recusas).toHaveLength(1);
+  });
+
+  it('o banco não guardou o motivo: o cliente recebe a mesma frase', async () => {
+    const t = montar();
+    t.m.recusarCom = CEP_INVALIDO;
+    t.registrarRecusa.mockRejectedValueOnce(new Error('banco fora'));
+    await expect(t.assinar()).rejects.toMatchObject({ status: 422, message: expect.stringContaining('Confira o CEP') });
   });
 });
 
@@ -568,6 +641,45 @@ describe('renovação', () => {
     expect(t.banco.linhas.get(inv.id)?.situacao).toBe('pago');
     expect(t.banco.trava(new Date('2027-06-01T00:00:00Z'))).toBe(false);
     expect(t.banco.emAtraso(new Date('2027-06-01T00:00:00Z'))).toBe(false);
+  });
+});
+
+describe('renovação recusada', () => {
+  async function renovarCom(erro: Obj) {
+    const t = montar();
+    const sub = await contaEmDia(t);
+    t.avancar(30);
+    const inv = t.acoes.renovar(sub);
+    t.m.recusarCom = erro;
+    return { t, sub, inv };
+  }
+
+  it('dado do pagador: guarda e avisa, grava a mensalidade sem boleto, e o Gerente corrige e gera', async () => {
+    const { t, sub, inv } = await renovarCom(CEP_INVALIDO);
+    const w = await t.evento('invoice.finalized', { id: inv.id, subscription: sub });
+    expect(w).toMatchObject({ resultado: 'feito', gerado: false, recusado: 'pagador', linha: { situacao: 'aberto', geracoes: 0, boleto_vence_em: null } });
+    expect(t.recusas).toEqual([expect.objectContaining({ p_momento: 'renovacao', p_campo: 'cep', p_fatura: inv.id, p_codigo: 'postal_code_invalid' })]);
+    expect(boletoParaTela(t.banco.linhas.get(inv.id)!, t.agora())).toMatchObject({ boleto_valendo: false, pode_gerar_novo: true });
+
+    // Ainda errado: a tela diz o campo, e a recusa fica guardada como "gerar novo".
+    t.m.recusarCom = CEP_INVALIDO;
+    await expect(t.gerarNovo()).rejects.toMatchObject({ status: 422, message: expect.stringContaining('Confira o CEP') });
+    expect(t.recusas.at(-1)).toMatchObject({ p_momento: 'gerar_novo', p_fatura: inv.id });
+    // Corrigiu: sai o boleto, na mesma fatura.
+    t.corrigir({ cep: '60000000' });
+    const r = await t.gerarNovo();
+    expect(r).toMatchObject({ situacao: 'novo', boleto: { stripe_invoice_id: inv.id, geracoes: 1 } });
+  });
+
+  it('problema nosso ou desconhecido: guarda, o evento falha e a entrega seguinte gera', async () => {
+    for (const erro of [STRIPE_FORA, DESCONHECIDO]) {
+      const { t, sub, inv } = await renovarCom(erro);
+      await expect(t.evento('invoice.finalized', { id: inv.id, subscription: sub })).rejects.toMatchObject({ type: erro.type });
+      expect(t.recusas).toHaveLength(1);
+      expect(t.banco.linhas.has(inv.id)).toBe(false);
+      const w = await t.evento('invoice.finalized', { id: inv.id, subscription: sub });
+      expect(w).toMatchObject({ gerado: true, recusado: null, linha: { geracoes: 1 } });
+    }
   });
 });
 

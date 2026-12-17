@@ -320,10 +320,19 @@ serve(async (req) => {
         if (error) throw error;
         return data as BoletoGravado;
       },
+      recusasDaFatura: async (invoiceId) => {
+        const { count, error } = await supabase.from('boleto_recusas').select('id', { count: 'exact', head: true }).eq('stripe_invoice_id', invoiceId);
+        if (error) throw error;
+        return count ?? 0;
+      },
+      registrarRecusa: async (linha) => {
+        const { error } = await supabase.rpc('boleto_recusa_registrar', linha);
+        if (error) throw error;
+      },
       agora: () => new Date(),
     })
     if (b.resultado === 'feito') {
-      console.log(`Boleto: Conta ${b.conta}, assinatura ${b.assinatura}${b.faturaEnviada ? ', passou para fatura enviada' : ''}${b.gerado ? ', boleto gerado' : ''}${b.linha ? `, fatura ${b.linha.stripe_invoice_id} ${b.linha.situacao} (geracao ${b.linha.geracoes})` : ''}`)
+      console.log(`Boleto: Conta ${b.conta}, assinatura ${b.assinatura}${b.faturaEnviada ? ', passou para fatura enviada' : ''}${b.gerado ? ', boleto gerado' : ''}${b.recusado ? ', boleto RECUSADO pelo Stripe (dado do pagador)' : ''}${b.linha ? `, fatura ${b.linha.stripe_invoice_id} ${b.linha.situacao} (geracao ${b.linha.geracoes})` : ''}`)
     } else if (b.resultado === 'sem_conta') {
       console.warn(`Boleto: assinatura ${b.assinatura} sem Conta correspondente.`)
     }

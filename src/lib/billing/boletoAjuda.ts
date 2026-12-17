@@ -1,15 +1,15 @@
 // =============================================================================
-// A ajuda do boleto na página de Ajuda (sessão 3 de 4)
+// A ajuda do boleto na página de Ajuda (ligada em 2026-12-16)
 // =============================================================================
 // Sem dependências de propósito: featureHelp.ts importa daqui.
 //
-// A página de Ajuda é a mesma para todos os clientes, então a entrada do boleto
-// ('page:boleto') fica oculta nela até a sessão 4 ligar o boleto para todos. O
-// painel "?" da própria tela do boleto mostra a ajuda sempre: só quem vê o
-// boleto (Conta de teste, hoje) chega a ele.
+// O boleto vale para todos os clientes desde 2026-12-16: a entrada
+// 'page:boleto' aparece na página de Ajuda (só para o Gerente, pela regra
+// dela), e as entradas da assinatura e da tela de bloqueio falam dele.
 //
-// PARA LIGAR NA SESSÃO 4 (docs/RUNBOOK_boleto.md): o secret BOLETO_LIGADO=true
-// e, aqui, BOLETO_NA_AJUDA = true no mesmo dia.
+// PARA DESLIGAR (docs/RUNBOOK_boleto.md): tire o secret BOLETO_LIGADO e, aqui,
+// BOLETO_NA_AJUDA = false no mesmo dia. Quem já tem boleto continua vendo o
+// quadro e o painel "?" da própria tela.
 // =============================================================================
 
-export const BOLETO_NA_AJUDA = false;
+export const BOLETO_NA_AJUDA: boolean = true;

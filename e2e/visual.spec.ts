@@ -1047,6 +1047,10 @@ test.describe('visual: boleto', () => {
       boleto.linhaDoPainel(b, 'Conta Beta Comércio de Roupas'),
       boleto.linhaDoPainel(c, 'Conta Beta Comércio de Roupas'),
     ]);
+    await boleto.servirRecusas(context, [
+      boleto.linhaRecusada('Conta Beta Comércio de Roupas', { mensagem: 'The boleto tax id cannot match your legal entity tax id' }),
+      boleto.linhaRecusada('Conta Alfa', { id: 'aaaaaaaa-0000-4000-8000-0000000000b2', classe: 'nosso', campo: null, codigo: 'payment_intent_invalid_parameter', parametro: 'payment_method_types' }),
+    ]);
     const page = await context.newPage();
     const tela = { nome: 'faturamento-boletos', caminho: '/dashboard/admin' };
     const abrir = async (p: Page) => {

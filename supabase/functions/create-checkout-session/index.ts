@@ -349,6 +349,11 @@ serve(async (req) => {
       // ninguém trocar por 'if_required' sem ler isto): sem cartão, o fim do
       // teste não tem o que cobrar.
       payment_method_collection: "always",
+      // Boleto nunca por aqui: tem caminho próprio (cobranca-boleto), sem teste
+      // grátis e com a validade e o bloqueio nossos. As formas de pagamento desta
+      // tela vêm do painel do Stripe; com a chave "Boleto" ligada lá, ele
+      // apareceria ao lado do cartão (medido em 2026-12-15).
+      ...({ excluded_payment_method_types: ["boleto"] } as Record<string, unknown>),
       allow_promotion_codes: true,
       subscription_data: {
         metadata: { tenant_id: tenantId, extra_slots: String(extraSlots), extra_attendants: String(extraAttendants) },

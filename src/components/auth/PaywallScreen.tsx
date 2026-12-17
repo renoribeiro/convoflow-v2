@@ -91,7 +91,7 @@ import {
  * esta tela, sem chegar à aba Assinatura. Sem eles o botão fica travado (e o
  * create-checkout-session recusaria do mesmo jeito).
  *
- * BOLETO (sessão 3, escondido até a sessão 4). O servidor diz se a Conta do
+ * BOLETO (para todos desde 2026-12-16). O servidor diz se a Conta do
  * Gerente pode pagar por boleto (cobranca-boleto › estado). Liberada, a tela
  * oferece "Cartão" ou "Boleto" antes do botão; com um boleto em aberto (o
  * primeiro, esperando o pagamento, ou a mensalidade que passou do prazo e

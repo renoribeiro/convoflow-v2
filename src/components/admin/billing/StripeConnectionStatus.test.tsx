@@ -5,7 +5,7 @@
  *   1. Não existe campo para salvar chave — a chave é a secret do Supabase.
  *   2. "Testar Conexão" só consulta de novo (get_status); não grava nada.
  *   3. O endereço do webhook é o real (…/functions/v1/stripe-webhook) e a
- *      lista tem os 8 eventos que o stripe-webhook precisa.
+ *      lista tem os 11 eventos que o stripe-webhook precisa.
  *   4. A única escrita é "Marcar os eventos que faltam" (ensure_webhook_events),
  *      e o botão só aparece quando falta algum evento.
  */
@@ -58,7 +58,7 @@ vi.mock('@/lib/env', () => ({
 import { StripeConnectionStatus } from './StripeConnectionStatus';
 
 const URL_WEBHOOK = 'https://pqjkuwyshybxldzpfbbs.supabase.co/functions/v1/stripe-webhook';
-const OITO = [
+const EVENTOS = [
   'checkout.session.completed',
   'customer.subscription.created',
   'customer.subscription.updated',
@@ -67,6 +67,9 @@ const OITO = [
   'invoice.payment_failed',
   'invoice.paid',
   'charge.refunded',
+  'invoice.finalized',
+  'invoice.voided',
+  'invoice.payment_action_required',
 ];
 
 function base(): StripeStatus {
@@ -80,7 +83,7 @@ function base(): StripeStatus {
       gerente: { env: 'STRIPE_PRICE_GERENTE', configured: true, found: true, id: 'price_gerente', active: true, unitAmount: 49990, currency: 'brl', interval: 'month', intervalCount: 1, productName: 'ConvoFlow Conta', error: null },
       storeSlot: { env: 'STRIPE_PRICE_STORE_SLOT', configured: true, found: true, id: 'price_loja', active: true, unitAmount: 9990, currency: 'brl', interval: 'month', intervalCount: 1, productName: 'Loja extra', error: null },
     },
-    webhook: { url: URL_WEBHOOK, expectedEvents: OITO, found: true, enabled: true, missingEvents: [], error: null },
+    webhook: { url: URL_WEBHOOK, expectedEvents: EVENTOS, found: true, enabled: true, missingEvents: [], error: null },
   };
 }
 
@@ -131,12 +134,12 @@ describe('StripeConnectionStatus', () => {
     expect(new Set(chamadas)).toEqual(new Set(['getStripeStatus']));
   });
 
-  it('webhook: o endereço real e os 8 eventos', async () => {
+  it('webhook: o endereço real e os 11 eventos', async () => {
     renderTab();
     await screen.findByText('Endpoint encontrado e ativo.');
     expect(screen.getByTestId('webhook-url').textContent).toBe(URL_WEBHOOK);
     const eventos = within(screen.getByRole('list', { name: 'Eventos do webhook' })).getAllByRole('listitem');
-    expect(eventos.map((e) => e.textContent)).toEqual(OITO);
+    expect(eventos.map((e) => e.textContent)).toEqual(EVENTOS);
     // Nada faltando: nenhum botão de escrita.
     expect(screen.queryByRole('button', { name: /Marcar os eventos que faltam/ })).toBeNull();
     expect(screen.queryByText(/api\/webhooks\/stripe/)).toBeNull();
@@ -149,7 +152,7 @@ describe('StripeConnectionStatus', () => {
     renderTab();
     await screen.findByText('Conectado');
     expect(screen.getAllByLabelText('falta')).toHaveLength(2);
-    expect(screen.getAllByLabelText('ok')).toHaveLength(6);
+    expect(screen.getAllByLabelText('ok')).toHaveLength(9);
   });
 
   it('faltando eventos: "Marcar os eventos que faltam" chama ensure_webhook_events e consulta de novo', async () => {
@@ -166,7 +169,7 @@ describe('StripeConnectionStatus', () => {
 
   it('sem endpoint encontrado, não oferece marcar eventos', async () => {
     status = base();
-    status.webhook = { ...status.webhook, found: false, missingEvents: [...OITO] };
+    status.webhook = { ...status.webhook, found: false, missingEvents: [...EVENTOS] };
     renderTab();
     await screen.findByText(/Nenhum endpoint da conta conectada/);
     expect(screen.queryByRole('button', { name: /Marcar os eventos que faltam/ })).toBeNull();

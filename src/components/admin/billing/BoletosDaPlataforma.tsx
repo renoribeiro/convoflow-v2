@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Barcode, ExternalLink, FileText, Lock, Receipt, RefreshCw, TimerOff, Users } from 'lucide-react';
+import { Ban, Barcode, ExternalLink, FileText, Lock, Receipt, RefreshCw, TimerOff, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,13 +10,22 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { supabase } from '@/integrations/supabase/client';
 import { formatCents } from '@/lib/billing/adminBilling';
 import { dataDoBoleto } from '@/lib/billing/boletoNaTela';
-import { resumoDosBoletos, rotuloDoBoleto, type LinhaDoPainel } from '@/lib/billing/boletosAdmin';
+import {
+  explicacaoDaRecusa,
+  momentoDaRecusa,
+  resumoDosBoletos,
+  rotuloDaRecusa,
+  rotuloDoBoleto,
+  type LinhaDoPainel,
+  type RecusaDoPainel,
+} from '@/lib/billing/boletosAdmin';
 
 /**
  * Administração › Faturamento › Boletos (superadmin, sessão 3 do boleto).
  * Quais Contas pagam por boleto, os boletos em aberto, os vencidos e as Contas
  * trancadas por boleto, com os links de cada um (o boleto, o PDF e a fatura,
- * páginas do Stripe). Lê public.boletos_painel(); nada aqui escreve.
+ * páginas do Stripe), e os boletos que o Stripe recusou, com o motivo dele.
+ * Lê public.boletos_painel() e public.boleto_recusas_painel(); nada aqui escreve.
  */
 export function BoletosDaPlataforma() {
   const consulta = useQuery({
@@ -26,6 +35,15 @@ export function BoletosDaPlataforma() {
       const { data, error } = await supabase.rpc('boletos_painel');
       if (error) throw new Error('Não foi possível carregar os boletos.');
       return (data ?? []) as LinhaDoPainel[];
+    },
+  });
+  const recusas = useQuery({
+    queryKey: ['admin-billing', 'boletos-recusados'],
+    retry: false,
+    queryFn: async (): Promise<RecusaDoPainel[]> => {
+      const { data, error } = await supabase.rpc('boleto_recusas_painel');
+      if (error) throw new Error('Não foi possível carregar os boletos recusados.');
+      return (data ?? []) as RecusaDoPainel[];
     },
   });
   const agora = new Date();
@@ -93,7 +111,13 @@ export function BoletosDaPlataforma() {
               código; "Fatura" abre a fatura.
             </CardDescription>
           </div>
-          <Button variant="outline" size="sm" className="gap-2" onClick={() => consulta.refetch()} disabled={consulta.isFetching}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={() => { void consulta.refetch(); void recusas.refetch(); }}
+            disabled={consulta.isFetching || recusas.isFetching}
+          >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             Atualizar
           </Button>
@@ -109,6 +133,27 @@ export function BoletosDaPlataforma() {
             columns={colunas}
             actions={links}
             actionsHeader="Links"
+          />
+        </CardContent>
+      </Card>
+
+      <Card data-testid="boletos-recusados">
+        <CardHeader>
+          <CardTitle className="text-base">Recusados pelo Stripe</CardTitle>
+          <CardDescription>
+            Cada boleto que o Stripe não gerou, com o motivo que ele deu. O texto vem sem dado pessoal. Com o número do
+            pedido você acha a recusa nos registros do Stripe.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ResponsiveTable
+            ariaLabel="Boletos recusados pelo Stripe"
+            rows={recusas.data ?? []}
+            rowKey={(r) => r.id}
+            loading={recusas.isLoading}
+            error={recusas.error ? (recusas.error as Error).message : undefined}
+            empty={<EmptyState compacto icon={<Ban />} title="Nenhum boleto recusado." />}
+            columns={COLUNAS_DAS_RECUSAS}
           />
         </CardContent>
       </Card>
@@ -135,6 +180,38 @@ export function BoletosDaPlataforma() {
     </div>
   );
 }
+
+const quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+
+const COLUNAS_DAS_RECUSAS = [
+  { key: 'conta', header: 'Conta', card: 'title' as const, cellClassName: 'font-medium', cell: (r: RecusaDoPainel) => r.conta ?? 'Conta apagada' },
+  {
+    key: 'problema',
+    header: 'Problema',
+    card: 'badge' as const,
+    cell: (r: RecusaDoPainel) => {
+      const x = rotuloDaRecusa(r);
+      return <StatusBadge status={x.tom}>{x.texto}</StatusBadge>;
+    },
+  },
+  { key: 'quando', header: 'Quando', cell: (r: RecusaDoPainel) => quando.format(new Date(r.created_at)) },
+  { key: 'momento', header: 'Em que hora', cell: (r: RecusaDoPainel) => momentoDaRecusa(r) },
+  {
+    key: 'motivo',
+    header: 'Motivo do Stripe',
+    cardFull: true,
+    cell: (r: RecusaDoPainel) => (
+      <div className="min-w-0 max-w-md space-y-1 text-left">
+        <p className="text-sm">{explicacaoDaRecusa(r)}</p>
+        {r.mensagem ? <p className="break-words text-xs text-muted-foreground" lang="en">{r.mensagem}</p> : null}
+        <p className="break-all font-mono text-xs text-muted-foreground">
+          {[r.codigo ?? r.tipo ?? 'sem código', r.codigo_recusa, r.parametro].filter(Boolean).join(' · ')}
+        </p>
+        {r.pedido ? <p className="break-all font-mono text-xs text-muted-foreground">Pedido {r.pedido}</p> : null}
+      </div>
+    ),
+  },
+];
 
 function Numero({ titulo, icone, valor, nota }: { titulo: string; icone: ReactNode; valor: number | null; nota: string }) {
   return (

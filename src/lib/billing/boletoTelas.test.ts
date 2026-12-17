@@ -8,12 +8,13 @@
  * As datas são as do banco (datasDoVencimento é a cópia testada contra o SQL em
  * boleto.test.ts). Ids do Stripe com FAKE; UUIDs óbvios.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
 
 import {
-  boletoForaDoStripe,
   boletoParaTela,
   datasDoVencimento,
   estadoParaTela,
@@ -105,23 +106,33 @@ describe('estadoParaTela (servidor)', () => {
     expect(estadoParaTela([pago], 'sub_FAKEcartao', true, dia('2026-12-12')).forma).toBeNull();
   });
 
+  it('boleto de assinatura encerrada não tranca nem aparece para quem assinou de novo', () => {
+    const velho = linha({ dia: '2026-10-10', stripe_subscription_id: 'sub_FAKEvelha', stripe_invoice_id: 'in_FAKEvelha' });
+    // Assinou de novo (cartão ou boleto): a assinatura da Conta é outra.
+    expect(estadoParaTela([velho], SUB, true, dia('2026-12-10'), 'active')).toMatchObject({
+      forma: null, boleto: null, em_atraso: false, bloqueado: false,
+    });
+    // Ainda não assinou: a velha está encerrada, pagar o boleto dela não reativa nada.
+    expect(estadoParaTela([velho], 'sub_FAKEvelha', true, dia('2026-12-10'), 'canceled')).toMatchObject({
+      boleto: null, em_atraso: false, bloqueado: false,
+    });
+    // Primeiro boleto da assinatura nova em aberto: é ele que aparece, não o velho.
+    const novo = linha({ dia: '2026-12-15', primeira: true, stripe_subscription_id: 'sub_FAKEnova', stripe_invoice_id: 'in_FAKEnova' });
+    expect(estadoParaTela([velho, novo], 'sub_FAKEvelha', true, dia('2026-12-12'), 'canceled').boleto).toMatchObject({ primeira: true });
+    // Assinatura viva em atraso: continua trancando como sempre.
+    expect(estadoParaTela([velho], 'sub_FAKEvelha', true, dia('2026-12-10'), 'past_due')).toMatchObject({ em_atraso: true, bloqueado: true });
+  });
+
   it('não entrega id do Stripe para a tela', () => {
     const r = estadoParaTela([linha({ dia: '2026-12-10' })], SUB, true, dia('2026-12-10'));
     expect(JSON.stringify(r)).not.toMatch(/in_FAKE|sub_FAKE|pi_FAKE/);
   });
 });
 
-describe('boletoForaDoStripe', () => {
-  it('reconhece a conta do Stripe sem boleto ligado', () => {
-    expect(boletoForaDoStripe({
-      type: 'StripeInvalidRequestError',
-      message: 'The payment method type provided: boleto is invalid. Please ensure the provided type is activated in your dashboard.',
-    })).toBe(true);
-  });
-  it('não confunde com dado do pagador recusado, nem com outro erro', () => {
-    expect(boletoForaDoStripe({ type: 'StripeInvalidRequestError', message: 'Invalid tax_id for boleto payments.' })).toBe(false);
-    expect(boletoForaDoStripe({ type: 'StripeCardError', message: 'payment method type boleto' })).toBe(false);
-    expect(boletoForaDoStripe(null)).toBe(false);
+describe('checkout do cartão', () => {
+  it('nunca oferece boleto, mesmo com a chave Boleto ligada no painel do Stripe', () => {
+    const fonte = fs.readFileSync(path.resolve('supabase/functions/create-checkout-session/index.ts'), 'utf8');
+    expect(fonte).toContain('excluded_payment_method_types: ["boleto"]');
   });
 });
 
@@ -164,6 +175,14 @@ describe('situacaoDoBoleto (tela)', () => {
     expect(s).toMatchObject({ chave: 'aguardando', tom: 'warning', adicionaisTravados: true });
     expect(s?.descricao).toBe('A mensalidade venceu em 10/12/2026. Pague este boleto até 16/12/2026.');
     expect(s?.bloqueio?.dias).toBe(2);
+  });
+
+  it('mensalidade cujo boleto o Stripe recusou: "Boleto não gerado", com o que conferir e os dias para o bloqueio', () => {
+    const l = [linha({ dia: '2026-12-10', boleto_vence_em: null, boleto_numero: null, boleto_url: null, boleto_pdf: null, geracoes: 0 })];
+    const s = situacaoDoBoleto(estado(l, dia('2026-12-06')), { agora: dia('2026-12-06'), temAssinatura: true });
+    expect(s).toMatchObject({ chave: 'sem_boleto', titulo: 'Boleto não gerado', adicionaisTravados: false });
+    expect(s?.descricao).toContain('Confira os dados, salve e clique em "Gerar novo boleto"');
+    expect(s?.bloqueio?.data).toBe('14/12/2026');
   });
 
   it('primeiro boleto: aguardando, depois vencido (sem "gerar novo"), depois anulado', () => {
@@ -222,21 +241,23 @@ describe('resumo do Faturamento', () => {
     expect(linhas.map((l) => rotuloDoBoleto(l, agora).texto)).toEqual([
       'Aguardando pagamento', 'Vencido', 'Conta bloqueada', 'Vencido', 'Pago', 'Anulado',
     ]);
+    expect(rotuloDoBoleto(p({ boleto_vence_em: null, geracoes: 0 }), agora).texto).toBe('Boleto não gerado');
   });
 });
 
 describe('ajuda do boleto', () => {
-  it('existe, é do Gerente e fica fora da página de Ajuda até a sessão 4', () => {
+  it('existe, é do Gerente e aparece na página de Ajuda (ligado em 2026-12-16)', () => {
     const e = FEATURE_HELP['page:boleto'];
     expect(e).toMatchObject({ minRole: 'gerente', capacidade: 'billing.manage', oculta: !BOLETO_NA_AJUDA });
-    expect(BOLETO_NA_AJUDA).toBe(false);
-    expect(getHelpEntries().some((e) => e.key === 'page:boleto')).toBe(false);
+    expect(BOLETO_NA_AJUDA).toBe(true);
+    expect(getHelpEntries().some((e) => e.key === 'page:boleto')).toBe(true);
   });
 
-  it('as ajudas que todo cliente lê não falam de boleto enquanto ele está escondido', () => {
-    for (const entrada of getHelpEntries()) {
-      if (entrada.minRole === 'superadmin') continue;
-      expect(JSON.stringify(entrada), entrada.key).not.toMatch(/boleto/i);
+  it('a ajuda da assinatura e a da tela de bloqueio contam que dá para pagar por boleto', () => {
+    for (const chave of ['page:settings-subscription', 'page:paywall']) {
+      const texto = JSON.stringify(FEATURE_HELP[chave]);
+      expect(texto, chave).toContain('Como você quer pagar?');
+      expect(texto, chave).toMatch(/não há teste grátis/);
     }
   });
 });

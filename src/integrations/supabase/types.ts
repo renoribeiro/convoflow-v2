@@ -7809,6 +7809,26 @@ export type Database = {
           whatsapp_instance_id: string
         }[]
       }
+      boleto_recusas_painel: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          campo: string | null
+          classe: string
+          codigo: string | null
+          codigo_recusa: string | null
+          conta: string | null
+          conta_id: string
+          created_at: string
+          id: string
+          mensagem: string | null
+          momento: string
+          parametro: string | null
+          pedido: string | null
+          status_http: number | null
+          stripe_invoice_id: string | null
+          tipo: string | null
+        }[]
+      }
       boletos_painel: {
         Args: Record<PropertyKey, never>
         Returns: {

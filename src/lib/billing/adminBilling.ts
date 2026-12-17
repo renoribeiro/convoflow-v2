@@ -146,7 +146,7 @@ export interface BillingOverview {
   warnings: string[];
 }
 
-/** Os 8 eventos que o stripe-webhook precisa receber. Espelho de WEBHOOK_EVENTS. */
+/** Os 11 eventos que o stripe-webhook precisa receber. Espelho de WEBHOOK_EVENTS. */
 export const WEBHOOK_EVENTS: readonly string[] = [
   'checkout.session.completed',
   'customer.subscription.created',
@@ -156,6 +156,9 @@ export const WEBHOOK_EVENTS: readonly string[] = [
   'invoice.payment_failed',
   'invoice.paid',
   'charge.refunded',
+  'invoice.finalized',
+  'invoice.voided',
+  'invoice.payment_action_required',
 ];
 
 /** Endereço do stripe-webhook a partir da URL do projeto. */

@@ -1535,9 +1535,14 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     whatItDoes:
       'É onde você vê e resolve o pagamento da Conta. Quem assina é a Conta, nunca a Loja: um único plano paga a Conta inteira, e todas as Lojas dela funcionam por causa dele. É a explicação mais comum para "o sistema não abre".',
     howToConfigure: [
-      'Confira a situação no selo do topo: "ATIVO" (pagando em dia), "EM TESTE" (no teste grátis, com a data em que ele termina), "PAGAMENTO PENDENTE" (a última cobrança não passou no cartão) ou "LIBERADO" (o ConvoFlow liberou o sistema para a Conta sem assinatura, e nada é cobrado).',
+      'Confira a situação no selo do topo: "ATIVO" (pagando em dia), "EM TESTE" (no teste grátis, com a data em que ele termina), "PAGAMENTO PENDENTE" (a última cobrança não passou no cartão, ou o boleto do mês venceu sem pagamento) ou "LIBERADO" (o ConvoFlow liberou o sistema para a Conta sem assinatura, e nada é cobrado).',
       'Antes de assinar, preencha o quadro "Dados para a nota fiscal": escolha "Empresa (CNPJ)" ou "Pessoa física (CPF)", digite o documento e o nome ou a razão social, e digite o CEP. Rua, bairro, cidade e UF se preenchem sozinhos; complete o número, confira o email que vai receber a nota e clique em "Salvar dados". Use o endereço que está no cadastro do CPF ou do CNPJ na Receita: a nota fiscal precisa sair com a cidade de lá. Com CPF, marque "Confirmo que esta é a cidade do meu CPF na Receita Federal". Sem esses dados o botão de assinar fica travado.',
-      'Para assinar, clique em "Assinar por" (o botão mostra o preço) e siga para a página de pagamento. O cartão é cadastrado lá mesmo.',
+      'Para assinar com cartão, clique em "Assinar por" (o botão mostra o preço) e siga para a página de pagamento. O cartão é cadastrado lá mesmo.',
+      ...(BOLETO_NA_AJUDA
+        ? [
+            'Para pagar por boleto, escolha "Boleto" em "Como você quer pagar?" e clique em "Gerar boleto". O preço é o mesmo do cartão, não há teste grátis no boleto e o acesso libera quando o pagamento é confirmado, em até 1 dia útil. O passo a passo está na ajuda "Pagamento por boleto".',
+          ]
+        : []),
       'Depois de pagar, você volta para cá. Se a Conta estava bloqueada, a tela "Confirmando seu pagamento" abre o sistema sozinha em alguns segundos, sem recarregar.',
       'Para trocar o cartão, clique em "Atualizar cartão". Abre uma página do Stripe só para cadastrar o cartão novo; ao terminar, você volta para cá e as próximas cobranças usam o cartão novo.',
       'Para cancelar, clique em "Cancelar assinatura" e leia o aviso até o fim: ele diz até que dia o sistema continua liberado. No teste grátis, nada é cobrado. Depois da primeira cobrança, você usa até o fim do período já pago, sem nova cobrança e sem reembolso dos dias que faltam.',
@@ -1610,6 +1615,11 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
         : [
             'Gerente: a tela mostra o plano, o preço e "Assinar agora". O cartão é cadastrado no Stripe, e a cobrança começa no mesmo dia.',
           ]),
+      ...(BOLETO_NA_AJUDA
+        ? [
+            'Gerente: em "Como você quer pagar?", escolha "Cartão" ou "Boleto". Com boleto o preço é o mesmo, não há teste grátis e o sistema abre quando o pagamento é confirmado, em até 1 dia útil. Se já existe um boleto em aberto, a tela mostra o boleto, com "Copiar" e "Gerar novo boleto" quando ele venceu.',
+          ]
+        : []),
       'Gerente: antes do botão, preencha o quadro "Dados para a nota fiscal" (CPF ou CNPJ, nome ou razão social, CEP e o resto do endereço, e o email que recebe a nota) e clique em "Salvar dados". Sem eles o botão fica travado. O CEP preenche rua, bairro, cidade e UF; se a busca não responder, preencha à mão. A cidade tem de ser a do cadastro na Receita: com CPF, marque a caixa que confirma isso.',
       'De volta do Stripe, a tela mostra "Confirmando seu pagamento" e abre o sistema sozinha assim que o pagamento é confirmado, normalmente em segundos. Não assine de novo enquanto isso: seria uma segunda assinatura.',
       'Gestor e Atendente: a tela não tem preço nem botão. Quem assina é a Conta, e a Conta é do Gerente; fale com ele.',
@@ -1637,9 +1647,9 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     category: 'tela',
     area: 'Configuração',
   },
-  // O boleto (sessão 3 de 4). Sub-tela: aparece no quadro "Pagamento por
-  // boleto" da aba Assinatura e na tela de bloqueio. Oculta na página de Ajuda
-  // até a sessão 4 ligar o boleto para todos (src/lib/billing/boletoAjuda.ts).
+  // O boleto. Sub-tela: aparece no quadro "Pagamento por
+  // boleto" da aba Assinatura e na tela de bloqueio. Na página de Ajuda desde
+  // 2026-12-16, quando o boleto ligou para todos (src/lib/billing/boletoAjuda.ts).
   'page:boleto': {
     title: 'Pagamento por boleto',
     whatItDoes:
@@ -1650,8 +1660,9 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Se tiver um cupom de desconto, digite no campo "Cupom de desconto (opcional)". Depois clique em "Gerar boleto".',
       'Na tela do boleto estão o valor, o vencimento e o código. Clique em "Copiar" e cole no app do banco, ou use "Abrir boleto" e "Baixar PDF".',
       'Depois de pagar, clique em "Já paguei, reconferir acesso". O sistema abre assim que o banco confirma, em até 1 dia útil.',
-      'Todo mês o boleto da mensalidade chega por email no dia da renovação, com 5 dias para pagar. Em Configurações › Assinatura, o quadro "Pagamento por boleto" diz a situação: "Boleto aguardando pagamento", "Boleto vencido, gere um novo", "Acesso bloqueado por falta de pagamento" ou "Pago". "Ver boleto" mostra o código de novo.',
+      'Todo mês o boleto da mensalidade chega por email no dia da renovação, com 5 dias para pagar. Em Configurações › Assinatura, o quadro "Pagamento por boleto" diz a situação: "Boleto aguardando pagamento", "Boleto vencido, gere um novo", "Boleto não gerado", "Acesso bloqueado por falta de pagamento" ou "Pago". "Ver boleto" mostra o código de novo.',
       'Venceu sem pagar? Clique em "Gerar novo boleto": sai outro, com mais 5 dias, para a mesma mensalidade.',
+      'Apareceu "Boleto não gerado"? Leia a mensagem. Se for um dado seu, ela diz qual campo conferir (CPF ou CNPJ, CEP, estado, cidade, endereço, nome ou email): corrija nos dados para a nota fiscal, salve e clique de novo. Se não for, ela diz que o problema não é nos seus dados, e nossa equipe já recebeu o aviso.',
     ],
     example:
       'A mensalidade vence dia 10 e você não pagou. Dia 11 o quadro mostra "Boleto vencido, gere um novo" e "Faltam 3 dias para o bloqueio". Você clica em "Gerar novo boleto", copia o código, paga no app do banco e o quadro muda para "Pago".',
@@ -2029,7 +2040,10 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'A nota com validade só sai com duas coisas juntas: o ambiente em produção na Vercel e no Supabase e a chave "Emissão em produção liberada" ligada. Para ligar, clique na chave, leia a janela, digite LIBERAR e clique em "Liberar emissão em produção". Para desligar, clique na chave e em "Desligar emissão em produção": as próximas notas param, os pagamentos ficam na fila e o cancelamento por reembolso continua. O cartão mostra quem mudou por último, e "Últimas mudanças" guarda quem e quando.',
       'Para mudar o percentual de tributos do Simples, digite o valor com até duas casas (por exemplo 6,00) e clique em "Salvar". Ele vai em toda nota nova, no campo de tributos aproximados (Lei 12.741); nota já emitida não muda. O padrão é 6,00, do Anexo III, primeira faixa. Se o Fator R ficar abaixo de 28%, a empresa cai no Anexo V: use 15,50. O anexo do mês aparece no extrato do DAS. Abaixo do campo ficam as 5 últimas mudanças, com o valor anterior, o novo, quem mudou e quando.',
       'Em "Boletos", veja as Contas que pagam por boleto. Os quatro números do topo são "Contas no boleto", "Boletos em aberto" (ainda no prazo), "Boletos vencidos" e "Contas bloqueadas" (passaram 3 dias do vencimento sem pagar). A lista "Em aberto" traz cada boleto com a Conta, a situação, o valor, o vencimento e o dia do bloqueio; os links "Boleto", "PDF" e "Fatura" abrem as páginas do Stripe. "Pagos e anulados" mostra os mais recentes. A aba só lê: quem gera um boleto novo é o Gerente da Conta.',
-      'Em "Conexão", confira se o Stripe está conectado, se os dois preços do checkout (Plano da Conta e Loja extra) e o "Produto do atendente extra" existem na conta conectada e se o webhook aponta para o endereço mostrado, com os 8 eventos marcados. "Testar Conexão" só consulta de novo; não grava nada. Se faltar algum evento, clique em "Marcar os eventos que faltam": ele só acrescenta os que faltam ao webhook do Stripe, sem tirar nenhum.',
+      'Ainda em "Boletos", o cartão "Recusados pelo Stripe" guarda cada boleto que o Stripe não gerou: a Conta, se foi ao assinar, na mensalidade ou em "Gerar novo boleto", de quem é o problema e o motivo que o Stripe deu, sem dado pessoal, com o número do pedido para achar nos registros dele. "Dado do cliente" diz o campo, e a tela do cliente já pede para ele conferir. "Nosso ou do Stripe" e "Motivo desconhecido" são com você. Cada recusa também toca o sino, no máximo uma vez por dia para o mesmo motivo da mesma Conta.',
+      'Uma recusa esperada: "tax_id_invalid" quando o CPF ou CNPJ do pagador é o da própria empresa que recebe. O Stripe não deixa a empresa pagar um boleto dela mesma. Para testar em produção use outro documento; cliente com documento diferente não é afetado.',
+      'No painel do Stripe, a chave "Boleto" das formas de pagamento fica desligada de propósito: o ConvoFlow gera o boleto sem ela, e ligada ela poria boleto na página do cartão. Só mude se uma recusa real de cliente, marcada "Nosso ou do Stripe", disser que a forma de pagamento não está ativada.',
+      'Em "Conexão", confira se o Stripe está conectado, se os dois preços do checkout (Plano da Conta e Loja extra) e o "Produto do atendente extra" existem na conta conectada e se o webhook aponta para o endereço mostrado, com os 11 eventos marcados. "Testar Conexão" só consulta de novo; não grava nada. Se faltar algum evento, clique em "Marcar os eventos que faltam": ele só acrescenta os que faltam ao webhook do Stripe, sem tirar nenhum.',
       'No cartão "API e integrações", em "Conexão", confira o produto e o preço da API no Stripe. Se faltar algum, "Criar produto e preço da API no Stripe" cria os dois; a tela mostra os códigos com "Copiar" e pede para colá-los nas secrets STRIPE_PRODUCT_API e STRIPE_PRICE_API e publicar as funções de novo.',
       'Para dar mais atendentes a uma Loja, como combinado com o cliente: na aba "Contas", no cartão "Atendentes por Loja", clique em "Atendentes" na linha da Conta. Para cada Loja aparece quanto está em uso e o limite; mude o número em "Extras" e clique em "Salvar". A observação, se preenchida, vai para o histórico junto com quem mudou.',
       'Antes de dar a primeira vaga extra a uma Conta que paga, defina o preço dela: na mesma janela, em "Preço por atendente extra (R$ por mês)", digite o valor combinado e clique em "Salvar preço". Cada Conta tem o próprio preço.',

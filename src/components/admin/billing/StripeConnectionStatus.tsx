@@ -269,7 +269,7 @@ export function StripeConnectionStatus() {
             <div className="space-y-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm">
               <p>
                 Faltam {status?.webhook.missingEvents.length} evento(s). Sem eles, o que chega por esses eventos não é
-                gravado (por exemplo, o reembolso na lista de cobranças).
+                gravado (por exemplo, o reembolso na lista de cobranças ou o boleto do mês).
               </p>
               <Button
                 size="sm"

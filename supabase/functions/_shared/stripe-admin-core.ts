@@ -95,11 +95,14 @@ export const PRICE_GERENTE_ENV = 'STRIPE_PRICE_GERENTE';
 export const PRICE_STORE_SLOT_ENV = 'STRIPE_PRICE_STORE_SLOT';
 
 /**
- * Os 8 eventos que o stripe-webhook precisa receber
+ * Os 11 eventos que o stripe-webhook precisa receber
  * (docs/RUNBOOK_teste_gratis.md, etapa 1b). `invoice.paid` e `charge.refunded`
  * entraram com a nota fiscal, parte 1 (2026-10-13): gravam cada cobrança paga
- * e cada reembolso em billing_charges. A ação `ensure_webhook_events` marca no
- * endpoint os que faltarem.
+ * e cada reembolso em billing_charges. Os três últimos entraram com o boleto
+ * (2026-12-15): `invoice.finalized` é o que gera o boleto da renovação,
+ * `invoice.voided` encerra o primeiro boleto vencido e
+ * `invoice.payment_action_required` é a segunda chance de gravar o boleto. A
+ * ação `ensure_webhook_events` marca no endpoint os que faltarem.
  */
 export const WEBHOOK_EVENTS: readonly string[] = [
   'checkout.session.completed',
@@ -110,6 +113,9 @@ export const WEBHOOK_EVENTS: readonly string[] = [
   'invoice.payment_failed',
   'invoice.paid',
   'charge.refunded',
+  'invoice.finalized',
+  'invoice.voided',
+  'invoice.payment_action_required',
 ];
 
 export const WEBHOOK_FUNCTION = 'stripe-webhook';
@@ -527,6 +533,21 @@ export interface StripeStatus {
   /** Produto "API e integrações" (secret STRIPE_PRODUCT_API). */
   apiProduct: ProductCheck;
   webhook: WebhookCheck;
+  /** Boleto na conta do Stripe (só leitura). Ausente quando não conectou. */
+  boleto?: BoletoCheck;
+}
+
+/**
+ * O boleto está ligado no Stripe? `capacidade` é a permissão da conta
+ * (active, pending, inactive) e `ligado` é a chave em Configurações › Formas de
+ * pagamento. A cobrança por boleto depende da primeira. As regras de fatura em
+ * atraso do painel NÃO saem pela API: conferem-se na tela do Stripe
+ * (docs/RUNBOOK_boleto.md).
+ */
+export interface BoletoCheck {
+  capacidade: string | null;
+  ligado: boolean | null;
+  error: string | null;
 }
 
 export interface ProductCheck {
@@ -583,6 +604,19 @@ function resumoDaConta(account: any) {
     email: account?.email ?? null,
     country: account?.country ?? null,
   };
+}
+
+// deno-lint-ignore no-explicit-any
+async function checkBoleto(stripe: StripeLike, conta: any): Promise<BoletoCheck> {
+  const capacidade = (conta?.capabilities?.boleto_payments as string | undefined) ?? null;
+  try {
+    const lista = await stripe.paymentMethodConfigurations.list({ limit: 100 });
+    // deno-lint-ignore no-explicit-any
+    const padrao = (lista?.data ?? []).find((c: any) => c?.is_default && !c?.application);
+    return { capacidade, ligado: padrao ? padrao.boleto?.display_preference?.value === 'on' : null, error: null };
+  } catch (e) {
+    return { capacidade, ligado: null, error: `Não foi possível ler as formas de pagamento: ${mensagem(e)}` };
+  }
 }
 
 async function checkPrice(stripe: StripeLike, env: string, id: string | undefined): Promise<PriceCheck> {
@@ -711,19 +745,23 @@ export async function getStatus(deps: StripeAdminDeps): Promise<StripeStatus> {
   }
 
   let account: StripeStatus['account'];
+  // deno-lint-ignore no-explicit-any
+  let conta: any;
   try {
-    account = resumoDaConta(await cliente.stripe.accounts.retrieve());
+    conta = await cliente.stripe.accounts.retrieve();
+    account = resumoDaConta(conta);
   } catch (e) {
     return semConexao(true, cliente.mode, `A chave não conectou ao Stripe: ${mensagem(e)}`);
   }
 
-  const [gerente, storeSlot, attendantProduct, api, apiProduct, webhook] = await Promise.all([
+  const [gerente, storeSlot, attendantProduct, api, apiProduct, webhook, boleto] = await Promise.all([
     checkPrice(cliente.stripe, PRICE_GERENTE_ENV, gerenteId),
     checkPrice(cliente.stripe, PRICE_STORE_SLOT_ENV, slotId),
     checkProduct(cliente.stripe, ATTENDANT_PRODUCT_ENV, attendantId),
     checkPrice(cliente.stripe, API_PRICE_ENV, apiPriceId),
     checkProduct(cliente.stripe, API_PRODUCT_ENV, apiProductId, 'o complemento de API não é cobrado'),
     checkWebhook(cliente.stripe, url),
+    checkBoleto(cliente.stripe, conta),
   ]);
 
   return {
@@ -736,6 +774,7 @@ export async function getStatus(deps: StripeAdminDeps): Promise<StripeStatus> {
     attendantProduct,
     apiProduct,
     webhook,
+    boleto,
   };
 }
 

@@ -17,6 +17,11 @@
 //      20261211000001). O Stripe deixa `past_due` por semanas.
 //   4. "Gerar novo boleto": com o boleto valendo, devolve o mesmo; vencido,
 //      gera outro na mesma fatura. O primeiro boleto não tem segundo.
+//   5. Recusa do Stripe: o motivo é guardado na hora (boleto-recusa.ts e
+//      public.boleto_recusas), o superadmin é avisado e o cliente lê o campo a
+//      conferir ou que o problema não é dele. A tentativa seguinte usa outra
+//      chave de idempotência: com a mesma, o Stripe recusaria o dado corrigido
+//      (medido em 2026-12-16).
 //
 // Tudo o que vem do Stripe é RELIDO (a fatura e o pagamento de agora), como no
 // resto do webhook: evento repetido ou fora de ordem grava a mesma coisa, e a
@@ -27,6 +32,7 @@
 // =============================================================================
 
 import type { BillingDetailsRow } from './billing-details.ts';
+import { classificarRecusa, linhaDaRecusa, respostaDaRecusa, type ClasseDaRecusa, type LinhaDaRecusa, type MomentoDaRecusa } from './boleto-recusa.ts';
 
 /** A marca na assinatura: metadata.forma. */
 export const FORMA_BOLETO = 'boleto';
@@ -50,8 +56,6 @@ export const MSG_PRIMEIRO_VENCIDO =
 export const MSG_PRIMEIRO_VENCIDO_AGUARDE =
   'O boleto da assinatura venceu sem pagamento. O Stripe encerra essa tentativa em até 1 dia útil; depois disso, assine de novo para gerar outro boleto.';
 export const MSG_CUPOM_INVALIDO = 'Esse cupom não vale. Confira o código ou assine sem cupom.';
-export const MSG_PAGADOR_RECUSADO =
-  'O boleto não foi gerado: os dados do pagador foram recusados. Confira o CPF ou CNPJ e o endereço nos dados para a nota fiscal e tente de novo.';
 export const MSG_FATURA_PAGA = 'Este boleto já foi pago.';
 
 export class BoletoError extends Error {
@@ -265,7 +269,10 @@ export function linhaDaFatura(invoice: Obj, contaId: string, venceConhecido: str
   const assinatura = assinaturaDaFatura(invoice);
   if (!id || !assinatura) return null;
   const status = invoice.status;
-  const situacao = status === 'paid' ? 'pago' : status === 'void' || status === 'uncollectible' ? 'anulado' : status === 'open' ? 'aberto' : null;
+  // Incobrável continua sendo dívida (o Stripe ainda aceita o pagamento): só pagar
+  // ou anular tira o boleto de aberto. Senão uma regra do painel do Stripe que
+  // marca fatura velha como incobrável destrancaria a Conta sem pagamento.
+  const situacao = status === 'paid' ? 'pago' : status === 'void' ? 'anulado' : status === 'open' || status === 'uncollectible' ? 'aberto' : null;
   if (!situacao) return null;
 
   const pi = invoice.payment_intent as Obj | string | null | undefined;
@@ -344,6 +351,35 @@ function pagamentoJaComBoleto(e: unknown): boolean {
   return code === 'payment_intent_unexpected_state';
 }
 
+/** Guarda o motivo de uma recusa (public.boleto_recusa_registrar). */
+export type RegistrarRecusa = (linha: LinhaDaRecusa) => Promise<unknown>;
+
+/**
+ * O Stripe recusou: guarda o motivo e devolve o erro com a frase certa para o
+ * cliente. Guardar nunca troca o erro por outro: se o banco falhar, fica só no
+ * log (sem a mensagem do Stripe, que pode repetir dado do pagador).
+ */
+export async function recusaDoBoleto(
+  registrar: RegistrarRecusa,
+  err: unknown,
+  onde: { contaId: string; momento: MomentoDaRecusa; faturaId: string | null; pagador: BillingDetailsRow | null },
+): Promise<BoletoError> {
+  const linha = linhaDaRecusa(err, onde);
+  console.warn(`boleto recusado (${onde.momento}): ${linha.p_classe} ${linha.p_tipo ?? ''} ${linha.p_codigo ?? ''} ${linha.p_campo ?? ''} pedido ${linha.p_pedido ?? 'sem número'}`);
+  try {
+    await registrar(linha);
+  } catch (e) {
+    console.error('boleto recusado: o motivo não foi gravado', (e as { code?: unknown; message?: unknown } | null)?.code ?? (e as Error)?.message);
+  }
+  const r = respostaDaRecusa(classificarRecusa(err), onde.momento);
+  return new BoletoError(r.mensagem, r.status, r.code);
+}
+
+/** A chave de idempotência de um boleto da fatura: outra a cada recusa já guardada. */
+export function chaveDoBoleto(faturaId: string, geracao: number, recusas: number): string {
+  return `convoflow-boleto:${faturaId}:${geracao}${recusas > 0 ? `:${recusas}` : ''}`;
+}
+
 /**
  * Depois da primeira fatura paga: fatura enviada, 5 dias para pagar. Só uma
  * vez (a assinatura relida diz se já passou).
@@ -373,6 +409,9 @@ export interface BoletoWebhookDeps {
   boletoDaFatura(invoiceId: string): Promise<{ geracoes: number; vence_em: string } | null>;
   /** public.boleto_gravar. Deve LANÇAR se o banco recusar. */
   gravar(linha: LinhaDoBoleto): Promise<BoletoGravado>;
+  /** Quantas recusas do Stripe esta fatura já teve. */
+  recusasDaFatura(invoiceId: string): Promise<number>;
+  registrarRecusa: RegistrarRecusa;
   agora(): Date;
 }
 
@@ -385,6 +424,8 @@ export type BoletoWebhookResultado =
     assinatura: string;
     faturaEnviada: boolean;
     gerado: boolean;
+    /** O Stripe recusou por causa de um dado do pagador (já guardado e avisado). */
+    recusado: ClasseDaRecusa | null;
     linha: BoletoGravado | null;
   };
 
@@ -441,6 +482,7 @@ export async function boletoNoWebhook(
 
   let linha: BoletoGravado | null = null;
   let gerado = false;
+  let recusado: ClasseDaRecusa | null = null;
   if (ponteiro.invoiceId) {
     fatura = fatura ?? (await lerFatura(deps.stripe, ponteiro.invoiceId));
     const gravado = await deps.boletoDaFatura(ponteiro.invoiceId);
@@ -449,12 +491,21 @@ export async function boletoNoWebhook(
       const pi = fatura.payment_intent as Obj;
       if (pagador) {
         const dias = diasAteOVencimento(num(fatura.due_date) ?? 0, deps.agora());
+        const recusas = await deps.recusasDaFatura(ponteiro.invoiceId);
         try {
-          await gerarBoletoNoPagamento(deps.stripe, idDe(pi) as string, pagador, dias, `convoflow-boleto:${ponteiro.invoiceId}:1`);
+          await gerarBoletoNoPagamento(deps.stripe, idDe(pi) as string, pagador, dias, chaveDoBoleto(ponteiro.invoiceId, 1, recusas));
           gerado = true;
         } catch (e) {
           // Outra entrega do mesmo evento gerou antes: relê e segue.
-          if (!pagamentoJaComBoleto(e)) throw e;
+          if (!pagamentoJaComBoleto(e)) {
+            await recusaDoBoleto(deps.registrarRecusa, e, { contaId: conta, momento: 'renovacao', faturaId: ponteiro.invoiceId, pagador });
+            recusado = classificarRecusa(e).classe;
+            // Problema nosso ou desconhecido: o evento falha e o Stripe o manda
+            // de novo mais tarde, que é a nossa nova tentativa. Dado do pagador:
+            // repetir não adianta; a mensalidade fica gravada sem boleto, o
+            // Gerente vê na aba Assinatura, corrige e clica em "Gerar novo boleto".
+            if (recusado !== 'pagador') throw e;
+          }
         }
         fatura = await lerFatura(deps.stripe, ponteiro.invoiceId);
       }
@@ -463,7 +514,7 @@ export async function boletoNoWebhook(
     if (dados) linha = await deps.gravar(dados);
   }
 
-  return { resultado: 'feito', conta, assinatura: subId, faturaEnviada, gerado, linha };
+  return { resultado: 'feito', conta, assinatura: subId, faturaEnviada, gerado, recusado, linha };
 }
 
 // -----------------------------------------------------------------------------
@@ -473,6 +524,7 @@ export async function boletoNoWebhook(
 export interface AssinarDeps {
   stripe: StripeLike;
   gravar(linha: LinhaDoBoleto): Promise<BoletoGravado>;
+  registrarRecusa: RegistrarRecusa;
 }
 
 export interface PedidoDeAssinatura {
@@ -483,8 +535,17 @@ export interface PedidoDeAssinatura {
   codigoPromocional: string | null;
   pagador: BillingDetailsRow;
   metadata: Record<string, string>;
-  /** Amarra a criação: clique duplo cria UMA assinatura. */
+  /**
+   * Amarra a criação: clique duplo cria UMA assinatura. Tem de mudar depois de
+   * cada boleto e de cada recusa da Conta.
+   */
   chave: string;
+}
+
+/** O código promocional não serviu (vencido, já usado): assunto do cupom, não do boleto. */
+export function recusaDoCupom(err: unknown): boolean {
+  const e = (err ?? {}) as { type?: unknown; message?: unknown };
+  return e.type === 'StripeInvalidRequestError' && /promotion|coupon|discount/i.test(String(e.message ?? ''));
 }
 
 export type ResultadoDaAssinatura =
@@ -493,19 +554,27 @@ export type ResultadoDaAssinatura =
 
 /** Assinatura nova por boleto, passos 1 e 2 da montagem. */
 export async function assinarPorBoleto(deps: AssinarDeps, pedido: PedidoDeAssinatura): Promise<ResultadoDaAssinatura> {
-  const sub: Obj = await deps.stripe.subscriptions.create(
-    {
-      customer: pedido.clienteId,
-      items: pedido.itens,
-      collection_method: 'charge_automatically',
-      payment_behavior: 'default_incomplete',
-      payment_settings: { payment_method_types: ['boleto'], save_default_payment_method: 'off' },
-      ...(pedido.codigoPromocional ? { discounts: [{ promotion_code: pedido.codigoPromocional }] } : {}),
-      metadata: { ...pedido.metadata, tenant_id: pedido.contaId, forma: FORMA_BOLETO },
-      expand: ['latest_invoice.payment_intent'],
-    },
-    { idempotencyKey: `${pedido.chave}:assinatura` },
-  );
+  const recusar = (e: unknown, faturaId: string | null) =>
+    recusaDoBoleto(deps.registrarRecusa, e, { contaId: pedido.contaId, momento: 'assinar', faturaId, pagador: pedido.pagador });
+  let sub: Obj;
+  try {
+    sub = await deps.stripe.subscriptions.create(
+      {
+        customer: pedido.clienteId,
+        items: pedido.itens,
+        collection_method: 'charge_automatically',
+        payment_behavior: 'default_incomplete',
+        payment_settings: { payment_method_types: ['boleto'], save_default_payment_method: 'off' },
+        ...(pedido.codigoPromocional ? { discounts: [{ promotion_code: pedido.codigoPromocional }] } : {}),
+        metadata: { ...pedido.metadata, tenant_id: pedido.contaId, forma: FORMA_BOLETO },
+        expand: ['latest_invoice.payment_intent'],
+      },
+      { idempotencyKey: `${pedido.chave}:assinatura` },
+    );
+  } catch (e) {
+    if (recusaDoCupom(e)) throw e;
+    throw await recusar(e, null);
+  }
   const subId = idDe(sub.id) as string;
   const fatura = (sub.latest_invoice ?? {}) as Obj;
   const faturaId = idDe(fatura.id);
@@ -525,9 +594,7 @@ export async function assinarPorBoleto(deps: AssinarDeps, pedido: PedidoDeAssina
     if (!pagamentoJaComBoleto(e)) {
       // Sem boleto emitido, cancelar não deixa nada para trás (o cliente não tem o que pagar).
       await deps.stripe.subscriptions.cancel(subId).catch(() => undefined);
-      const tipo = (e as { type?: unknown } | null)?.type;
-      if (tipo === 'StripeInvalidRequestError' || tipo === 'StripeCardError') throw new BoletoError(MSG_PAGADOR_RECUSADO, 422, 'pagador_recusado');
-      throw e;
+      throw await recusar(e, faturaId);
     }
   }
 
@@ -543,6 +610,9 @@ export interface GerarNovoDeps {
   boletoEmAberto(contaId: string): Promise<BoletoGravado | null>;
   dadosDaNota(contaId: string): Promise<BillingDetailsRow | null>;
   gravar(linha: LinhaDoBoleto): Promise<BoletoGravado>;
+  /** Quantas recusas do Stripe esta fatura já teve. */
+  recusasDaFatura(invoiceId: string): Promise<number>;
+  registrarRecusa: RegistrarRecusa;
   agora(): Date;
 }
 
@@ -578,19 +648,20 @@ export async function gerarNovoBoleto(deps: GerarNovoDeps, contaId: string): Pro
     }
     const pagador = await deps.dadosDaNota(contaId);
     if (!pagador) throw new BoletoError('Faltam os dados para a nota fiscal da Conta.', 422, 'billing_details_missing');
+    const recusas = await deps.recusasDaFatura(atual.stripe_invoice_id);
     try {
       await gerarBoletoNoPagamento(
         deps.stripe,
         idDe(pi) as string,
         pagador,
         VALIDADE_DO_BOLETO_DIAS,
-        `convoflow-boleto:${atual.stripe_invoice_id}:${atual.geracoes + 1}`,
+        chaveDoBoleto(atual.stripe_invoice_id, atual.geracoes + 1, recusas),
       );
     } catch (e) {
       if (!pagamentoJaComBoleto(e)) {
-        const tipo = (e as { type?: unknown } | null)?.type;
-        if (tipo === 'StripeInvalidRequestError') throw new BoletoError(MSG_PAGADOR_RECUSADO, 422, 'pagador_recusado');
-        throw e;
+        throw await recusaDoBoleto(deps.registrarRecusa, e, {
+          contaId, momento: 'gerar_novo', faturaId: atual.stripe_invoice_id, pagador,
+        });
       }
     }
     fatura = await lerFatura(deps.stripe, atual.stripe_invoice_id);
@@ -647,6 +718,25 @@ export interface EstadoDoBoleto {
 }
 
 /**
+ * O boleto vale para a Conta de hoje? Renovação só da assinatura atual: a de uma
+ * assinatura encerrada não tranca quem assinou de novo (mesma regra de
+ * boleto_trava_acesso e boleto_em_atraso, migração 20261215000001). O primeiro
+ * boleto vale sempre: a assinatura dele pode ainda não ser a da Conta.
+ * Assinatura atual já encerrada no Stripe: pagar a renovação dela não reativa
+ * nada (medido no ensaio), então a tela também não a oferece; a Conta assina de
+ * novo.
+ */
+export function boletoDaAssinaturaAtual(
+  l: Pick<BoletoGravado, 'primeira' | 'stripe_subscription_id'>,
+  assinaturaAtual: string | null,
+  statusDaAssinatura: string | null = null,
+): boolean {
+  if (l.primeira) return true;
+  if (statusDaAssinatura === 'canceled' || statusDaAssinatura === 'incomplete_expired') return false;
+  return !assinaturaAtual || l.stripe_subscription_id === assinaturaAtual;
+}
+
+/**
  * O estado da Conta, só com as linhas dela. As mesmas regras de
  * boleto_em_atraso e boleto_trava_acesso (colunas calculadas no banco), lidas
  * da própria linha: a tela e a trava não discordam.
@@ -656,10 +746,11 @@ export function estadoParaTela(
   assinaturaAtual: string | null,
   liberado: boolean,
   agora: Date,
+  statusDaAssinatura: string | null = null,
 ): EstadoDoBoleto {
   const t = agora.getTime();
   const abertos = linhas
-    .filter((l) => l.situacao === 'aberto')
+    .filter((l) => l.situacao === 'aberto' && boletoDaAssinaturaAtual(l, assinaturaAtual, statusDaAssinatura))
     .sort((a, b) => Number(a.primeira) - Number(b.primeira) || Date.parse(a.vence_em) - Date.parse(b.vence_em));
   const renovacoes = abertos.filter((l) => !l.primeira);
   const recentes = [...linhas].sort(
@@ -678,18 +769,4 @@ export function estadoParaTela(
     em_atraso: renovacoes.some((l) => Date.parse(l.em_atraso_desde) <= t),
     bloqueado: renovacoes.some((l) => Date.parse(l.bloqueia_em) <= t),
   };
-}
-
-export const MSG_FORA_DO_STRIPE =
-  'O pagamento por boleto ainda não foi ligado no Stripe. Nada foi cobrado. Assine com cartão ou tente mais tarde.';
-
-/** O Stripe recusou porque a conta dele ainda não aceita boleto (painel de produção sem boleto). */
-export function boletoForaDoStripe(err: unknown): boolean {
-  const e = (err ?? {}) as { type?: unknown; message?: unknown; param?: unknown };
-  if (e.type !== 'StripeInvalidRequestError') return false;
-  const texto = `${String(e.message ?? '')} ${String(e.param ?? '')}`;
-  // "The payment method type provided: boleto is invalid. Please ensure the
-  // provided type is activated in your dashboard". Erro do pagador (CPF, CEP)
-  // não fala de tipo nem de ativação: continua "dados do pagador recusados".
-  return /boleto/i.test(texto) && /(activat|payment method type|payment_method_types)/i.test(texto);
 }
