@@ -127,8 +127,9 @@ export function fraseDoHorario(c: { respeitarHorario: boolean }, horarioSalvo: b
 
 /**
  * As automações comuns ATIVAS da Loja que trocam o nome do contato (passo
- * "Atualizar Contato" com o campo Nome). Elas não conferem nada e trocam até
- * nome salvo pela equipe: o cartão do nome avisa.
+ * "Atualizar Contato" com o campo Nome). Desde 2026-12-17 elas seguem as
+ * mesmas regras do cartão (_shared/nome-por-automacao.ts), mas fazem o mesmo
+ * trabalho duas vezes: o cartão do nome avisa.
  */
 export function automacoesQueTrocamONome(fluxos: ReadonlyArray<unknown> | null | undefined): string[] {
   const nomes: string[] = [];

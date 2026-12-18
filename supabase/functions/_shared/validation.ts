@@ -161,7 +161,7 @@ export function createErrorResponse(
 }
 
 // CORS headers — restrito a origens específicas em produção
-const ALLOWED_ORIGINS = [
+const ALLOWED_ORIGINS: readonly string[] = [
   'https://convoflow.com.br',
   'https://www.convoflow.com.br',
   'https://convoflow.vercel.app',
@@ -169,6 +169,20 @@ const ALLOWED_ORIGINS = [
 ];
 
 const LOCALHOST_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+/**
+ * A lista fixa mais as origens do secret CORS_ALLOWED_ORIGIN (separadas por
+ * vírgula), montada de novo a cada pedido. Antes o secret era empurrado para
+ * dentro da lista fixa a cada chamada, e ela crescia enquanto a função
+ * estivesse no ar (corrigido em 2026-12-17).
+ */
+function origensPermitidas(): string[] {
+  const extras = (Deno.env.get('CORS_ALLOWED_ORIGIN') ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  return [...ALLOWED_ORIGINS, ...extras];
+}
 
 function getCorsOrigin(requestOrigin?: string | null): string {
   // Em desenvolvimento, permitir qualquer origem
@@ -182,14 +196,8 @@ function getCorsOrigin(requestOrigin?: string | null): string {
     return requestOrigin;
   }
 
-  // Adicionar origens customizadas do env
-  const customOrigin = Deno.env.get('CORS_ALLOWED_ORIGIN');
-  if (customOrigin) {
-    ALLOWED_ORIGINS.push(...customOrigin.split(',').map(o => o.trim()));
-  }
-
   // Em produção, verificar se a origem está permitida
-  if (requestOrigin && ALLOWED_ORIGINS.includes(requestOrigin)) {
+  if (requestOrigin && origensPermitidas().includes(requestOrigin)) {
     return requestOrigin;
   }
 
@@ -217,7 +225,12 @@ export function buildCorsHeaders(requestOrigin?: string | null): Record<string, 
   };
 }
 
-// Fallback estático para compatibilidade (usa a origem principal)
+// Fallback estático para compatibilidade (usa a origem principal, SEM www).
+// Só para função que o navegador nunca chama (webhook, worker, cron). O site
+// fica em https://www.convoflow.com.br (o endereço sem www redireciona para
+// ele), e o navegador recusa a resposta com este cabeçalho: função chamada pelo
+// site usa buildCorsHeaders(req.headers.get('origin')). O teste
+// src/lib/access/corsDoSite.test.ts barra (2026-12-17).
 export const corsHeaders = {
   'Access-Control-Allow-Origin': getCorsOrigin(),
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

@@ -12,6 +12,7 @@ import {
   type VariableContext,
   type ConditionOperator,
 } from '../_shared/variable-substitution.ts';
+import { gravarNomePorAutomacao } from '../_shared/nome-por-automacao.ts';
 
 interface AutomationTrigger {
   type: string;
@@ -680,7 +681,14 @@ async function updateContact(
       );
     }
 
-    if (['name', 'email', 'phone'].includes(field)) {
+    if (field === 'name') {
+      // As regras do nome do lead, em toda Loja (_shared/nome-por-automacao.ts):
+      // valor que não é nome e contato com nome salvo não mudam, e isso não é
+      // erro (a automação segue). Só falha de leitura ou gravação é erro.
+      return (await gravarNomePorAutomacao(supabaseClient, contactId, rawValue, logger)) !== 'erro';
+    }
+
+    if (['email', 'phone'].includes(field)) {
       const { error } = await supabaseClient
         .from('contacts')
         .update({ [field]: rawValue, updated_at: new Date().toISOString() })

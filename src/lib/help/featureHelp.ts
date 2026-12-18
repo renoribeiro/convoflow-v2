@@ -212,7 +212,11 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Opcional: escolha uma validação (email, telefone, número) para recusar respostas que não valem.',
     ],
     example: 'Pergunta "Qual o seu email?" com validação "email" e salva em {email}.',
-    tips: ['A resposta salva fica disponível em todos os blocos seguintes e também é gravada no contato.'],
+    tips: [
+      'A resposta salva fica disponível em todos os blocos seguintes e também é gravada no contato.',
+      'Só vale como resposta o que a pessoa manda depois que a pergunta sai. Uma mensagem que chegou antes, mesmo um segundo antes, não é tomada como resposta: o bot continua esperando a próxima.',
+      'Na pergunta do nome, com o cartão "Salvar o nome do lead" ligado na aba Automação, o bot pede o nome de novo uma vez quando a resposta não é um nome.',
+    ],
     category: 'chatbot',
     area: 'Mensagens',
   },
@@ -225,6 +229,9 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Ligue cada saída ao próximo bloco correspondente.',
     ],
     example: '"1) Vendas  2) Suporte" → cada opção leva a um caminho diferente.',
+    tips: [
+      'Só vale como escolha o que a pessoa manda depois que o menu sai. Uma mensagem que chegou antes não conta: o bot continua esperando a escolha.',
+    ],
     category: 'chatbot',
     area: 'Interação',
   },
@@ -280,7 +287,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example: 'Campo "Email" = {email} → o contato passa a ter o email que a pessoa digitou numa pergunta anterior.',
     tips: [
       'Para salvar o nome que a pessoa digita, use a automação pronta "Salvar o nome do lead", na aba Automação: o chatbot só faz a pergunta e guarda a resposta numa variável, e o cartão confere a resposta e troca o nome do contato. Não precisa deste bloco.',
-      'O campo "Nome" deste bloco troca o nome do contato sempre, até um nome salvo pela equipe. O cartão "Salvar o nome do lead" nunca troca um nome salvo pela equipe.',
+      'O campo "Nome" deste bloco segue as regras do cartão "Salvar o nome do lead": só grava um nome de verdade, nunca troca um nome salvo pela equipe e o nome gravado não passa por digitado pela equipe. Quando o valor não é um nome, o contato não muda e o chatbot segue.',
       'Um bloco antigo que já usa o campo "Nome do lead" continua funcionando, com as mesmas regras do cartão. Esse campo não aparece mais para bloco novo.',
     ],
     category: 'chatbot',
@@ -418,7 +425,11 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     ],
     example:
       'Campo "Nome" = {nome}: quando o bot captura o nome do contato, esta ação atualiza o cadastro sozinha.',
-    tips: ['Combine com o gatilho "Variável Capturada" para atualizar o contato no instante em que o dado é coletado.'],
+    tips: [
+      'Combine com o gatilho "Variável Capturada" para atualizar o contato no instante em que o dado é coletado.',
+      'O campo "Nome" segue as regras do cartão "Salvar o nome do lead": só grava um nome de verdade (uma frase como "Gostaria de saber o valor" não vira nome), nunca troca um nome salvo pela equipe nem um nome que o chatbot já salvou, e o nome gravado não passa por digitado pela equipe. Quando não grava, a automação segue para o próximo passo.',
+      'Para salvar o nome que a pessoa digita no chatbot, o cartão "Salvar o nome do lead", no topo da aba Automação, já faz isso e ainda pede o nome de novo quando a resposta não é um nome.',
+    ],
     category: 'automacao',
     area: 'Ações',
   },
@@ -1269,9 +1280,12 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'A pessoa responde "meu nome é maria clara": o contato passa a se chamar Maria Clara e {nome} fica "Maria", para o chatbot dizer "Prazer, Maria!".',
     tips: [
-      'Só vira nome resposta de 1 a 4 palavras, só com letras, sem pergunta e sem número, que não começa com "qual", "oi", "bom dia", "preço" e parecidas. Quando não é nome, {nome} fica vazio e o contato não muda.',
+      'Só vira nome resposta de 1 a 4 palavras, só com letras, sem pergunta e sem número. "Da", "de", "do", "dos", "das" e "e" valem no meio do nome ("Maria da Silva"). Saudação no começo sai antes: "Oi, sou a Ana" vira Ana.',
+      'Toda palavra é conferida: se alguma é palavra comum que não é nome (verbo, saudação, abreviação como "tbm" e "vc", procedimento, preço), a resposta não é nome. "Pode enviar", "Preço tbm" e "Na recepção" não viram nome.',
+      'Quando a resposta não é nome, o bot pede uma vez: "Desculpe, não entendi. Pode me dizer só o seu nome?". Se a segunda resposta também não for nome, ele segue sem salvar: {nome} fica vazio e o contato não muda.',
+      'Só vale como resposta o que a pessoa manda depois que a pergunta sai. Uma mensagem que chegou antes, mesmo um segundo antes, não vira nome.',
       'Nunca troca um nome salvo pela equipe nem um nome que o chatbot já salvou. Troca só contato sem nome, só com o telefone ou com o nome do perfil do WhatsApp, nos números por QR Code, na API Oficial e no WAHA.',
-      'Se uma automação comum da Loja também troca o nome do contato, o cartão avisa: ela não confere nada e troca até nome salvo pela equipe.',
+      'Se uma automação comum da Loja também troca o nome do contato, o cartão avisa. Ela segue as mesmas regras, mas faz o mesmo trabalho duas vezes: com o cartão ligado, você pode pausar a automação.',
       'Gerente e Gestor ligam, desligam e escolhem a variável. O Atendente vê como está.',
     ],
     category: 'tela',

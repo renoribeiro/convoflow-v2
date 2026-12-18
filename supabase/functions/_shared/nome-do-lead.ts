@@ -6,11 +6,15 @@
 // lead_name_enabled e lead_name_variable em tenants.settings, desde
 // 2026-11-23) e pelo bloco "Atualizar contato" com o campo "Nome do lead"
 // (lead_name), que continua valendo para os chatbots que ainda o têm:
-//   - tira "meu nome é", "me chamo", "sou o/a", "aqui é" do começo;
-//   - só aceita de 1 a 4 palavras, só letras (acento e apóstrofo valem), sem
-//     "?", sem número, e a primeira palavra não pode ser palavra comum que não
-//     é nome ("qual", "bom", "oi", "preço"...). Correção de 2026-11-23: a
-//     resposta "Qual preço da limpeza de pele?" virava o nome "Qual";
+//   - tira do começo a saudação ("oi", "olá", "bom dia"...) e depois "meu nome
+//     é", "me chamo", "sou o/a", "aqui é";
+//   - só aceita de 1 a 4 palavras de nome (mais "da", "de", "do", "das", "dos"
+//     e "e" no meio), só letras (acento e apóstrofo valem), sem "?", sem
+//     número, e NENHUMA palavra pode ser palavra comum que não é nome (verbo,
+//     saudação, abreviação, procedimento, preço...). Correção de 2026-11-23:
+//     "Qual preço da limpeza de pele?" virava o nome "Qual". Correção de
+//     2026-12-17: só a primeira palavra era conferida, e "Pode enviar",
+//     "Preço tbm" e "Na recepção" viraram nome;
 //   - cada palavra sai com a primeira letra maiúscula;
 //   - só troca o nome do contato quando ele está vazio, é só o telefone ou veio
 //     do perfil do WhatsApp (contacts.name_source, migração 20261123000002).
@@ -47,19 +51,87 @@ export const CACHE_PRIMEIRO_CONTATO = '__primeiro_contato';
 /** Mensagens mais novas que isso são a própria rajada que abriu o bot, não contato anterior. */
 export const JANELA_DA_MENSAGEM_ATUAL_MS = 2 * 60 * 1000;
 
+/** Palavras de nome no máximo (as partículas "da", "de", "do"... não contam). */
 const MAX_PALAVRAS = 4;
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const comparavelPalavra = (s: string) => semAcento(s).toLowerCase();
 
-/** Primeira palavra que nunca é nome (comparada sem acento e em minúsculas). */
+/**
+ * Ligam as partes de um nome ("Maria da Silva", "Ana e Pedro"): valem só no
+ * meio, nunca na primeira nem na última palavra.
+ */
+export const PARTICULAS_DE_NOME: ReadonlySet<string> = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
+
+/**
+ * Palavras que nunca são nome, em qualquer posição (comparadas sem acento e em
+ * minúsculas). De fora de propósito, porque são nome ou sobrenome de gente:
+ * "dias", "sales", "vale", "massa", "rosa", "luz", "paz", "li", "vi",
+ * "filho", "neto", "junior".
+ */
 export const PALAVRAS_QUE_NAO_SAO_NOME: ReadonlySet<string> = new Set([
-  'qual', 'quanto', 'quanta', 'quais', 'como', 'onde', 'quando', 'quero', 'gostaria', 'queria',
-  'preco', 'valor', 'oi', 'ola', 'bom', 'boa', 'dia', 'tarde', 'noite', 'sim', 'nao', 'ok',
-  'obrigado', 'obrigada', 'tudo', 'limpeza', 'botox', 'informacao',
+  // Saudação, cortesia e resposta curta
+  'oi', 'oie', 'oii', 'ola', 'opa', 'eai', 'eae', 'alo', 'hello', 'hi', 'hey', 'salve',
+  'bom', 'boa', 'dia', 'tarde', 'noite', 'tudo', 'bem', 'beleza', 'blz',
+  'obrigado', 'obrigada', 'obg', 'obgd', 'brigado', 'brigada', 'valeu', 'vlw', 'agradeco',
+  'desculpa', 'desculpe', 'favor', 'pfv', 'pf', 'pls', 'bj', 'bjo', 'bjs', 'abraco', 'abracos', 'flw', 'tmj',
+  'sim', 'nao', 'ok', 'okay', 'oks', 'certo', 'claro', 'pronto', 'perfeito', 'otimo', 'legal',
+  'show', 'top', 'bacana', 'combinado', 'entendido', 'entendi', 'exato', 'verdade', 'talvez',
+  'kk', 'kkk', 'kkkk', 'rs', 'rsrs', 'haha', 'hehe', 'hum', 'hmm', 'ah', 'eh', 'ue', 'ne',
+  // Abreviação de conversa
+  'tb', 'tbm', 'tambem', 'vc', 'vcs', 'voce', 'voces', 'pq', 'porq', 'porque', 'q', 'qto', 'qnto',
+  'qdo', 'msg', 'info', 'infos', 'msm', 'mt', 'mto', 'mta', 'td', 'tds', 'cmg', 'ctg', 'dps', 'hj',
+  'agr', 'ngm', 'nd', 'oq', 'oque', 'sla', 'tlg', 's', 'n',
+  // Pergunta e palavra de ligação
+  'qual', 'quais', 'quanto', 'quanta', 'quantos', 'quantas', 'como', 'onde', 'quando', 'quem', 'que',
+  'para', 'pra', 'pro', 'pras', 'pros', 'com', 'sem', 'no', 'na', 'nos', 'nas', 'num', 'numa',
+  'ao', 'aos', 'um', 'uma', 'uns', 'umas', 'o', 'a', 'os', 'as', 'em', 'por', 'pelo', 'pela',
+  'eu', 'me', 'mim', 'meu', 'minha', 'meus', 'minhas', 'seu', 'sua', 'seus', 'suas', 'te', 'ti',
+  'nosso', 'nossa', 'ele', 'ela', 'eles', 'elas', 'isso', 'isto', 'esse', 'essa', 'este', 'esta',
+  'aquele', 'aquela', 'aqui', 'ai', 'ali', 'la', 'ja', 'so', 'mais', 'menos', 'muito', 'muita',
+  'pouco', 'agora', 'hoje', 'amanha', 'ontem', 'depois', 'antes', 'ainda', 'entao', 'mas', 'ou',
+  'se', 'ate', 'sobre', 'nada', 'nenhum', 'nenhuma', 'todos', 'todas', 'algum', 'alguma',
+  'alguem', 'ninguem', 'gente', 'pessoa',
+  // Verbo
+  'pode', 'posso', 'podemos', 'poderia', 'podia', 'enviar', 'envia', 'envie', 'envio', 'enviou',
+  'manda', 'mandar', 'mande', 'mandei', 'mandou', 'quero', 'queria', 'quer', 'querer', 'quiser',
+  'gostaria', 'gosto', 'gostei', 'adorei', 'amei', 'preciso', 'precisa', 'precisava', 'tenho', 'tem',
+  'temos', 'tinha', 'estou', 'estava', 'to', 'ta', 'fazer', 'faz', 'faco', 'fiz', 'feito', 'saber',
+  'sei', 'sabe', 'ver', 'vou', 'vai', 'vamos', 'ir', 'sou', 'somos', 'ser', 'seria', 'era', 'foi',
+  'marcar', 'agendar', 'remarcar', 'desmarcar', 'cancelar', 'falar', 'fala', 'falo', 'chamar',
+  'chama', 'chamo', 'ligar', 'liga', 'atender', 'atende', 'conhecer', 'entender', 'explicar',
+  'informar', 'informa', 'mostrar', 'mostra', 'aguardo', 'aguardando', 'aguarde', 'esperar', 'espero',
+  'receber', 'recebi', 'achei', 'acho', 'pagar', 'comprar', 'compra', 'responder', 'responde',
+  'perguntar', 'pergunta', 'interesse', 'interessa', 'interessada', 'interessado',
+  // Procedimento, serviço e atendimento
+  'limpeza', 'botox', 'preenchimento', 'harmonizacao', 'depilacao', 'laser', 'peeling', 'massagem',
+  'drenagem', 'estetica', 'tratamento', 'tratamentos', 'procedimento', 'procedimentos', 'avaliacao',
+  'consulta', 'consultas', 'exame', 'exames', 'cirurgia', 'implante', 'clareamento', 'aparelho',
+  'lente', 'lentes', 'facial', 'corporal', 'unha', 'unhas', 'cabelo', 'sobrancelha', 'sobrancelhas',
+  'cilios', 'micropigmentacao', 'pele', 'rosto', 'mancha', 'manchas', 'melasma', 'acne', 'celulite',
+  'gordura', 'flacidez', 'emagrecimento', 'dente', 'dentes', 'sessao', 'sessoes', 'pacote', 'pacotes',
+  'servico', 'servicos', 'produto', 'produtos', 'agenda', 'agendamento', 'horario', 'horarios',
+  'vaga', 'vagas', 'curriculo', 'emprego', 'entrevista', 'clinica', 'consultorio', 'loja', 'empresa',
+  'site', 'instagram', 'insta', 'anuncio', 'propaganda', 'whatsapp', 'zap', 'numero', 'telefone',
+  'contato', 'endereco', 'local', 'localizacao', 'atendimento', 'atendente', 'informacao',
+  'informacoes', 'duvida', 'duvidas', 'ajuda', 'resposta', 'nome', 'sobrenome', 'cliente', 'paciente',
+  'teste', 'mae', 'pai', 'marido', 'esposa', 'namorado', 'namorada', 'irma', 'irmao', 'tia', 'tio',
+  // Preço
+  'preco', 'precos', 'valor', 'valores', 'custa', 'custo', 'orcamento', 'pagamento', 'pix', 'cartao',
+  'parcela', 'parcelas', 'parcelado', 'desconto', 'descontos', 'promocao', 'promocoes', 'plano',
+  'planos', 'convenio', 'particular', 'gratis',
 ]);
 
 // Uma palavra de nome: só letras, com apóstrofo no meio (D'Ávila).
 const PALAVRA_DE_NOME = /^\p{L}+(?:['’]\p{L}+)*$/u;
+// Risada e letra esticada ("kkkk", "hahaha", "simmm", "oiii"): não é nome.
+const RISADA_OU_ESTICADA = /^(?:k+|(?:ha)+h?|(?:he)+h?|(?:hu)+|(?:rs)+)$|(\p{L})\1\1/u;
+
+// Saudação no começo da resposta, tirada antes da apresentação (a mais longa primeiro).
+const SAUDACOES = [
+  'bom dia', 'boa tarde', 'boa noite', 'tudo bem', 'tudo bom', 'e ai', 'eai', 'eae',
+  'ola', 'oie', 'oii', 'oi', 'opa', 'alo',
+];
 
 // Comparadas sem acento e em minúsculas, no começo da resposta (a mais longa primeiro).
 const APRESENTACOES = [
@@ -81,26 +153,43 @@ function tirarDoComeco(texto: string, frases: string[]): string {
 
 function maiuscula(palavra: string): string {
   const p = palavra.toLocaleLowerCase('pt-BR');
+  if (PARTICULAS_DE_NOME.has(comparavelPalavra(p))) return p;
   return p.charAt(0).toLocaleUpperCase('pt-BR') + p.slice(1);
 }
 
 /**
- * O nome (até 4 palavras, primeira letra maiúscula) e o primeiro nome; null
- * quando a resposta não é um nome. Na dúvida, null: sem nome o bot segue sem
- * trocar o contato e sem chamar a pessoa pelo nome.
+ * O nome (até 4 palavras de nome, primeira letra maiúscula, partículas em
+ * minúscula) e o primeiro nome; null quando a resposta não é um nome. Na
+ * dúvida, null: sem nome o bot segue sem trocar o contato e sem chamar a
+ * pessoa pelo nome.
  */
 export function limparNomeDoLead(resposta: unknown): { completo: string; primeiro: string } | null {
   if (typeof resposta !== 'string') return null;
   let t = resposta.normalize('NFC').replace(/\s+/g, ' ').trim();
-  // Ponto ou exclamação no fim ("Ana.") não tiram o nome.
-  t = t.replace(/[.!]+$/, '').trim();
+  // Ponto, vírgula ou exclamação no fim ("Ana.") não tiram o nome.
+  t = t.replace(/[.,;!]+$/, '').trim();
+  // "Oi, bom dia! Sou a Ana": saudações (uma ou mais) e depois a apresentação.
+  for (let antes = ''; antes !== t; ) {
+    antes = t;
+    t = tirarDoComeco(t, SAUDACOES).trim();
+  }
   t = tirarDoComeco(t, APRESENTACOES).trim();
   // Áudio, figurinha ("[Áudio]"), pergunta, número, emoji: não é nome.
   if (!t || t.includes('?') || /\d/.test(t)) return null;
   const palavras = t.split(' ');
-  if (palavras.length > MAX_PALAVRAS) return null;
   if (!palavras.every((p) => PALAVRA_DE_NOME.test(p))) return null;
-  if (PALAVRAS_QUE_NAO_SAO_NOME.has(semAcento(palavras[0] ?? '').toLowerCase())) return null;
+  const base = palavras.map(comparavelPalavra);
+  const ultima = base.length - 1;
+  let palavrasDeNome = 0;
+  for (const [i, p] of base.entries()) {
+    if (PARTICULAS_DE_NOME.has(p)) {
+      if (i === 0 || i === ultima) return null;
+      continue;
+    }
+    if (p.length < 2 || PALAVRAS_QUE_NAO_SAO_NOME.has(p) || RISADA_OU_ESTICADA.test(p)) return null;
+    palavrasDeNome++;
+  }
+  if (palavrasDeNome === 0 || palavrasDeNome > MAX_PALAVRAS) return null;
   const nomes = palavras.map(maiuscula);
   return { completo: nomes.join(' '), primeiro: nomes[0] ?? '' };
 }

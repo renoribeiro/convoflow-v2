@@ -535,6 +535,13 @@ export interface EngineInput {
   message: string;
   /** Nome do perfil do WhatsApp de quem escreveu, quando o webhook sabe (Evolution). */
   profile_name?: string | null;
+  /**
+   * Quando o webhook recebeu a mensagem (ISO, relógio do servidor), anotado no
+   * começo do atendimento do webhook. Com ela, mensagem que chegou ANTES de o
+   * bot fazer a pergunta não vale como resposta (2026-12-17). Sem ela, como
+   * antes: vale.
+   */
+  recebida_em?: string | null;
 }
 
 export interface EngineContext {
@@ -603,6 +610,36 @@ const DEFAULT_MAX_INVALID_OPTION_ATTEMPTS = 3;
 // Prefixo de variáveis de sessão internas (contadores, flags de controle). Nunca
 // são espelhadas para o contato nem disparam automações.
 const RESERVED_VAR_PREFIX = '__';
+
+/**
+ * Quando o bot terminou de enviar a pergunta (ou o menu) que está esperando
+ * resposta (ISO). Gravada ao entrar na espera; a pergunta repetida não muda a
+ * hora: o que chegou depois da primeira vez vale como resposta.
+ */
+export const VAR_PERGUNTOU_EM = `${RESERVED_VAR_PREFIX}perguntou_em`;
+
+/** Quantas vezes o bot já pediu o nome de novo neste bloco (no máximo uma). */
+const nomeDeNovoKey = (nodeId: string) => `${RESERVED_VAR_PREFIX}nome_de_novo:${nodeId}`;
+
+/** O que o bot diz quando a resposta à pergunta do nome não é um nome (uma vez só). */
+export const PEDIR_O_NOME_DE_NOVO = 'Desculpe, não entendi. Pode me dizer só o seu nome?';
+
+/**
+ * A mensagem chegou antes de o bot fazer a pergunta que está esperando? Só
+ * responde sim quando as duas horas existem e são válidas; faltando uma, não
+ * (o comportamento de antes). Caso de 2026-12-16: "Pode enviar" chegou 0,35 s
+ * antes de "Como podemos te chamar?" e virou o nome "Pode".
+ */
+export function chegouAntesDaPergunta(
+  recebidaEm: string | null | undefined,
+  perguntouEm: string | null | undefined,
+): boolean {
+  if (!recebidaEm || !perguntouEm) return false;
+  const recebida = Date.parse(recebidaEm);
+  const perguntou = Date.parse(perguntouEm);
+  if (Number.isNaN(recebida) || Number.isNaN(perguntou)) return false;
+  return recebida < perguntou;
+}
 
 // ---------------------------------------------------------------------------
 // Main engine entry point
@@ -832,6 +869,16 @@ async function handleSessionReply(
     return;
   }
 
+  // A mensagem chegou antes da pergunta (ou do menu) que o bot espera: não é
+  // resposta a ela. O bot continua esperando a próxima (2026-12-17).
+  if (chegouAntesDaPergunta(input.recebida_em, session.variables?.[VAR_PERGUNTOU_EM])) {
+    logger.info('Message arrived before the question; not taken as the answer', {
+      sessionId: session.id,
+      nodeId: session.current_node_id,
+    });
+    return;
+  }
+
   // Load the current (waiting) node.
   const { data: currentNode } = await (supabase
     .from('chatbot_nodes')
@@ -881,13 +928,27 @@ async function handleSessionReply(
 
     // Save answer to variable.
     if (d.save_to_variable) {
-      updatedVars[d.save_to_variable] = message.trim();
       // Automação pronta "Salvar o nome do lead" (aba Automação): a resposta
       // guardada na variável escolhida pela Loja é conferida, vira o nome do
       // contato quando pode, e a variável fica só com o primeiro nome (ou
       // vazia, quando a resposta não é um nome).
       if (d.save_to_variable === variavelDoNomeDoLead(tenantSettings)) {
+        // Não é nome: o bot pede de novo UMA vez e continua esperando. Na
+        // segunda resposta que não é nome, segue sem salvar (2026-12-17).
+        const deNovoKey = nomeDeNovoKey(currentNode.id);
+        if (!limparNomeDoLead(message) && !updatedVars[deNovoKey]) {
+          updatedVars[deNovoKey] = '1';
+          await updateSession(supabase, session.id, {
+            variables: updatedVars,
+            last_activity_at: new Date().toISOString(),
+          });
+          await sendBotMessage(PEDIR_O_NOME_DE_NOVO, input, ctx);
+          return; // Stay on same node.
+        }
+        delete updatedVars[deNovoKey];
         updatedVars[d.save_to_variable] = await salvarNomeDoLead(ctx, input, message);
+      } else {
+        updatedVars[d.save_to_variable] = message.trim();
       }
     }
 
@@ -1151,7 +1212,8 @@ async function executeNode(
       const d = node.data as { message?: string };
       const text = substituteVariables(d.message ?? '', varCtx);
       await sendBotMessage(text, input, ctx);
-      return { awaiting: true, nextNodeId: null };
+      // A hora logo DEPOIS do envio: o que chegou antes não é resposta.
+      return { awaiting: true, nextNodeId: null, updatedVars: { ...currentVars, [VAR_PERGUNTOU_EM]: new Date().toISOString() } };
     }
 
     // ------------------------------------------------------------------
@@ -1160,7 +1222,8 @@ async function executeNode(
       const options = d.options ?? [];
       const text = buildOptionsText(substituteVariables(d.message ?? '', varCtx), options);
       await sendBotMessage(text, input, ctx);
-      return { awaiting: true, nextNodeId: null };
+      // A hora logo DEPOIS do envio: o que chegou antes não é escolha.
+      return { awaiting: true, nextNodeId: null, updatedVars: { ...currentVars, [VAR_PERGUNTOU_EM]: new Date().toISOString() } };
     }
 
     // ------------------------------------------------------------------
@@ -1221,7 +1284,12 @@ async function executeNode(
       if (d.field === 'tag') {
         // Upsert tag by name, then link to contact.
         await upsertContactTag(supabase, input.contact_id, session.tenant_id, rawValue, logger);
-      } else if (d.field && ['name', 'email', 'phone'].includes(d.field)) {
+      } else if (d.field === 'name') {
+        // Campo "Nome" (2026-12-17): as regras do nome do lead. Só grava nome
+        // de verdade, nunca troca nome salvo pela equipe, e o nome gravado não
+        // passa por digitado pela equipe (origem "lead").
+        await salvarNomeDoLead(ctx, input, rawValue);
+      } else if (d.field && ['email', 'phone'].includes(d.field)) {
         await (supabase
           .from('contacts')
           .update({ [d.field]: rawValue, updated_at: new Date().toISOString() })

@@ -25,17 +25,26 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { createLogger } from '../_shared/logger.ts';
-import { corsHeaders } from '../_shared/validation.ts';
+import { buildCorsHeaders } from '../_shared/validation.ts';
 import { consultarCnpjNaReceita } from '../_shared/nfse/cidade-da-receita.ts';
 
-const json = (status: number, corpo: unknown) =>
-  new Response(JSON.stringify(corpo), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-const erro = (status: number, mensagem: string) => json(status, { error: mensagem });
+// O endereço do site que chamou (com ou sem www) volta na resposta: com o
+// cabeçalho fixo, o navegador no www recusava a resposta e a conferência da
+// cidade não rodava na tela (corrigido em 2026-12-17;
+// src/lib/access/corsDoSite.test.ts guarda).
+const respostas = (cors: Record<string, string>) => {
+  const json = (status: number, corpo: unknown) =>
+    new Response(JSON.stringify(corpo), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  const erro = (status: number, mensagem: string) => json(status, { error: mensagem });
+  return { json, erro };
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REAPROVEITA_MS = 60_000;
 
 serve(async (req) => {
+  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const { json, erro } = respostas(corsHeaders);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return erro(405, 'Método não permitido.');
   const logger = createLogger(req);

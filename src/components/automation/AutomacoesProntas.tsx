@@ -166,8 +166,9 @@ function CartaoNomeDoLead({ fluxos }: Props) {
     <Aviso icone={AlertTriangle} tom="atencao">
       {duplicadas.length === 1 ? 'A automação ' : 'As automações '}
       <strong>{duplicadas.join(', ')}</strong>
-      {duplicadas.length === 1 ? ' também troca' : ' também trocam'} o nome do contato, sem conferir nada, e pode trocar
-      um nome salvo pela equipe. Se este cartão já faz o trabalho, pause ou edite essa automação na lista abaixo.
+      {duplicadas.length === 1 ? ' também troca' : ' também trocam'} o nome do contato, com as mesmas regras deste
+      cartão. Se este cartão já faz o trabalho, pause ou edite essa automação na lista abaixo, para o mesmo trabalho
+      não ser feito duas vezes.
     </Aviso>
   );
 
@@ -234,7 +235,8 @@ function CartaoNomeDoLead({ fluxos }: Props) {
         </div>
 
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>Só aceita nome de verdade: de 1 a 4 palavras, só letras, sem pergunta e sem número.</li>
+          <li>Só aceita nome de verdade: de 1 a 4 palavras, só letras, sem pergunta, sem número e sem palavra comum como "pode", "valores" ou "tbm".</li>
+          <li>Quando a resposta não é nome, o bot pede o nome de novo uma vez. O que chegou antes da pergunta não conta como resposta.</li>
           <li>Nunca troca um nome salvo pela equipe. Troca só contato sem nome, só com o telefone ou com o nome do perfil do WhatsApp.</li>
           <li>Na variável fica só o primeiro nome, para usar em "Prazer, {'{'}{variavel.trim() || VARIAVEL_SUGERIDA}{'}'}!".</li>
         </ul>

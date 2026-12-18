@@ -184,7 +184,9 @@ serve(async (req) => {
     // Handle all Evolution API V2 event types
     switch (eventType) {
       case 'messages.upsert':
-        await processIncomingMessage(supabase, instance, instanceName, eventData as MessageData, sender, logger, midia)
+        // A hora em que o webhook recebeu (startTime, no começo do atendimento):
+        // o chatbot não toma como resposta o que chegou antes da pergunta.
+        await processIncomingMessage(supabase, instance, instanceName, eventData as MessageData, sender, logger, midia, new Date(startTime).toISOString())
         break
 
       case 'messages.update':
@@ -292,6 +294,7 @@ async function processIncomingMessage(
   sender: string | undefined,
   logger: any,
   midia: ContextoDaMidia | null = null,
+  recebidaEm: string | null = null,
 ) {
   const { key, message, messageTimestamp, pushName } = messageData
 
@@ -453,6 +456,7 @@ async function processIncomingMessage(
     // O nome do perfil: o bloco "Nome do lead" só troca o nome do contato se ele
     // ainda for este (nunca um nome salvo à mão).
     profile_name: limparNomeDoPerfil(pushName, phone),
+    recebida_em: recebidaEm,
   }, logger);
 }
 
@@ -515,6 +519,8 @@ function invokeChatbotEngine(
     phone: string;
     message: string;
     profile_name?: string | null;
+    /** Quando o webhook recebeu a mensagem (ISO). */
+    recebida_em?: string | null;
   },
   logger: any,
 ): void {

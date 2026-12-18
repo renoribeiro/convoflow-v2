@@ -132,6 +132,7 @@ serve(async (req) => {
     phone,
     message,
     profile_name,
+    recebida_em,
   } = body as Record<string, string>;
 
   if (!tenant_id || !whatsapp_instance_id || !contact_id || !phone || !message) {
@@ -191,6 +192,9 @@ serve(async (req) => {
       phone,
       message,
       profile_name: typeof profile_name === 'string' ? profile_name : null,
+      // Quando o webhook recebeu a mensagem: o que chegou antes da pergunta do
+      // bot não vale como resposta. Sem ela (ou inválida), como antes.
+      recebida_em: typeof recebida_em === 'string' && !Number.isNaN(Date.parse(recebida_em)) ? recebida_em : null,
     };
 
     const result = await processChatbotMessage(input, {

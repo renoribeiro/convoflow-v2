@@ -32,6 +32,20 @@ describe('limparNomeDoLead', () => {
     ['aqui é a Bia!', 'Bia', 'Bia'],
     ["Joana D'Ávila", "Joana D'ávila", 'Joana'],
     ['Souza', 'Souza', 'Souza'],
+    // 2026-12-17: saudação no começo sai antes da apresentação.
+    ['Oi, aqui é a Bia', 'Bia', 'Bia'],
+    ['Olá, sou a Ana', 'Ana', 'Ana'],
+    ['olá sou teodora', 'Teodora', 'Teodora'],
+    ['Oi bom dia! Meu nome é Maria Clara', 'Maria Clara', 'Maria'],
+    ['Boa tarde, me chamo Carla Dias', 'Carla Dias', 'Carla'],
+    // Partículas valem no meio e ficam em minúscula; não contam nas 4 palavras.
+    ['Maria da Silva', 'Maria da Silva', 'Maria'],
+    ['joana das neves dos reis', 'Joana das Neves dos Reis', 'Joana'],
+    ['Ana e Pedro', 'Ana e Pedro', 'Ana'],
+    // Nomes e sobrenomes que parecem palavra comum continuam valendo.
+    ['João Filho', 'João Filho', 'João'],
+    ['Rosa Sales', 'Rosa Sales', 'Rosa'],
+    ['Ana,', 'Ana', 'Ana'],
   ])('%s', (entrada, completo, primeiro) => {
     expect(limparNomeDoLead(entrada)).toEqual({ completo, primeiro });
   });
@@ -41,7 +55,24 @@ describe('limparNomeDoLead', () => {
     ['Qual preço da limpeza de pele'],
     ['Bom dia'],
     ['Boa tarde, tudo bem'],
-    ['Oi, aqui é a Bia'],
+    // 2026-12-17: todas as palavras são conferidas, não só a primeira.
+    ['Pode enviar'],
+    ['pode enviar'],
+    ['Preço tbm'],
+    ['Na recepção'],
+    ['Mais informações'],
+    ['Para tratamento do rosto'],
+    ['Do meu celular'],
+    ['Gostaria de saber o preço da sessão'],
+    ['vc tem horário'],
+    ['Ok obrigada'],
+    ['Pix'],
+    ['kkkk'],
+    ['Simmm'],
+    ['Oiii'],
+    ['da Silva'],
+    ['Maria da'],
+    ['Ana B'],
     ['Ana, quero botox'],
     ['Olá'],
     ['Quero fazer botox'],

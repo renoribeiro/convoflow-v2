@@ -45,6 +45,9 @@ import {
  */
 serve(async (req) => {
   const logger = createLogger(req);
+  // A hora em que o webhook recebeu: o chatbot não toma como resposta o que
+  // chegou antes da pergunta (2026-12-17).
+  const recebidaEm = new Date().toISOString();
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -226,7 +229,7 @@ serve(async (req) => {
         for (const msg of messages) {
           // O nome do perfil (value.contacts[].profile.name, SKILL §3.5) vai junto:
           // o contato novo nasce com ele e o Lead novo já sai com o nome.
-          await handleIncomingMessage(supabase, instance, msg, logger, app, nomeDoPerfilMeta(value, msg.from));
+          await handleIncomingMessage(supabase, instance, msg, logger, app, nomeDoPerfilMeta(value, msg.from), recebidaEm);
         }
 
         // Delivery / read statuses
@@ -310,6 +313,7 @@ async function handleIncomingMessage(
   logger: ReturnType<typeof createLogger>,
   app: MetaAppSlot | 'unknown' = 'unknown',
   nomeDoPerfil: string | null = null,
+  recebidaEm: string | null = null,
 ) {
   const rawPhone: string = msg.from || '';
   const phone = DataSanitizer.sanitizePhoneNumber(rawPhone);
@@ -457,6 +461,7 @@ async function handleIncomingMessage(
       contact_id: contactId,
       phone,
       message: content,
+      recebida_em: recebidaEm,
     }, logger);
 
     // Follow-up: aplica o que a resposta do contato cancela (não-fatal).
@@ -832,6 +837,8 @@ function invokeChatbotEngine(
     contact_id: string;
     phone: string;
     message: string;
+    /** Quando o webhook recebeu a mensagem (ISO). */
+    recebida_em?: string | null;
   },
   logger: ReturnType<typeof createLogger>,
 ): void {
