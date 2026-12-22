@@ -1,5 +1,5 @@
 /**
- * O aviso de mudança nos Termos e na Política (2026-12-10).
+ * Os avisos de mudança nos Termos e na Política (registro em avisoDosTermos.ts).
  *
  *   1. As datas: 30 dias certos entre o aviso e a validade, escritas igual nas
  *      páginas, na faixa e no email.
@@ -10,14 +10,7 @@
  * O lado do banco está em docs/teste_aviso_legal.sql.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  CHAVE_DO_AVISO,
-  DATA_DO_AVISO,
-  VALE_DESDE,
-  dataBR,
-  fraseDaFaixa,
-  fraseDaVigencia,
-} from './avisoDosTermos';
+import { AVISOS_DOS_TERMOS, avisoDoDia, avisoPelaChave, dataBR, fraseDaFaixa } from './avisoDosTermos';
 import {
   RESPONDER_PARA,
   TETO_POR_DISPARO,
@@ -30,19 +23,32 @@ import {
 } from '../../../supabase/functions/_shared/aviso-legal.ts';
 import { sendViaResend } from '../../../supabase/functions/_shared/report-core.ts';
 
+const AVISO = avisoPelaChave('termos-2026-12-10')!;
+const CHAVE_DO_AVISO = AVISO.chave;
+const DATA_DO_AVISO = AVISO.dataDoAviso;
+const VALE_DESDE = AVISO.valeDesde;
 const NO_DIA = new Date(`${DATA_DO_AVISO}T15:00:00-03:00`);
 
 describe('as datas', () => {
-  it('os textos passam a valer 30 dias depois do aviso', () => {
-    const dias = (Date.parse(VALE_DESDE) - Date.parse(DATA_DO_AVISO)) / 86_400_000;
+  it.each(AVISOS_DOS_TERMOS.map((a) => [a.chave, a] as const))('%s: os textos passam a valer 30 dias depois do aviso', (_c, a) => {
+    const dias = (Date.parse(a.valeDesde) - Date.parse(a.dataDoAviso)) / 86_400_000;
     expect(dias).toBe(30);
+  });
+
+  it('cada dia tem no máximo um aviso, e a chave diz o dia', () => {
+    const dias = AVISOS_DOS_TERMOS.map((a) => a.dataDoAviso);
+    expect(new Set(dias).size).toBe(dias.length);
+    for (const a of AVISOS_DOS_TERMOS) {
+      expect(a.chave).toBe(`termos-${a.dataDoAviso}`);
+      expect(avisoDoDia(a.dataDoAviso)).toBe(a);
+    }
+    expect(avisoDoDia('2026-12-11')).toBeNull();
   });
 
   it('dd/mm/aaaa, sem o fuso mudar o dia', () => {
     expect(dataBR('2027-01-09')).toBe('09/01/2027');
     expect(() => dataBR('09/01/2027')).toThrow();
-    expect(fraseDaVigencia()).toBe('Esta versão passa a valer em 09/01/2027');
-    expect(fraseDaFaixa('2027-01-09')).toContain('passam a valer em 09/01/2027.');
+    expect(fraseDaFaixa(AVISO)).toContain('passam a valer em 09/01/2027.');
   });
 
   it('o dia é o de Brasília, não o de UTC', () => {
@@ -52,7 +58,7 @@ describe('as datas', () => {
 });
 
 describe('o email', () => {
-  const { subject, html, text } = montarEmailDoAviso(VALE_DESDE);
+  const { subject, html, text } = montarEmailDoAviso(AVISO);
 
   it('o assunto e o texto combinados, sem hífen nem travessão', () => {
     expect(subject).toBe('Atualizamos os Termos de Uso e a Política de Privacidade');
@@ -66,11 +72,16 @@ describe('o email', () => {
     expect(`${subject} ${text.replace(/https?:\S+/g, '')}`).not.toMatch(/[-–—]/);
   });
 
-  it('os dois links levam às páginas do site', () => {
-    expect(html).toContain('href="https://www.convoflow.com.br/terms-of-service"');
-    expect(html).toContain('href="https://www.convoflow.com.br/privacy-policy"');
-    expect(text).toContain('https://www.convoflow.com.br/terms-of-service');
-    expect(text).toContain('https://www.convoflow.com.br/privacy-policy');
+  it('os dois links levam à versão que o aviso anuncia', () => {
+    expect(html).toContain('href="https://www.convoflow.com.br/terms-of-service?versao=2026-12-10"');
+    expect(html).toContain('href="https://www.convoflow.com.br/privacy-policy?versao=2026-12-10"');
+    expect(text).toContain('https://www.convoflow.com.br/terms-of-service?versao=2026-12-10');
+    expect(text).toContain('https://www.convoflow.com.br/privacy-policy?versao=2026-12-10');
+  });
+
+  it.each(AVISOS_DOS_TERMOS.map((a) => [a.chave, a] as const))('%s: sem hífen nem travessão em nenhum texto', (_c, a) => {
+    const textos = [a.faixa, a.assunto, a.emailAbertura, ...a.emailDetalhes];
+    for (const t of textos) expect(t).not.toMatch(/[-–—]/);
   });
 });
 
@@ -143,7 +154,7 @@ describe('o envio', () => {
     const c = cenario();
     expect(await rodarAvisoLegal(c.deps)).toEqual({ etapa: 'teste_enviado' });
     expect(c.emails.map((e) => e.to)).toEqual([['dono@example.com']]);
-    expect(c.emails[0]).toMatchObject({ ...montarEmailDoAviso(VALE_DESDE), replyTo: RESPONDER_PARA });
+    expect(c.emails[0]).toMatchObject({ ...montarEmailDoAviso(AVISO), replyTo: RESPONDER_PARA });
     expect(c.envios.size).toBe(0);
   });
 
@@ -207,6 +218,15 @@ describe('o envio', () => {
     const c = cenario({ ...LIBERADO, vale_desde: '2027-01-10' });
     expect(await rodarAvisoLegal(c.deps)).toEqual({ etapa: 'recusado', motivo: 'datas_diferentes' });
     expect(c.emails).toHaveLength(0);
+  });
+
+  it('no dia de um aviso, lê a linha DELE', async () => {
+    const c = cenario();
+    const lidas: string[] = [];
+    const ler = c.deps.lerAviso;
+    c.deps.lerAviso = async (chave) => { lidas.push(chave); return ler(chave); };
+    await rodarAvisoLegal(c.deps);
+    expect(lidas).toEqual([CHAVE_DO_AVISO]);
   });
 
   it('sem aviso no banco, ou sem caixa de teste: recusa', async () => {

@@ -8,6 +8,11 @@
 //   teste enviado        espera: nada sai até alguém gravar liberado_em;
 //   liberado             um email por Conta, até acabar.
 //
+// Qual aviso: o do registro (src/lib/legal/avisoDosTermos.ts) cujo dia é HOJE em
+// Brasília. Desde 2026-12-22 podem existir dois avisos correndo ao mesmo tempo;
+// os emails de cada um só saem no dia dele, e os links levam à versão que ele
+// anuncia (?versao=).
+//
 // Nunca dois emails para a mesma Conta, por três travas: a reserva no banco
 // (aviso_legal_proxima_conta, chave primária por Conta), a Conta parada em
 // "enviando" que não volta sozinha para a fila, e a chave de idempotência do
@@ -22,16 +27,13 @@
 // =============================================================================
 
 import {
-  ASSUNTO_DO_EMAIL,
-  CAMINHO_DA_POLITICA,
-  CAMINHO_DOS_TERMOS,
-  CHAVE_DO_AVISO,
-  DATA_DO_AVISO,
-  EMAIL_ABERTURA,
   EMAIL_FECHO,
   EMAIL_LINKS,
-  VALE_DESDE,
-  emailQuandoVale,
+  avisoDoDia,
+  caminhoDaPolitica,
+  caminhoDosTermos,
+  fraseDaData,
+  type AvisoDosTermos,
 } from '../../../src/lib/legal/avisoDosTermos.ts';
 import { EMAIL } from './report-core.ts';
 
@@ -90,9 +92,10 @@ export function diaDeBrasilia(agora: Date): string {
 }
 
 /** O email, igual para o teste e para as Contas. */
-export function montarEmailDoAviso(valeDesde: string): { subject: string; html: string; text: string } {
-  const termos = `${SITE}${CAMINHO_DOS_TERMOS}`;
-  const politica = `${SITE}${CAMINHO_DA_POLITICA}`;
+export function montarEmailDoAviso(aviso: AvisoDosTermos): { subject: string; html: string; text: string } {
+  const termos = `${SITE}${caminhoDosTermos(aviso)}`;
+  const politica = `${SITE}${caminhoDaPolitica(aviso)}`;
+  const detalhes = [...aviso.emailDetalhes, fraseDaData(aviso.valeDesde)].join(' ');
   const p = (conteudo: string) =>
     `<p style="font-size:15px;line-height:1.6;color:${EMAIL.ink};margin:0 0 16px;">${conteudo}</p>`;
   const link = (url: string, nome: string) =>
@@ -103,36 +106,36 @@ export function montarEmailDoAviso(valeDesde: string): { subject: string; html: 
   <div style="max-width:600px;margin:0 auto;padding:24px;">
     <div style="background:${EMAIL.ink};border-radius:12px 12px 0 0;padding:20px 24px;color:${EMAIL.bg};font-size:20px;font-weight:700;">ConvoFlow</div>
     <div style="background:${EMAIL.card};border:1px solid ${EMAIL.border};border-top:none;border-radius:0 0 12px 12px;padding:24px 24px 8px;">
-      ${p(EMAIL_ABERTURA)}
-      ${p(emailQuandoVale(valeDesde))}
+      ${p(aviso.emailAbertura)}
+      ${p(detalhes)}
       ${p(`${EMAIL_LINKS} ${link(termos, 'Termos de Uso')} e ${link(politica, 'Política de Privacidade')}.`)}
       ${p(EMAIL_FECHO)}
     </div>
   </div>
 </body></html>`;
   const text = [
-    EMAIL_ABERTURA,
-    emailQuandoVale(valeDesde),
+    aviso.emailAbertura,
+    detalhes,
     `${EMAIL_LINKS}\nTermos de Uso: ${termos}\nPolítica de Privacidade: ${politica}`,
     EMAIL_FECHO,
   ].join('\n\n');
-  return { subject: ASSUNTO_DO_EMAIL, html, text };
+  return { subject: aviso.assunto, html, text };
 }
 
 export async function rodarAvisoLegal(deps: DepsDoAviso): Promise<ResultadoDoAviso> {
-  const aviso = await deps.lerAviso(CHAVE_DO_AVISO);
+  // Só no dia do aviso: depois dele os 30 dias não fechariam mais.
+  const doDia = avisoDoDia(diaDeBrasilia(deps.agora));
+  if (!doDia) return { etapa: 'recusado', motivo: 'fora_do_dia' };
+
+  const aviso = await deps.lerAviso(doDia.chave);
   if (!aviso) return { etapa: 'recusado', motivo: 'sem_aviso' };
 
   // A data do email tem de ser a mesma das páginas e do banco.
-  if (aviso.data_do_aviso !== DATA_DO_AVISO || aviso.vale_desde !== VALE_DESDE) {
+  if (aviso.data_do_aviso !== doDia.dataDoAviso || aviso.vale_desde !== doDia.valeDesde) {
     return { etapa: 'recusado', motivo: 'datas_diferentes' };
   }
-  // Depois do dia do aviso, os 30 dias não fechariam mais.
-  if (diaDeBrasilia(deps.agora) !== aviso.data_do_aviso) {
-    return { etapa: 'recusado', motivo: 'fora_do_dia' };
-  }
 
-  const corpo = montarEmailDoAviso(aviso.vale_desde);
+  const corpo = montarEmailDoAviso(doDia);
 
   if (!aviso.teste_enviado_em) {
     if (deps.caixaDeTeste.length === 0) return { etapa: 'recusado', motivo: 'sem_caixa_de_teste' };

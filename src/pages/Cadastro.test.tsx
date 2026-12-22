@@ -43,7 +43,11 @@ vi.mock('@/components/signup/TurnstileWidget', async () => {
 
 import Cadastro, { CADASTRO_ENVIADO_TITULO } from './Cadastro';
 import { env } from '@/lib/env';
-import { PRIVACY_VERSION, TERMS_VERSION } from '@/lib/legal/versions';
+import { VERSOES_DA_POLITICA, VERSOES_DOS_TERMOS, diaEmBrasilia, versaoEmVigor } from '@/lib/legal/versions';
+
+// O site manda a versão em vigor no dia (achado C09 do checkup 2026-12).
+const TERMS_VERSION = versaoEmVigor(VERSOES_DOS_TERMOS, diaEmBrasilia(new Date())).versao;
+const PRIVACY_VERSION = versaoEmVigor(VERSOES_DA_POLITICA, diaEmBrasilia(new Date())).versao;
 
 const renderizar = () =>
   render(

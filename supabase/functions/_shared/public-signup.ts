@@ -40,6 +40,12 @@
 // =============================================================================
 
 import { contaSlug } from './conta-slug.ts';
+import {
+  VERSOES_DA_POLITICA,
+  VERSOES_DOS_TERMOS,
+  diaEmBrasilia,
+  versaoEmVigor,
+} from '../../../src/lib/legal/versions.ts';
 import { emailDescartavel } from './emails-descartaveis.ts';
 import {
   classifyAuthEmailError,
@@ -53,13 +59,19 @@ import {
 // ---------------------------------------------------------------------------
 
 /**
- * Versões dos Termos de Uso e da Política de Privacidade que o formulário mostra.
- * São a data de "Última atualização" das páginas. Cópia no front:
- * src/lib/legal/versions.ts — src/lib/signup/publicSignupHandler.test.ts exige
- * que as duas sejam iguais. Mudou a página, mude os dois.
+ * Versões dos Termos de Uso e da Política de Privacidade que o cadastro aceita:
+ * a EM VIGOR no dia, em Brasília, pela mesma lista que as páginas leem
+ * (src/lib/legal/versions.ts, arquivo puro que este bundle importa). Antes de
+ * 2026-12-22 havia aqui uma cópia fixa, e o cadastro aceitava uma versão que a
+ * própria página dizia que ainda não valia (achado C09 do checkup).
  */
-export const SIGNUP_TERMS_VERSION = '2026-12-10';
-export const SIGNUP_PRIVACY_VERSION = '2026-12-10';
+export function versoesAceitasNoCadastro(agoraMs: number): { termos: string; politica: string } {
+  const dia = diaEmBrasilia(new Date(agoraMs));
+  return {
+    termos: versaoEmVigor(VERSOES_DOS_TERMOS, dia).versao,
+    politica: versaoEmVigor(VERSOES_DA_POLITICA, dia).versao,
+  };
+}
 
 /** A ação declarada no widget do Turnstile; o servidor confere. */
 export const TURNSTILE_ACTION = 'cadastro';
@@ -414,7 +426,8 @@ export async function handlePublicSignup(req: Request, deps: PublicSignupDeps): 
   const v = validateSignupBody(body);
   if (!v.ok) return json(400, { error: v.message, field: v.field }, cors);
 
-  if (v.fields.termsVersion !== SIGNUP_TERMS_VERSION || v.fields.privacyVersion !== SIGNUP_PRIVACY_VERSION) {
+  const aceitas = versoesAceitasNoCadastro(deps.agora());
+  if (v.fields.termsVersion !== aceitas.termos || v.fields.privacyVersion !== aceitas.politica) {
     return json(409, { error: MSG_TERMOS_MUDARAM, field: 'acceptedTerms' }, cors);
   }
 

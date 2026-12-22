@@ -220,7 +220,7 @@ export const SubscriptionSettings = () => {
         ...situacaoCartao,
         description:
           conta.subscription_status === 'past_due'
-            ? 'A mensalidade por boleto está em aberto.'
+            ? 'A mensalidade por boleto está em aberto. Para cancelar a assinatura, primeiro pague o boleto: o botão "Cancelar assinatura" volta quando o pagamento for confirmado.'
             : 'Sua assinatura está ativa, paga por boleto.',
         alert: conta.subscription_status === 'past_due' ? null : situacaoCartao.alert,
       }

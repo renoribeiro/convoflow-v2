@@ -1,13 +1,16 @@
 /**
  * A faixa "Atualizamos os Termos de Uso e a Política de Privacidade".
  *
- * Quem decide se ela aparece é o banco (aviso_legal_atual, 20261210000001):
- * só Gerente e Gestor ativos, só depois de o aviso ser dado, até o dia em que
- * os textos passam a valer e só para quem ainda não fechou. Aqui só se
+ * Quem decide se ela aparece é o banco (aviso_legal_atual, migrações
+ * 20261210000001 e 20261222000001): só os cargos que cada aviso escolheu
+ * (avisos_legais.cargos), ativos, só depois de o aviso ser dado, até o dia em
+ * que os textos passam a valer e só para quem ainda não fechou. Desde
+ * 2026-12-22 vêm TODOS os avisos em curso, do mais antigo para o mais novo; o
+ * texto de cada um mora em src/lib/legal/avisoDosTermos.ts. Aqui só se
  * pergunta; erro ou carregamento não mostram nada.
  *
- * Fechar some na hora e fica gravado por pessoa. Se a gravação falhar, a faixa
- * continua fechada nesta visita e volta na próxima.
+ * Fechar some na hora e fica gravado por pessoa, para cada aviso mostrado. Se a
+ * gravação falhar, a faixa continua fechada nesta visita e volta na próxima.
  */
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,42 +24,54 @@ export interface AvisoLegalNaTela {
   valeDesde: string;
 }
 
-/** Só aceita uma linha inteira e bem formada: qualquer outra coisa é "sem aviso". */
-export function lerAvisoLegal(data: unknown): AvisoLegalNaTela | null {
-  const linha = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
-  if (typeof linha?.chave !== 'string' || typeof linha.vale_desde !== 'string') return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(linha.vale_desde)) return null;
-  return { chave: linha.chave, valeDesde: linha.vale_desde };
+/** Só aceita linhas inteiras e bem formadas; o resto é descartado. */
+export function lerAvisosLegais(data: unknown): AvisoLegalNaTela[] {
+  if (!Array.isArray(data)) return [];
+  const avisos: AvisoLegalNaTela[] = [];
+  for (const linha of data as Array<Record<string, unknown> | null | undefined>) {
+    if (typeof linha?.chave !== 'string' || typeof linha.vale_desde !== 'string') continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(linha.vale_desde)) continue;
+    if (avisos.some((a) => a.chave === linha.chave)) continue;
+    avisos.push({ chave: linha.chave, valeDesde: linha.vale_desde });
+  }
+  return avisos;
 }
+
+/** Os cargos que podem ver alguma faixa; o banco filtra pelo aviso. */
+const CARGOS_COM_FAIXA = new Set(['gerente', 'gestor', 'atendente']);
 
 export function useAvisoLegal() {
   const role = useRole();
   const { profile } = useTenant();
   const userId = (profile?.user_id as string | undefined) ?? null;
   const queryClient = useQueryClient();
-  const enabled = !!userId && (role === 'gerente' || role === 'gestor');
+  const enabled = !!userId && CARGOS_COM_FAIXA.has(role ?? '');
 
   const { data } = useQuery({
     queryKey: ['aviso-legal', userId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('aviso_legal_atual');
       if (error) throw error;
-      return lerAvisoLegal(data);
+      return lerAvisosLegais(data);
     },
     enabled,
     staleTime: 30 * 60_000,
     retry: 1,
   });
 
-  const aviso = enabled ? (data ?? null) : null;
-  const chave = aviso?.chave ?? null;
+  const avisos = enabled ? (data ?? []) : [];
 
-  const fechar = useCallback(async () => {
-    if (!chave) return;
-    queryClient.setQueryData(['aviso-legal', userId], null);
-    const { error } = await supabase.rpc('fechar_aviso_legal', { p_aviso: chave });
-    if (error) logger.warn('[aviso-legal] não gravei o fechamento', { code: error.code });
-  }, [chave, queryClient, userId]);
+  const fechar = useCallback(
+    async (chaves: string[]) => {
+      if (chaves.length === 0) return;
+      queryClient.setQueryData(['aviso-legal', userId], []);
+      for (const chave of chaves) {
+        const { error } = await supabase.rpc('fechar_aviso_legal', { p_aviso: chave });
+        if (error) logger.warn('[aviso-legal] não gravei o fechamento', { code: error.code });
+      }
+    },
+    [queryClient, userId],
+  );
 
-  return { aviso, fechar };
+  return { avisos, fechar };
 }

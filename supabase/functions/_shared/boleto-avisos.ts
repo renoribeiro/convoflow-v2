@@ -3,8 +3,9 @@
 // =============================================================================
 // Migração 20261211000001. O que mandar e para quem vem do banco
 // (public.boleto_avisos_pendentes): boleto emitido (cada boleto novo), lembrete
-// 2 dias antes, lembrete no dia do vencimento e o aviso de que a Conta foi
-// bloqueada. A edge function boleto-avisos é só a casca; o cron a chama a cada
+// 2 dias antes, lembrete no dia do vencimento, o aviso de que o boleto da
+// mensalidade não foi gerado (20261222000002, com o sino do Gerente) e o aviso
+// de que a Conta foi bloqueada. A edge function boleto-avisos é só a casca; o cron a chama a cada
 // 5 minutos, só quando há o que mandar.
 //
 // Nunca dois emails iguais: a marca no banco depois do envio e a chave de
@@ -24,7 +25,15 @@ export const PAUSA_ENTRE_ENVIOS_MS = 600;
 /** PDF maior que isto vai só como link. */
 export const PDF_MAXIMO_BYTES = 2_000_000;
 
-export type TipoDeAviso = 'emitido' | 'lembrete_2_dias' | 'lembrete_no_dia' | 'bloqueio';
+/**
+ * 'nao_gerado' (20261222000002, achado C05): a mensalidade saiu e o boleto não
+ * (o Stripe recusou um dado do pagador, ou a Conta não tem dados para a nota).
+ * Antes dele, o primeiro email nesse caso era o de Conta bloqueada.
+ */
+export type TipoDeAviso = 'emitido' | 'lembrete_2_dias' | 'lembrete_no_dia' | 'nao_gerado' | 'bloqueio';
+
+/** Onde o Gerente gera o boleto de novo. */
+export const CAMINHO_DA_ASSINATURA = '/dashboard/settings?tab=subscription';
 
 export interface AvisoPendente {
   stripe_invoice_id: string;
@@ -117,6 +126,16 @@ export function conteudoDoAviso(a: AvisoPendente): { subject: string; paragrafos
         ],
         mostrarBoleto: true,
       };
+    case 'nao_gerado':
+      return {
+        subject: 'O boleto da sua mensalidade do ConvoFlow não foi gerado',
+        paragrafos: [
+          `Olá! A mensalidade do ConvoFlow de ${valor}, com vencimento em ${dataCurta(a.vence_em)}, foi lançada, mas o boleto dela não foi gerado.`,
+          'Isso acontece quando um dado para a nota fiscal, que também é o dado do pagador do boleto, não foi aceito pelo Stripe, que emite o boleto, ou ainda não foi preenchido. Entre no ConvoFlow, abra Configurações › Assinatura, confira os dados para a nota fiscal, salve e clique em "Gerar novo boleto". Se algum campo não for aceito, a tela diz qual.',
+          tolerancia,
+        ],
+        mostrarBoleto: false,
+      };
     case 'bloqueio':
       return {
         subject: 'Sua Conta no ConvoFlow foi bloqueada por falta de pagamento',
@@ -128,6 +147,13 @@ export function conteudoDoAviso(a: AvisoPendente): { subject: string; paragrafos
         mostrarBoleto: false,
       };
   }
+}
+
+/** O botão para o site: entrar (Conta bloqueada) ou a aba onde se gera o boleto. */
+function linkDoSiteNoEmail(tipo: TipoDeAviso): { url: string; nome: string } | null {
+  if (tipo === 'bloqueio') return { url: `${SITE}/dashboard`, nome: 'Entrar no ConvoFlow' };
+  if (tipo === 'nao_gerado') return { url: `${SITE}${CAMINHO_DA_ASSINATURA}`, nome: 'Abrir Assinatura' };
+  return null;
 }
 
 function escapar(s: string): string {
@@ -149,7 +175,8 @@ export function montarEmailDoBoleto(a: AvisoPendente): { subject: string; html: 
         ${a.boleto_pdf ? botao(a.boleto_pdf, 'Baixar o PDF') : ''}
       </div>`
     : '';
-  const botaoSite = a.tipo === 'bloqueio' ? `<div style="margin:0 0 16px;">${botao(`${SITE}/dashboard`, 'Entrar no ConvoFlow')}</div>` : '';
+  const linkDoSite = linkDoSiteNoEmail(a.tipo);
+  const botaoSite = linkDoSite ? `<div style="margin:0 0 16px;">${botao(linkDoSite.url, linkDoSite.nome)}</div>` : '';
 
   const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -175,7 +202,7 @@ export function montarEmailDoBoleto(a: AvisoPendente): { subject: string; html: 
   const text = [
     ...paragrafos.slice(0, 2),
     ...(linhasDoBoleto.length ? [linhasDoBoleto.join('\n')] : []),
-    ...(a.tipo === 'bloqueio' ? [`Entrar no ConvoFlow: ${SITE}/dashboard`] : []),
+    ...(linkDoSite ? [`${linkDoSite.nome}: ${linkDoSite.url}`] : []),
     ...paragrafos.slice(2),
     `Dúvidas? É só responder este email ou escrever para ${RESPONDER_PARA}.`,
   ].join('\n\n');

@@ -1559,7 +1559,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
         : []),
       'Depois de pagar, você volta para cá. Se a Conta estava bloqueada, a tela "Confirmando seu pagamento" abre o sistema sozinha em alguns segundos, sem recarregar.',
       'Para trocar o cartão, clique em "Atualizar cartão". Abre uma página do Stripe só para cadastrar o cartão novo; ao terminar, você volta para cá e as próximas cobranças usam o cartão novo.',
-      'Para cancelar, clique em "Cancelar assinatura" e leia o aviso até o fim: ele diz até que dia o sistema continua liberado. No teste grátis, nada é cobrado. Depois da primeira cobrança, você usa até o fim do período já pago, sem nova cobrança e sem reembolso dos dias que faltam.',
+      'Para cancelar, clique em "Cancelar assinatura" e leia o aviso até o fim: ele diz até que dia o sistema continua liberado. No teste grátis, nada é cobrado. Depois da primeira cobrança, você usa até o fim do período já pago, sem nova cobrança e sem reembolso dos dias que faltam. Com uma cobrança em atraso o botão não aparece: primeiro pague, e ele volta.',
       'Mudou de ideia? Enquanto a data não chega, "Desfazer cancelamento" deixa a assinatura como estava. Ele pede confirmação, porque a próxima mensalidade volta a ser cobrada no cartão salvo.',
       'Para ter mais Lojas, escolha quantas em "Quantas Lojas extras?" e clique em "Contratar". Com a assinatura ativa, uma janela mostra o novo total de Lojas e quanto a mais por mês, antes de cobrar; a diferença proporcional do mês entra na próxima fatura. Para reduzir as Lojas extras, escreva para contato@convoflow.com.br.',
       ...(API_ADDON_RELEASED
@@ -1567,18 +1567,18 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
             `Para outro sistema ler os dados da sua Conta, ligue a API no cartão "API e integrações": clique em "Ligar a API" (o botão mostra o preço por mês) e confirme. No primeiro mês entra na próxima fatura só o valor proporcional aos dias que faltam. Dá para contratar com a assinatura paga, depois do teste grátis e com o cartão em dia. As chaves são criadas depois, na aba "Chaves de API".`,
           ]
         : []),
-      'Em "Cobranças", no fim da aba, veja cada pagamento: a data, o valor, a situação ("Paga", "Reembolsada" ou "Reembolso parcial", com o valor e a data da devolução) e o recibo, em "Ver no Stripe". Quando a nota fiscal entrar no ar, a lista ganha a coluna "Nota fiscal", com o número da NFS-e e os botões "PDF" e "XML".',
+      'Em "Cobranças", no fim da aba, veja cada pagamento: a data, o valor, a situação ("Paga", "Reembolsada" ou "Reembolso parcial", com o valor e a data da devolução) e o recibo, em "Ver no Stripe". A coluna "Nota fiscal" mostra o número da NFS-e e os botões "PDF" e "XML" quando a nota da cobrança já saiu.',
     ],
     example:
       'O cartão da Conta é recusado na renovação. A aba mostra "PAGAMENTO PENDENTE" e o sistema continua aberto enquanto o Stripe tenta cobrar de novo. Você atualiza o cartão pelo link do email do Stripe e a próxima tentativa passa. Se todas as tentativas falhassem, todo mundo, você inclusive, passaria a ver a tela "Acesso bloqueado"; regularizado o pagamento, todas as Lojas voltam juntas.',
     tips: [
       ...(TRIAL_OFFER_ENABLED
         ? [
-            `A primeira assinatura da Conta começa com ${TRIAL_DAYS} dias de teste grátis. O cartão é cadastrado no checkout e só é cobrado no fim do teste; a data aparece aqui. Uma Conta que já assinou antes não ganha outro teste. As regras estão na cláusula 4.3 dos Termos de Uso.`,
+            `A primeira assinatura da Conta começa com ${TRIAL_DAYS} dias de teste grátis. O cartão é cadastrado no checkout e só é cobrado no fim do teste; a data aparece aqui. O teste vale uma vez por CNPJ ou CPF, e uma Conta que já assinou antes não ganha outro. As regras estão na cláusula 4.3 dos Termos de Uso.`,
             'Se a assinatura for cancelada durante o teste, o sistema segue aberto até o fim do teste e nada é cobrado. A aba mostra "Cancelamento agendado" com a data.',
           ]
         : ['A cobrança começa no dia em que o cartão é cadastrado no checkout e se repete todo mês na mesma data.']),
-      'Com pagamento pendente, o aviso vermelho desta aba manda clicar em "Atualizar cartão". Nessa situação não há botão de cancelar: atualize o cartão, ou fale com o suporte se não quiser continuar. Enquanto isso não dá para contratar Lojas adicionais.',
+      'Com pagamento pendente não há botão de cancelar: primeiro pague a cobrança em atraso. No cartão, o aviso vermelho desta aba manda clicar em "Atualizar cartão"; no boleto, o quadro "Pagamento por boleto" mostra o boleto ou "Gerar novo boleto". Quando o pagamento for confirmado, o botão "Cancelar assinatura" volta. Enquanto isso não dá para contratar Lojas adicionais.',
       'Só o Gerente vê "Cancelar assinatura", "Desfazer cancelamento" e "Atualizar cartão". O servidor confere o cargo de novo a cada clique: nenhum outro cargo cancela, nem chamando a função direto.',
       'O botão cancela sem devolver o que já foi pago. Ele não é o direito de arrependimento dos Termos de Uso (cláusula 4.4): para desistir da contratação dentro do prazo dele, escreva para contato@convoflow.com.br, e o valor pago é devolvido inteiro. O cancelamento também pode ser pedido por esse email, a partir do email cadastrado na Conta.',
       'Cancelou durante o teste grátis? O cartão fica guardado, mas deixa de ser usado para cobrar, e "Atualizar cartão" some até você desfazer o cancelamento. É isso que garante que nada seja cobrado no fim do teste. Desfazendo, o cartão volta a valer.',
@@ -1623,7 +1623,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       ...(TRIAL_OFFER_ENABLED
         ? [
             `Gerente de uma Conta que nunca assinou: a tela oferece o teste grátis de ${TRIAL_DAYS} dias. Leia o quadro antes de clicar: hoje você não paga nada; ali estão a data e o valor da primeira cobrança e como cancelar antes. Clique em "Começar teste grátis" e cadastre o cartão no Stripe.`,
-            'Gerente de uma Conta que já assinou e voltou a travar: a tela mostra o plano, o preço e "Assinar agora". Não há teste de novo: ele vale uma vez por Conta.',
+            'Gerente de uma Conta que já assinou e voltou a travar: a tela mostra o plano, o preço e "Assinar agora". Não há teste de novo: a Conta que já assinou não ganha outro.',
             'O teste grátis vale uma vez por CNPJ ou CPF. Se o documento dos dados da nota já teve teste em outra Conta, a tela avisa e mostra "Assinar agora": a cobrança começa no mesmo dia.',
           ]
         : [
@@ -1677,6 +1677,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Todo mês o boleto da mensalidade chega por email no dia da renovação, com 5 dias para pagar. Em Configurações › Assinatura, o quadro "Pagamento por boleto" diz a situação: "Boleto aguardando pagamento", "Boleto vencido, gere um novo", "Boleto não gerado", "Acesso bloqueado por falta de pagamento" ou "Pago". "Ver boleto" mostra o código de novo.',
       'Venceu sem pagar? Clique em "Gerar novo boleto": sai outro, com mais 5 dias, para a mesma mensalidade.',
       'Apareceu "Boleto não gerado"? Leia a mensagem. Se for um dado seu, ela diz qual campo conferir (CPF ou CNPJ, CEP, estado, cidade, endereço, nome ou email): corrija nos dados para a nota fiscal, salve e clique de novo. Se não for, ela diz que o problema não é nos seus dados, e nossa equipe já recebeu o aviso.',
+      'Se o boleto da mensalidade não for gerado no dia da renovação, você recebe um email e um aviso no sino com o vencimento e a data do bloqueio. Abra Configurações › Assinatura, confira os dados para a nota fiscal, salve e clique em "Gerar novo boleto". O prazo até o bloqueio conta do vencimento da mensalidade, com ou sem boleto.',
     ],
     example:
       'A mensalidade vence dia 10 e você não pagou. Dia 11 o quadro mostra "Boleto vencido, gere um novo" e "Faltam 3 dias para o bloqueio". Você clica em "Gerar novo boleto", copia o código, paga no app do banco e o quadro muda para "Pago".',
@@ -1686,6 +1687,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Se o primeiro boleto, o da assinatura, vencer sem pagamento, nada é cobrado. Em até 1 dia útil você pode assinar de novo, com cartão ou outro boleto.',
       'A nota fiscal sai depois que o pagamento é confirmado, como no cartão.',
       'Só o Gerente da Conta vê e paga o boleto. Gestor e Atendente não veem nada disso; se a Conta for bloqueada, eles veem a tela de bloqueio e falam com o Gerente.',
+      'Quer cancelar com uma mensalidade em aberto? Primeiro pague o boleto: com pagamento pendente o botão "Cancelar assinatura" não aparece, e volta quando o pagamento for confirmado.',
     ],
     category: 'tela',
     area: 'Configuração',
@@ -2080,9 +2082,9 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'A lista de "Cobranças" é gravada pelo webhook a cada pagamento, inclusive os de R$ 0 do início do teste grátis. Reembolso feito no painel do Stripe aparece na linha da cobrança sozinho, desde que o webhook receba o evento de reembolso (veja "Conexão").',
       'Os dados para a nota fiscal de cada Conta (CPF ou CNPJ, nome e endereço) ficam com a Conta: o Gerente preenche antes de assinar. Você vê o resumo em Configurações › Assinatura, com a Conta em foco.',
       'Cidade do tomador (regras E0244 e E0245 do governo, desde 07/12/2026): antes de mandar a nota, o sistema confere se a cidade é a do cadastro na Receita. CNPJ: pela consulta da BrasilAPI (ou da Minha Receita), que vale 30 dias; se nenhuma responder, a nota segue. CPF: só segue com a cidade confirmada pelo Gerente. Se não bater, a nota para antes de ir ao governo com o código CIDADE_DIFERENTE; se o governo recusar com E0244 ou E0245, ela também para. Nos dois casos não há tentativa repetida: o Gerente e você recebem o aviso, e a nota sai sozinha quando o Gerente salvar os dados corrigidos. Se a Receita já estiver certa e a consulta pública atrasada (ela é atualizada mais ou menos uma vez por mês), "Emitir de novo" manda a nota sem a nossa conferência.',
-      'Enquanto o ambiente ativo é o de teste, só a Conta de teste é emitida, os emails da nota vão apenas para o endereço de teste, e os clientes não veem a coluna "Nota fiscal": só você. Pagamento de cliente que chega nesse tempo fica na fila, sem nota, e sai quando a produção entrar no ar e a emissão for liberada. Quando o ambiente vira produção, a coluna aparece para o Gerente de cada Conta.',
+      'O ambiente ativo é a produção desde 05/11/2026, e a coluna "Nota fiscal" aparece para o Gerente de cada Conta. Se o ambiente voltar a ser o de teste, só a Conta de teste é emitida, os emails da nota vão apenas para o endereço de teste e os clientes deixam de ver a coluna: só você. Pagamento de cliente que chegar nesse tempo fica na fila, sem nota, e sai quando a produção voltar e a emissão for liberada.',
       'Alertas (sino e email para o Superadmin): nota em erro depois das tentativas, nota parada há mais de 6 horas, certificado vencendo em 30, 15, 7 e 1 dia e nota para "Cancelar à mão". A checagem de todo dia também avisa quando um pagamento de cliente espera nota há mais de 24 horas, em qualquer ambiente; quando um dos dados de Fortaleza muda, com o valor antigo e o novo; e quando ambiente e chave não combinam: produção num lugar e teste no outro, produção com a chave desligada ou chave ligada no teste. O sistema nunca liga a produção sozinho: isso é decisão do dono.',
-      'Leiaute da nota: o governo mudou a estrutura da DPS (Nota Técnica 009) e a produção passa a usar o leiaute novo em 07/12/2026; o ambiente de teste já usa. Se a Receita recusar uma nota por falha no esquema (E1235), ou por falta dos dois campos do Simples que a Release 4 do governo cria em 24/12/2026, o sistema manda a mesma nota de novo, na hora e uma vez só, no outro leiaute, sem risco de nota duplicada. Você recebe o aviso "Nota fiscal saiu no outro leiaute" (a nota saiu, mas a data da troca no sistema está errada ou o leiaute do Simples precisa ser ligado) ou "Nota fiscal recusada no leiaute" (a nota não saiu). O que fazer em cada caso está no runbook da NFS-e.',
+      'Leiaute da nota: o governo mudou a estrutura da DPS (Nota Técnica 009), e a produção usa o leiaute novo desde 07/12/2026, como o ambiente de teste. Se a Receita recusar uma nota por falha no esquema (E1235), ou por falta dos dois campos do Simples que a Release 4 do governo cria em 24/12/2026, o sistema manda a mesma nota de novo, na hora e uma vez só, no outro leiaute, sem risco de nota duplicada. Você recebe o aviso "Nota fiscal saiu no outro leiaute" (a nota saiu, mas a data da troca no sistema está errada ou o leiaute do Simples precisa ser ligado) ou "Nota fiscal recusada no leiaute" (a nota não saiu). O que fazer em cada caso está no runbook da NFS-e.',
       'IBS e CBS: as notas com data de competência a partir de 01/03/2027 levam o grupo de IBS e CBS (é quando o Simples passa a ser obrigado para licença de software). Até lá, a nota sai como hoje. O valor cobrado do cliente não muda: no Simples, o IBS e a CBS entram no próprio DAS.',
       'Reembolso total cancela a nota sozinho até o dia 10 do mês seguinte à emissão. Depois desse prazo a nota fica em "Cancelar à mão": o cancelamento é feito direto no portal da Prefeitura. O Gerente baixa PDF e XML só de nota de produção emitida ou cancelada.',
     ],
@@ -2174,8 +2176,8 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Quando muitos cadastros chegam ao mesmo tempo, a tela pede para tentar mais tarde. Não é problema com os seus dados.',
       'Já tem conta? Não se cadastre de novo: entre pelo login ou use "Esqueci minha senha".',
       'O link do email vale por um acesso. Se ele não abrir, peça outro na própria tela de criar senha.',
-      'Cada cadastro cria uma Conta nova, e o teste grátis é da Conta: vale na primeira assinatura dela.',
-      'As regras do teste estão na cláusula 4.3 dos Termos de Uso: o cartão é cadastrado ao começar, nada é cobrado se você cancelar antes do fim, a mensalidade é cobrada no dia em que o teste termina, e é um teste por Conta.',
+      'Cada cadastro cria uma Conta nova. O teste grátis vale na primeira assinatura dela, se o CNPJ ou CPF dos dados para a nota fiscal ainda não teve teste.',
+      'As regras do teste estão na cláusula 4.3 dos Termos de Uso: o cartão é cadastrado ao começar, nada é cobrado se você cancelar antes do fim, a mensalidade é cobrada no dia em que o teste termina, e é um teste por CNPJ ou CPF.',
       ...(PUBLIC_SIGNUP_ENABLED
         ? []
         : [

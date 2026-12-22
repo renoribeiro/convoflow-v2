@@ -104,7 +104,7 @@ export function describeSubscription(row: SubscriptionRow): SubscriptionView {
         title: 'Atualize o cartão para não perder o acesso',
         description:
           'Não conseguimos cobrar o seu cartão. O sistema continua liberado enquanto o Stripe tenta cobrar de novo, mas, se todas as tentativas falharem, a Conta inteira é bloqueada. ' +
-          `Clique em "Atualizar cartão" e cadastre um cartão válido para as próximas tentativas de cobrança. Não é o Gerente da Conta, ou o botão não abriu? Fale com ${SUPORTE_EMAIL}.`,
+          `Clique em "Atualizar cartão" e cadastre um cartão válido para as próximas tentativas de cobrança. Para cancelar a assinatura, primeiro regularize o pagamento: o botão "Cancelar assinatura" volta quando a cobrança passar. Não é o Gerente da Conta, ou o botão não abriu? Fale com ${SUPORTE_EMAIL}.`,
       },
     };
   }

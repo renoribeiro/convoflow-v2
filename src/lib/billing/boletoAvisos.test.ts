@@ -18,7 +18,7 @@ import {
   type TipoDeAviso,
 } from '../../../supabase/functions/_shared/boleto-avisos';
 
-const TIPOS: TipoDeAviso[] = ['emitido', 'lembrete_2_dias', 'lembrete_no_dia', 'bloqueio'];
+const TIPOS: TipoDeAviso[] = ['emitido', 'lembrete_2_dias', 'lembrete_no_dia', 'nao_gerado', 'bloqueio'];
 
 function aviso(over: Partial<AvisoPendente> = {}): AvisoPendente {
   return {
@@ -104,6 +104,27 @@ describe('texto dos emails', () => {
     expect(text).toContain('gere um novo boleto');
     expect(text).toContain(`${SITE}/dashboard`);
     expect(html).toContain('Entrar no ConvoFlow');
+    expect(html).not.toContain('Abrir o boleto');
+    expect(text).not.toContain('payments.stripe.com');
+  });
+
+  it('não gerado (achado C05): o que aconteceu, o caminho na tela, a data do bloqueio e o link da Assinatura', () => {
+    const semBoleto = aviso({
+      tipo: 'nao_gerado',
+      geracao: 0,
+      boleto_numero: null,
+      boleto_url: null,
+      boleto_pdf: null,
+      boleto_vence_em: null,
+    });
+    const { subject, html, text } = montarEmailDoBoleto(semBoleto);
+    expect(subject).toBe('O boleto da sua mensalidade do ConvoFlow não foi gerado');
+    expect(text).toContain('com vencimento em 18/12/2026, foi lançada, mas o boleto dela não foi gerado');
+    expect(text).toContain('Configurações › Assinatura');
+    expect(text).toContain('"Gerar novo boleto"');
+    expect(text).toContain('continua funcionando até 21/12/2026');
+    expect(text).toContain(`${SITE}/dashboard/settings?tab=subscription`);
+    expect(html).toContain('Abrir Assinatura');
     expect(html).not.toContain('Abrir o boleto');
     expect(text).not.toContain('payments.stripe.com');
   });

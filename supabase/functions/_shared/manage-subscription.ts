@@ -140,8 +140,12 @@ export const MSG = {
   semAssinatura: 'Esta Conta não tem assinatura para cancelar.',
   assinaturaDeOutra: 'Esta assinatura não pertence à sua Conta. Fale com o suporte.',
   jaEncerrada: 'Esta assinatura já foi encerrada.',
+  // Com cobrança em atraso, primeiro paga, depois cancela (decisão de
+  // 2026-12-22, Termos 4.5 da versão nova). A frase segue a forma de pagamento.
   pagamentoPendente:
-    'A última cobrança não passou no cartão. Atualize o cartão para continuar, ou, se não quiser continuar, fale com o suporte para encerrar.',
+    'A última cobrança não passou no cartão. Para cancelar, primeiro regularize o pagamento: clique em "Atualizar cartão" e cadastre um cartão válido. Quando a cobrança passar, o botão "Cancelar assinatura" volta.',
+  pagamentoPendenteBoleto:
+    'A mensalidade por boleto está em aberto. Para cancelar, primeiro pague o boleto, no quadro "Pagamento por boleto" desta tela; se ele venceu, clique em "Gerar novo boleto". Quando o pagamento for confirmado, o botão "Cancelar assinatura" volta.',
   naoAgendado: 'Não há cancelamento agendado para desfazer.',
   tardeDemais: 'O cancelamento já está para acontecer e não dá mais para desfazer por aqui. Fale com o suporte.',
   cartaoBloqueadoNoTeste:
@@ -263,7 +267,11 @@ async function agendar(deps: ManageDeps): Promise<ManageResult> {
   const { sub, stripe, caller } = c;
 
   if (['canceled', 'incomplete_expired'].includes(sub.status)) return erro(409, MSG.jaEncerrada, 'ended');
-  if (sub.status === 'past_due' || sub.status === 'unpaid') return erro(409, MSG.pagamentoPendente, 'past_due');
+  if (sub.status === 'past_due' || sub.status === 'unpaid') {
+    // A mesma marca do boleto que _shared/boleto.ts lê (metadata.forma).
+    const porBoleto = sub.metadata?.forma === 'boleto';
+    return erro(409, porBoleto ? MSG.pagamentoPendenteBoleto : MSG.pagamentoPendente, 'past_due');
+  }
   if (!['trialing', 'active'].includes(sub.status)) return erro(409, MSG.jaEncerrada, 'ended');
 
   // Já agendado: nada a fazer (clique duplo, aba aberta em dois lugares). É

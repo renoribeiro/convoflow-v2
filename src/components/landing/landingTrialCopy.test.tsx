@@ -107,9 +107,11 @@ describe('página de vendas com o cadastro e o teste ligados', () => {
     expect(teste).toHaveTextContent('em até 7 dias da primeira cobrança');
 
     fireEvent.click(screen.getByText('Posso cancelar a qualquer momento?'));
-    expect(screen.getByText(/O Gerente da Conta cancela sozinho/)).toHaveTextContent(
-      'até o fim do teste grátis ou do ciclo já pago',
-    );
+    const cancelar = screen.getByText(/Gerente da Conta cancela sozinho/);
+    expect(cancelar).toHaveTextContent('até o fim do teste grátis ou do ciclo já pago');
+    // A exceção da regra (Termos 4.5): com cobrança em atraso, primeiro paga.
+    expect(cancelar).toHaveTextContent('Com a mensalidade em dia');
+    expect(cancelar).toHaveTextContent('Com uma cobrança em atraso, primeiro é preciso pagá-la');
   });
 });
 

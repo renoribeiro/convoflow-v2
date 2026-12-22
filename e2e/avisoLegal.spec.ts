@@ -3,8 +3,10 @@ import { installSupabaseMock, type MockRole } from './support/supabaseMock';
 
 /**
  * A faixa do aviso dos Termos (2026-12-10), no navegador: Gerente e Gestor
- * veem no alto do sistema, no computador e no celular; Atendente e superadmin
- * não; fechar grava e a faixa não volta. Backend falso: nada chega ao Supabase.
+ * veem no alto do sistema, no computador e no celular; Atendente não (o banco
+ * filtra pelo público de cada aviso, avisos_legais.cargos, e o de 10/12 é só de
+ * Gerente e Gestor) e superadmin nem pergunta; fechar grava e a faixa não
+ * volta. Os links abrem a versão anunciada. Backend falso: nada chega ao Supabase.
  *
  *   npx playwright test e2e/avisoLegal.spec.ts
  */
@@ -27,7 +29,10 @@ async function abrir(context: BrowserContext, papel: MockRole, fechados: string[
       : route.fulfill({
           status: 200,
           headers: cabecalhos,
-          body: JSON.stringify(fechados.length ? [] : [{ chave: 'termos-2026-12-10', vale_desde: '2027-01-09' }]),
+          // O banco de verdade só devolve o aviso a quem está no público dele.
+          body: JSON.stringify(
+            fechados.length || papel === 'atendente' ? [] : [{ chave: 'termos-2026-12-10', vale_desde: '2027-01-09' }],
+          ),
         }));
   await context.route('**/rest/v1/rpc/fechar_aviso_legal', (route) => {
     if (route.request().method() !== 'OPTIONS') fechados.push(route.request().postDataJSON().p_aviso);
@@ -49,6 +54,10 @@ for (const largura of [1280, 375]) {
       const faixa = page.getByRole('region', { name: /Aviso sobre os Termos/ });
       await expect(faixa).toBeVisible();
       await expect(faixa).toContainText('passam a valer em 09/01/2027.');
+      await expect(faixa.getByRole('link', { name: 'Ler os Termos de Uso' })).toHaveAttribute(
+        'href',
+        '/terms-of-service?versao=2026-12-10',
+      );
 
       // Fica no alto da tela e não cria rolagem de lado.
       expect((await faixa.boundingBox())!.y).toBeLessThan(5);

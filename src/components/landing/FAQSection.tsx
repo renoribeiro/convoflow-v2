@@ -37,7 +37,11 @@ export const FAQSection = () => {
     },
     {
       question: 'Meus dados ficam seguros?',
-      answer: 'Sim. Seus dados ficam em servidores no Brasil, com criptografia em trânsito e em repouso, e seguimos a LGPD. Eles só são compartilhados com quem precisa deles para o serviço funcionar (a Meta, que entrega as mensagens do WhatsApp, o processador de pagamento, o envio de email e a verificação contra robôs do cadastro), como descreve nossa Política de Privacidade.'
+      // Conferido no código e na infraestrutura em 2026-12-22 (achado C08 do
+      // checkup): o banco fica em São Paulo; IA, pagamento, email e hospedagem
+      // podem tratar dados fora do Brasil. Mudou um fornecedor? Mude aqui e na
+      // Política de Privacidade.
+      answer: 'Sim. O banco de dados do ConvoFlow fica no Brasil, em São Paulo, com criptografia em trânsito e em repouso, e seguimos a LGPD. Para o serviço funcionar, alguns dados passam por outras empresas, e algumas delas ficam fora do Brasil: a Meta, que entrega as mensagens do WhatsApp e do Instagram; o servidor da conexão não oficial, quando você usa uma; o Stripe, que processa os pagamentos; o serviço de envio de email; a empresa que hospeda o site; a Cloudflare, que verifica robôs no cadastro; as consultas públicas de CEP e de CNPJ; o sistema nacional da nota fiscal; e, só para quem liga o Agente de IA, o fornecedor de inteligência artificial. A Política de Privacidade descreve o tratamento dos dados.'
     },
     {
       question: 'Como funciona o suporte técnico?',
@@ -53,7 +57,7 @@ export const FAQSection = () => {
       : []),
     {
       question: 'Posso cancelar a qualquer momento?',
-      answer: `Sim, não há fidelidade. O Gerente da Conta cancela sozinho, sem falar com ninguém: é o botão "Cancelar assinatura", em Configurações › Assinatura. Antes de confirmar, a tela mostra até que dia o acesso continua. Ele permanece ativo até o fim ${comTeste ? 'do teste grátis ou ' : ''}do ciclo já pago.`
+      answer: `Sim, não há fidelidade. Com a mensalidade em dia, o Gerente da Conta cancela sozinho, sem falar com ninguém: é o botão "Cancelar assinatura", em Configurações › Assinatura. Antes de confirmar, a tela mostra até que dia o acesso continua. Ele permanece ativo até o fim ${comTeste ? 'do teste grátis ou ' : ''}do ciclo já pago. Com uma cobrança em atraso, primeiro é preciso pagá-la: atualize o cartão ou pague o boleto, e o botão volta.`
     }
   ];
 

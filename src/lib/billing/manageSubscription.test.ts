@@ -360,6 +360,22 @@ describe('cancelar depois da primeira cobrança: vai até o fim do período pago
     expect(updatesDaAssinatura()).toEqual([]);
   });
 
+  it('pagamento pendente no cartão: a mensagem manda atualizar o cartão', async () => {
+    sub = { ...sub, status: 'past_due' };
+    const r = await manageSubscription('schedule_cancel', deps());
+    expect(r.body.error).toBe(MSG.pagamentoPendente);
+    expect(r.body.error).toContain('"Atualizar cartão"');
+  });
+
+  it('pagamento pendente no boleto: a mensagem manda pagar o boleto, não atualizar cartão', async () => {
+    sub = { ...sub, status: 'past_due', metadata: { ...(sub.metadata ?? {}), forma: 'boleto' } };
+    const r = await manageSubscription('schedule_cancel', deps());
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe(MSG.pagamentoPendenteBoleto);
+    expect(r.body.error).toContain('"Gerar novo boleto"');
+    expect(r.body.error).not.toContain('cartão');
+  });
+
   it('assinatura já encerrada: nada a cancelar', async () => {
     sub = { ...sub, status: 'canceled' };
     expect((await manageSubscription('schedule_cancel', deps())).status).toBe(409);

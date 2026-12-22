@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { corpoDaEdgeFunction } from '@/lib/edgeFunctionError';
-import { PRIVACY_VERSION, TERMS_VERSION } from '@/lib/legal/versions';
+import { VERSOES_DA_POLITICA, VERSOES_DOS_TERMOS, diaEmBrasilia, versaoEmVigor } from '@/lib/legal/versions';
 import type { PublicSignupData } from '@/lib/validations/publicSignup';
 
 export type SignupSubmitResult =
@@ -42,8 +42,10 @@ export async function enviarCadastroPublico(
       companyName: dados.companyName,
       phone: dados.phone,
       acceptedTerms: dados.acceptedTerms,
-      termsVersion: TERMS_VERSION,
-      privacyVersion: PRIVACY_VERSION,
+      // A versão EM VIGOR hoje (Brasília): é a que as páginas abrem sem escolha
+      // e a única que o servidor aceita (src/lib/legal/versions.ts).
+      termsVersion: versaoEmVigor(VERSOES_DOS_TERMOS, diaEmBrasilia(new Date())).versao,
+      privacyVersion: versaoEmVigor(VERSOES_DA_POLITICA, diaEmBrasilia(new Date())).versao,
       turnstileToken,
     },
   });

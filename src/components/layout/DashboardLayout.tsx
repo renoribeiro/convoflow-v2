@@ -100,7 +100,7 @@ export const DashboardLayout = () => {
           sidebarOpen ? 'lg:ml-60' : 'lg:ml-14',
         )}
       >
-        {/* Termos e Política mudaram (Gerente e Gestor). Fora do topo preso de
+        {/* Termos e Política mudaram (os cargos de cada aviso). Fora do topo preso de
             propósito: rola com a página e não rouba a altura do celular. */}
         <AvisoDosTermos />
 

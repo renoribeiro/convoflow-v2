@@ -117,7 +117,7 @@ export const PricingSection = () => {
                 </p>
               ) : null}
               <p className="text-sm text-muted-foreground px-4 sm:px-0">
-                Cancele quando quiser
+                Cancele quando quiser, com a mensalidade em dia
               </p>
             </div>
 
