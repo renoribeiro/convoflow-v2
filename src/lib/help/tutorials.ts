@@ -1119,7 +1119,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
         title: 'Clique em "Cancelar assinatura" e leia o aviso',
         body:
           'O aviso diz a data exata até a qual o sistema continua liberado. No teste grátis, nada é cobrado. Depois da primeira cobrança, você usa até o fim do período já pago, sem nova cobrança e sem reembolso dos dias que faltam.',
-        note: 'Com pagamento pendente o botão não aparece: primeiro pague a cobrança em atraso (atualize o cartão ou pague o boleto), e ele volta quando o pagamento for confirmado. Quer desistir da contratação com o dinheiro de volta? O botão não faz isso: dentro do prazo de arrependimento dos Termos de Uso (cláusula 4.4), escreva para contato@convoflow.com.br.',
+        note: 'Com pagamento pendente o botão não aparece: pague a cobrança em atraso (atualize o cartão ou pague o boleto), e ele volta quando o pagamento for confirmado, ou peça o cancelamento pelo email contato@convoflow.com.br; a mensalidade que já venceu continua devida. Quer desistir da contratação com o dinheiro de volta? O botão não faz isso: dentro do prazo de arrependimento dos Termos de Uso (cláusula 4.4), escreva para contato@convoflow.com.br.',
       },
       {
         title: 'Confirme no botão vermelho do aviso',

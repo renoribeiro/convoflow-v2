@@ -109,9 +109,11 @@ describe('página de vendas com o cadastro e o teste ligados', () => {
     fireEvent.click(screen.getByText('Posso cancelar a qualquer momento?'));
     const cancelar = screen.getByText(/Gerente da Conta cancela sozinho/);
     expect(cancelar).toHaveTextContent('até o fim do teste grátis ou do ciclo já pago');
-    // A exceção da regra (Termos 4.5): com cobrança em atraso, primeiro paga.
+    // A exceção do botão (Termos 4.5) e a saída por email: nada novo é cobrado, o vencido continua devido.
     expect(cancelar).toHaveTextContent('Com a mensalidade em dia');
-    expect(cancelar).toHaveTextContent('Com uma cobrança em atraso, primeiro é preciso pagá-la');
+    expect(cancelar).toHaveTextContent('Quando uma mensalidade fica em atraso, o botão deixa de aparecer');
+    expect(cancelar).toHaveTextContent('peça o cancelamento pelo email contato@convoflow.com.br');
+    expect(cancelar).toHaveTextContent('nenhuma mensalidade nova é cobrada a partir do pedido, e a que já venceu continua devida');
   });
 });
 

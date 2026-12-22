@@ -220,7 +220,7 @@ export const SubscriptionSettings = () => {
         ...situacaoCartao,
         description:
           conta.subscription_status === 'past_due'
-            ? 'A mensalidade por boleto está em aberto. Para cancelar a assinatura, primeiro pague o boleto: o botão "Cancelar assinatura" volta quando o pagamento for confirmado.'
+            ? 'O boleto da mensalidade venceu sem pagamento. Para cancelar a assinatura, pague o boleto (o botão "Cancelar assinatura" volta quando o pagamento for confirmado) ou peça o cancelamento pelo email contato@convoflow.com.br: a partir do pedido, nenhuma mensalidade nova é cobrada, e a que venceu continua devida.'
             : 'Sua assinatura está ativa, paga por boleto.',
         alert: conta.subscription_status === 'past_due' ? null : situacaoCartao.alert,
       }

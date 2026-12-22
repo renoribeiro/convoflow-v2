@@ -57,7 +57,7 @@ export const FAQSection = () => {
       : []),
     {
       question: 'Posso cancelar a qualquer momento?',
-      answer: `Sim, não há fidelidade. Com a mensalidade em dia, o Gerente da Conta cancela sozinho, sem falar com ninguém: é o botão "Cancelar assinatura", em Configurações › Assinatura. Antes de confirmar, a tela mostra até que dia o acesso continua. Ele permanece ativo até o fim ${comTeste ? 'do teste grátis ou ' : ''}do ciclo já pago. Com uma cobrança em atraso, primeiro é preciso pagá-la: atualize o cartão ou pague o boleto, e o botão volta.`
+      answer: `Sim, não há fidelidade. Com a mensalidade em dia, o Gerente da Conta cancela sozinho, sem falar com ninguém: é o botão "Cancelar assinatura", em Configurações › Assinatura. Antes de confirmar, a tela mostra até que dia o acesso continua. Ele permanece ativo até o fim ${comTeste ? 'do teste grátis ou ' : ''}do ciclo já pago. Quando uma mensalidade fica em atraso, o botão deixa de aparecer: pague a mensalidade (atualize o cartão ou pague o boleto) e ele volta, ou peça o cancelamento pelo email contato@convoflow.com.br. Pelo email, nenhuma mensalidade nova é cobrada a partir do pedido, e a que já venceu continua devida.`
     }
   ];
 

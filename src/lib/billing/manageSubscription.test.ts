@@ -365,6 +365,8 @@ describe('cancelar depois da primeira cobrança: vai até o fim do período pago
     const r = await manageSubscription('schedule_cancel', deps());
     expect(r.body.error).toBe(MSG.pagamentoPendente);
     expect(r.body.error).toContain('"Atualizar cartão"');
+    expect(r.body.error).toContain('contato@convoflow.com.br');
+    expect(r.body.error).toContain('a que está em atraso continua devida');
   });
 
   it('pagamento pendente no boleto: a mensagem manda pagar o boleto, não atualizar cartão', async () => {
@@ -374,6 +376,8 @@ describe('cancelar depois da primeira cobrança: vai até o fim do período pago
     expect(r.body.error).toBe(MSG.pagamentoPendenteBoleto);
     expect(r.body.error).toContain('"Gerar novo boleto"');
     expect(r.body.error).not.toContain('cartão');
+    expect(r.body.error).toContain('contato@convoflow.com.br');
+    expect(r.body.error).toContain('a que venceu continua devida');
   });
 
   it('assinatura já encerrada: nada a cancelar', async () => {

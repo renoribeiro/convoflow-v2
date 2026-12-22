@@ -143,9 +143,9 @@ export const MSG = {
   // Com cobrança em atraso, primeiro paga, depois cancela (decisão de
   // 2026-12-22, Termos 4.5 da versão nova). A frase segue a forma de pagamento.
   pagamentoPendente:
-    'A última cobrança não passou no cartão. Para cancelar, primeiro regularize o pagamento: clique em "Atualizar cartão" e cadastre um cartão válido. Quando a cobrança passar, o botão "Cancelar assinatura" volta.',
+    'A última cobrança não passou no cartão. Para cancelar, você tem dois caminhos: clique em "Atualizar cartão" e cadastre um cartão válido (quando a cobrança passar, o botão "Cancelar assinatura" volta), ou peça o cancelamento pelo email contato@convoflow.com.br. Pelo email, nenhuma mensalidade nova é cobrada a partir do pedido, e a que está em atraso continua devida.',
   pagamentoPendenteBoleto:
-    'A mensalidade por boleto está em aberto. Para cancelar, primeiro pague o boleto, no quadro "Pagamento por boleto" desta tela; se ele venceu, clique em "Gerar novo boleto". Quando o pagamento for confirmado, o botão "Cancelar assinatura" volta.',
+    'O boleto da mensalidade venceu sem pagamento. Para cancelar, você tem dois caminhos: pague o boleto, no quadro "Pagamento por boleto" desta tela (se ele venceu, clique em "Gerar novo boleto"), e o botão "Cancelar assinatura" volta quando o pagamento for confirmado; ou peça o cancelamento pelo email contato@convoflow.com.br. Pelo email, nenhuma mensalidade nova é cobrada a partir do pedido, e a que venceu continua devida.',
   naoAgendado: 'Não há cancelamento agendado para desfazer.',
   tardeDemais: 'O cancelamento já está para acontecer e não dá mais para desfazer por aqui. Fale com o suporte.',
   cartaoBloqueadoNoTeste:
