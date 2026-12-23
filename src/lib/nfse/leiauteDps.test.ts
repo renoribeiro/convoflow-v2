@@ -2,13 +2,16 @@
 // @ts-nocheck: testa o JavaScript da função da Vercel (api/, sem declarações de tipo) e usa o
 // node-forge, que não publica tipos. O comportamento é o que estes testes conferem.
 /**
- * Os dois leiautes da DPS (NT 009, virada da produção em 07/12/2026):
+ * Os leiautes da DPS (NT 009):
  *   - cada leiaute passa no XSD OFICIAL dele (cópias em __fixtures__/xsd) e
  *     não passa no outro, com e sem assinatura;
- *   - a escolha: homologação sempre nt009; produção v101 até a virada e nt009
- *     dali em diante (horário de Brasília);
- *   - na recusa por esquema (E1235), UMA tentativa no outro leiaute, com o
- *     mesmo Id de DPS, e nunca mais que isso;
+ *   - a escolha: homologação sempre nt009; produção v101, porque ela chama o
+ *     endereço antigo, que só aceita o leiaute 1.01 (desde 2026-12-23; a NT
+ *     009 roda nos endereços v2, com versao 1.02);
+ *   - na recusa por esquema (E1235), no máximo UMA tentativa no outro leiaute,
+ *     com o mesmo Id de DPS; na produção, só para o v101, e o v101 recusado
+ *     não troca;
+ *   - com a chave do Simples desligada, nunca o nt009sn, em data nenhuma;
  *   - do webhook do Stripe repetido até a Sefin: uma cobrança, uma nota.
  * A Sefin falsa daqui valida cada DPS contra o XSD de verdade. Certificado,
  * CNPJ, CPF e ids inventados.
@@ -21,6 +24,7 @@ import forge from 'node-forge';
 import { validateXML } from 'xmllint-wasm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  AMBIENTES,
   IBSCBS,
   LEIAUTES,
   LEIAUTE_DO_SIMPLES_LIGADO,
@@ -93,8 +97,15 @@ async function errosDeEsquema(xml: string, pacote: Pacote): Promise<string[]> {
 // -----------------------------------------------------------------------------
 
 const CNPJ = '11222333000181';
-const ANTES = new Date('2026-12-06T23:59:00-03:00'); // último minuto do leiaute v101 em produção
-const DEPOIS = new Date('2026-12-07T00:00:00-03:00'); // primeiro minuto do nt009 em produção
+const ANTES = new Date('2026-12-06T23:59:00-03:00'); // véspera da antiga virada de 07/12
+const DEPOIS = new Date('2026-12-07T00:00:00-03:00'); // a antiga virada (a produção continua no v101)
+/** Os dias que importam, em Brasília: hoje, a Release 4, a virada do ano e o grupo IBSCBS. */
+const DIAS = [
+  ['23/12/2026', new Date('2026-12-23T12:00:00-03:00')],
+  ['24/12/2026 00:00', new Date('2026-12-24T00:00:00-03:00')],
+  ['01/01/2027 00:00', new Date('2027-01-01T00:00:00-03:00')],
+  ['01/03/2027 00:00', new Date('2027-03-01T00:00:00-03:00')],
+] as const;
 const TOMADOR = {
   tipo: 'cpf',
   documento: '111.444.777-35',
@@ -213,46 +224,115 @@ describe('cada leiaute passa no XSD oficial dele', () => {
 });
 
 describe('a escolha do leiaute pela data', () => {
-  it('a virada da produção é 07/12/2026 00:00 em Brasília, numa constante só', () => {
-    expect(VIRADA_DO_LEIAUTE_EM_PRODUCAO).toBe('2026-12-07T00:00:00-03:00');
-    expect(new Date(VIRADA_DO_LEIAUTE_EM_PRODUCAO).toISOString()).toBe('2026-12-07T03:00:00.000Z');
+  it('a produção chama o endereço antigo, que só aceita o v101: a virada fica numa data distante', () => {
+    expect(AMBIENTES.producao.sefin).toBe('https://sefin.nfse.gov.br/SefinNacional');
+    expect(AMBIENTES.producao.adn).toBe('https://adn.nfse.gov.br');
+    expect(AMBIENTES.producao.leiauteAceito).toBe('v101');
+    expect(AMBIENTES.restrita.leiauteAceito).toBeNull();
+    expect(VIRADA_DO_LEIAUTE_EM_PRODUCAO).toBe('2099-12-31T00:00:00-03:00');
   });
 
-  it('produção: v101 até 06/12 23:59:59 de Brasília, nt009 a partir de 07/12 00:00', () => {
+  it('produção: v101 antes e depois da antiga virada de 07/12, e em 2027', () => {
     expect(leiauteDoMomento('producao', new Date('2026-12-02T12:00:00-03:00'))).toBe('v101');
-    expect(leiauteDoMomento('producao', new Date('2026-12-07T02:59:59.999Z'))).toBe('v101');
-    expect(leiauteDoMomento('producao', new Date('2026-12-07T03:00:00.000Z'))).toBe('nt009');
-    expect(leiauteDoMomento('producao', new Date('2027-03-01T12:00:00Z'))).toBe('nt009');
+    expect(leiauteDoMomento('producao', ANTES)).toBe('v101');
+    expect(leiauteDoMomento('producao', DEPOIS)).toBe('v101');
+    expect(leiauteDoMomento('producao', new Date('2026-12-08T20:00:00-03:00'))).toBe('v101');
+    expect(leiauteDoMomento('producao', new Date('2027-12-31T23:59:59-03:00'))).toBe('v101');
   });
 
-  it('homologação: nt009 sempre, antes e depois da virada', () => {
+  it('homologação: nt009 sempre', () => {
     expect(leiauteDoMomento('restrita', new Date('2026-10-16T12:00:00Z'))).toBe('nt009');
     expect(leiauteDoMomento('restrita', ANTES)).toBe('nt009');
     expect(leiauteDoMomento('restrita', DEPOIS)).toBe('nt009');
   });
 
-  it('sem leiaute no pedido, a DPS sai no leiaute do momento e passa no XSD que vale naquele momento', async () => {
+  it('sem leiaute no pedido, a DPS sai no leiaute do momento e passa no XSD do endereço', async () => {
     const montar = (ambiente: string, agora: Date) =>
       montarDps(validarPedidoEmissao(PEDIDO), { ambiente, cnpjPrestador: CNPJ, agora });
     expect(montar('producao', ANTES).leiaute).toBe('v101');
-    expect(montar('producao', DEPOIS).leiaute).toBe('nt009');
+    expect(montar('producao', DEPOIS).leiaute).toBe('v101');
     expect(montar('restrita', ANTES).leiaute).toBe('nt009');
     expect(await errosDeEsquema(montar('producao', ANTES).xml, 'producao-20260209')).toEqual([]);
-    expect(await errosDeEsquema(montar('producao', DEPOIS).xml, 'restrita-20261124')).toEqual([]);
+    expect(await errosDeEsquema(montar('producao', DEPOIS).xml, 'producao-20260209')).toEqual([]);
     expect(await errosDeEsquema(montar('restrita', ANTES).xml, 'restrita-20261124')).toEqual([]);
   });
 
-  it('outroLeiaute troca um pelo outro', () => {
-    expect(outroLeiaute('v101')).toBe('nt009');
-    expect(outroLeiaute('nt009')).toBe('v101');
+  it('outroLeiaute na homologação troca um pelo outro', () => {
+    expect(outroLeiaute('v101', { ambiente: 'restrita' })).toBe('nt009');
+    expect(outroLeiaute('nt009', { ambiente: 'restrita' })).toBe('v101');
   });
 
-  it('com a chave do Simples desligada (hoje), a data de 24/12 não muda nada', () => {
-    expect(LEIAUTE_DO_SIMPLES_LIGADO).toBe(false);
-    expect(leiauteDoMomento('producao', new Date('2026-12-24T00:00:00-03:00'))).toBe('nt009');
-    expect(leiauteDoMomento('producao', new Date('2027-03-01T12:00:00-03:00'))).toBe('nt009');
-    expect(leiauteDoMomento('restrita', new Date('2026-12-24T00:00:00-03:00'))).toBe('nt009');
+  it('outroLeiaute na produção: sempre o v101, e do v101 não há para onde ir (nos dois motivos)', () => {
+    for (const motivo of ['esquema', 'simples']) {
+      expect(outroLeiaute('v101', { ambiente: 'producao', motivo })).toBeNull();
+      expect(outroLeiaute('nt009', { ambiente: 'producao', motivo })).toBe('v101');
+      expect(outroLeiaute('nt009sn', { ambiente: 'producao', motivo })).toBe('v101');
+      // Nem com a chave do Simples ligada: o endereço antigo não aceita outro.
+      expect(outroLeiaute('v101', { ambiente: 'producao', motivo, simplesLigado: true })).toBeNull();
+    }
   });
+
+  it('com a chave do Simples desligada (hoje), as datas de 24/12, 01/01 e 01/03 não mudam o leiaute', () => {
+    expect(LEIAUTE_DO_SIMPLES_LIGADO).toBe(false);
+    for (const [, agora] of DIAS) {
+      expect(leiauteDoMomento('producao', agora)).toBe('v101');
+      expect(leiauteDoMomento('restrita', agora)).toBe('nt009');
+    }
+  });
+});
+
+// -----------------------------------------------------------------------------
+// O endereço antigo da produção nos dias que importam (sem falar com o governo)
+// -----------------------------------------------------------------------------
+
+describe('produção no endereço antigo: 23/12, 24/12 00:00, 01/01/2027 e 01/03/2027', () => {
+  it('guarda: enquanto a produção chama o endereço antigo, nenhuma constante manda outro leiaute', () => {
+    // Se este teste falhar, alguém ligou o Simples, trouxe a virada para perto ou
+    // trocou o endereço: os três só mudam juntos, na migração para o v2 (runbook).
+    expect(AMBIENTES.producao.sefin.includes('/v2')).toBe(false);
+    expect(LEIAUTE_DO_SIMPLES_LIGADO).toBe(false);
+    expect(Date.parse(VIRADA_DO_LEIAUTE_EM_PRODUCAO)).toBeGreaterThan(Date.parse('2099-01-01T00:00:00Z'));
+  });
+
+  for (const [nome, agora] of DIAS) {
+    it(`${nome}: a produção manda o v101, sem o grupo IBSCBS e sem os campos do Simples, e a DPS passa no XSD 1.01`, async () => {
+      const dia = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Fortaleza' });
+      const competencia = dia(agora);
+      // A emissão vai meio minuto para trás (relógio adiantado) e a competência
+      // nunca passa da emissão (E0015): à 0h a competência é a do dia anterior.
+      const dCompet = dia(new Date(agora.getTime() - 30_000));
+      const r = montarDps(validarPedidoEmissao({ ...PEDIDO, competencia }), { ambiente: 'producao', cnpjPrestador: CNPJ, agora });
+      expect(r.leiaute).toBe('v101');
+      expect(r.ibscbs).toBe(false);
+      expect(r.xml).toContain(`<dCompet>${dCompet}</dCompet>`);
+      for (const campo of ['IBSCBS', 'finNFSe', 'indDest', 'regApIBSCBSSN', 'cAtvSN']) expect(r.xml).not.toContain(`<${campo}>`);
+      expect(r.xml).toContain('versao="1.01"');
+      expect(await errosDeEsquema(assinada(r.xml, r.idDps), 'producao-20260209')).toEqual([]);
+    });
+
+    it(`${nome}: a Sefin do endereço antigo aceita na primeira tentativa (um POST, sem troca)`, async () => {
+      const sefin = sefinFalsa({ esquema: 'producao-20260209' });
+      const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'producao', agora));
+      expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'v101' });
+      expect(r.trocaDeLeiaute).toBeUndefined();
+      expect(sefin.posts.map((p) => p.leiaute)).toEqual(['v101']);
+    });
+
+    it(`${nome}: o v101 recusado por esquema não troca (nenhum outro leiaute passa no endereço antigo)`, async () => {
+      const sefin = sefinFalsa({ esquema: 'restrita-20261124' });
+      const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'producao', agora));
+      expect(r).toMatchObject({ resultado: 'rejeitada', leiaute: 'v101', erros: [{ codigo: 'E1235' }] });
+      expect(r.trocaDeLeiaute).toBeUndefined();
+      expect(sefin.posts.map((p) => p.leiaute)).toEqual(['v101']);
+    });
+
+    it(`${nome}: a homologação nunca vai ao nt009sn com a chave desligada (nt009 recusado → v101)`, async () => {
+      const sefin = sefinFalsa({ esquema: 'producao-20260209' });
+      const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'restrita', agora));
+      expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'v101', trocaDeLeiaute: { recusado: 'nt009', motivo: 'esquema' } });
+      expect(sefin.posts.map((p) => p.leiaute)).toEqual(['nt009', 'v101']);
+    });
+  }
 });
 
 // -----------------------------------------------------------------------------
@@ -305,8 +385,8 @@ function depsDa(sefin: ReturnType<typeof sefinFalsa>, ambiente: 'producao' | 're
   return { ambiente, cert, http: sefin.http, agora: () => agora };
 }
 
-describe('recusa por esquema: uma tentativa no outro leiaute, e só uma', () => {
-  it('produção antes da virada, Sefin ainda no XSD de hoje: um POST, v101, sem troca', async () => {
+describe('recusa por esquema: no máximo uma tentativa no outro leiaute', () => {
+  it('produção, endereço antigo no XSD 1.01: um POST, v101, sem troca', async () => {
     const sefin = sefinFalsa({ esquema: 'producao-20260209' });
     const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'producao', ANTES));
     expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'v101' });
@@ -314,41 +394,46 @@ describe('recusa por esquema: uma tentativa no outro leiaute, e só uma', () => 
     expect(sefin.posts).toEqual([{ idDps: idDaDps(CNPJ, 42), leiaute: 'v101' }]);
   });
 
-  it('produção depois da virada, Sefin no XSD novo: um POST, nt009, sem troca', async () => {
-    const sefin = sefinFalsa({ esquema: 'restrita-20261124' });
-    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'producao', DEPOIS));
-    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'nt009' });
-    expect(sefin.posts.map((p) => p.leiaute)).toEqual(['nt009']);
+  it('produção: o v101 recusado (nem o antigo nem o v2 aceitam o nt009) fica num POST só, sem gastar a troca', async () => {
+    for (const esquema of ['restrita-20261124', 'nenhum'] as const) {
+      const sefin = sefinFalsa({ esquema });
+      const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'producao', DEPOIS));
+      expect(r).toMatchObject({ resultado: 'rejeitada', leiaute: 'v101', erros: [{ codigo: 'E1235' }] });
+      expect(r.trocaDeLeiaute).toBeUndefined();
+      expect(sefin.posts.map((p) => p.leiaute)).toEqual(['v101']);
+    }
   });
 
-  it('o governo antecipou a data: v101 leva E1235, nt009 sai na hora, com o MESMO Id de DPS', async () => {
-    const sefin = sefinFalsa({ esquema: 'restrita-20261124' });
-    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'producao', ANTES));
-    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'nt009', trocaDeLeiaute: { recusado: 'v101', erros: [{ codigo: 'E1235' }] } });
-    expect(sefin.posts).toEqual([
+  it('produção: outro leiaute primeiro (constante mudada por engano) leva E1235 e o v101 sai na hora, com o MESMO Id de DPS', async () => {
+    for (const leiaute of ['nt009', 'nt009sn']) {
+      const sefin = sefinFalsa({ esquema: 'producao-20260209' });
+      const r = await executarAcao({ acao: 'emitir', ...PEDIDO, leiaute }, depsDa(sefin, 'producao', DEPOIS));
+      expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'v101', trocaDeLeiaute: { recusado: leiaute, erros: [{ codigo: 'E1235' }], motivo: 'esquema' } });
+      expect(sefin.posts).toEqual([
+        { idDps: idDaDps(CNPJ, 42), leiaute },
+        { idDps: idDaDps(CNPJ, 42), leiaute: 'v101' },
+      ]);
+      expect(sefin.notas.size).toBe(1);
+    }
+  });
+
+  it('a homologação troca nos dois sentidos (nt009 ↔ v101), com o MESMO Id de DPS', async () => {
+    const paraV101 = sefinFalsa({ esquema: 'producao-20260209' });
+    const r1 = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(paraV101, 'restrita', ANTES));
+    expect(r1).toMatchObject({ resultado: 'emitida', leiaute: 'v101', trocaDeLeiaute: { recusado: 'nt009' } });
+    const paraNt009 = sefinFalsa({ esquema: 'restrita-20261124' });
+    const r2 = await executarAcao({ acao: 'emitir', ...PEDIDO, leiaute: 'v101' }, depsDa(paraNt009, 'restrita', ANTES));
+    expect(r2).toMatchObject({ resultado: 'emitida', leiaute: 'nt009', trocaDeLeiaute: { recusado: 'v101' } });
+    expect(paraNt009.posts).toEqual([
       { idDps: idDaDps(CNPJ, 42), leiaute: 'v101' },
       { idDps: idDaDps(CNPJ, 42), leiaute: 'nt009' },
     ]);
-    expect(sefin.notas.size).toBe(1);
   });
 
-  it('o governo adiou a data: nt009 leva E1235, v101 sai na hora', async () => {
-    const sefin = sefinFalsa({ esquema: 'producao-20260209' });
-    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'producao', DEPOIS));
-    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'v101', trocaDeLeiaute: { recusado: 'nt009' } });
-    expect(sefin.posts.map((p) => p.leiaute)).toEqual(['nt009', 'v101']);
-  });
-
-  it('a homologação também troca (nt009 recusado, v101 aceito)', async () => {
-    const sefin = sefinFalsa({ esquema: 'producao-20260209' });
-    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'restrita', ANTES));
-    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'v101', trocaDeLeiaute: { recusado: 'nt009' } });
-  });
-
-  it('os dois leiautes recusados: exatamente dois POSTs e a recusa do segundo', async () => {
+  it('homologação com os dois leiautes recusados: exatamente dois POSTs e a recusa do segundo', async () => {
     const sefin = sefinFalsa({ esquema: 'nenhum' });
-    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'producao', ANTES));
-    expect(r).toMatchObject({ resultado: 'rejeitada', leiaute: 'nt009', erros: [{ codigo: 'E1235' }], trocaDeLeiaute: { recusado: 'v101' } });
+    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'restrita', ANTES));
+    expect(r).toMatchObject({ resultado: 'rejeitada', leiaute: 'v101', erros: [{ codigo: 'E1235' }], trocaDeLeiaute: { recusado: 'nt009' } });
     expect(sefin.posts).toHaveLength(2);
   });
 
@@ -373,9 +458,9 @@ describe('recusa por esquema: uma tentativa no outro leiaute, e só uma', () => 
   });
 
   it('timeout na tentativa extra: incerta, sem terceiro POST', async () => {
-    const sefin = sefinFalsa({ esquema: 'restrita-20261124', travarNoPost: 2 });
-    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'producao', ANTES));
-    expect(r).toMatchObject({ resultado: 'incerta', leiaute: 'nt009', trocaDeLeiaute: { recusado: 'v101' } });
+    const sefin = sefinFalsa({ esquema: 'producao-20260209', travarNoPost: 2 });
+    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, depsDa(sefin, 'restrita', ANTES));
+    expect(r).toMatchObject({ resultado: 'incerta', leiaute: 'v101', trocaDeLeiaute: { recusado: 'nt009' } });
     expect(sefin.posts).toHaveLength(2);
   });
 
@@ -488,14 +573,15 @@ function filaComAFuncaoDeVerdade(sefin: ReturnType<typeof sefinFalsa>, agora: Da
 
 const evento = (tipo: string) => ({ type: tipo, data: { object: { id: FATURA.id } } });
 
-describe('webhook repetido não duplica nota, nem com a troca de leiaute', () => {
-  it('invoice.paid duas vezes e invoice.payment_succeeded: uma cobrança, uma nota, dois POSTs (o recusado e o aceito)', async () => {
-    const sefin = sefinFalsa({ esquema: 'restrita-20261124' }); // governo já no leiaute novo, antes da nossa data
-    const { linhas, charge, fila } = filaComAFuncaoDeVerdade(sefin, ANTES);
+describe('webhook repetido não duplica nota (produção, endereço antigo)', () => {
+  const linhaDa = (row: ChargeRow) => ({ ...row, id: 'c1', amount_refunded_cents: 0, fatura_itens: { lojas_extras: 0, atendentes_extras: 0, ajuste_proporcional: false } });
+
+  it('invoice.paid duas vezes e invoice.payment_succeeded: uma cobrança, uma nota, um POST no v101, sem aviso de leiaute', async () => {
+    const sefin = sefinFalsa({ esquema: 'producao-20260209' });
+    const { linhas, charge, fila } = filaComAFuncaoDeVerdade(sefin, DIAS[1][1]);
     for (const tipo of ['invoice.paid', 'invoice.payment_succeeded', 'invoice.paid']) await recordChargeFromEvent(evento(tipo), charge);
     expect(linhas.size).toBe(1);
-    const row = [...linhas.values()][0]!;
-    const t = fila([{ ...row, id: 'c1', amount_refunded_cents: 0, fatura_itens: { lojas_extras: 0, atendentes_extras: 0, ajuste_proporcional: false } }]);
+    const t = fila([linhaDa([...linhas.values()][0]!)]);
 
     expect(await processarCobranca(t.portas, 'c1')).toBe('emitida');
     // Cada webhook repetido aciona a fila de novo: nada sai.
@@ -503,35 +589,49 @@ describe('webhook repetido não duplica nota, nem com a troca de leiaute', () =>
     expect(await processarCobranca(t.portas, 'c1')).toBe('ja_finalizada');
 
     expect(sefin.notas.size).toBe(1);
-    expect(sefin.posts.map((p) => p.leiaute)).toEqual(['v101', 'nt009']);
+    expect(sefin.posts.map((p) => p.leiaute)).toEqual(['v101']);
     expect(t.notas.size).toBe(1);
-    expect([...t.notas.values()][0]).toMatchObject({ status: 'emitida', leiaute_dps: 'nt009', numero_dps: 1 });
-    expect([...t.notas.values()][0]!.leiaute_trocado_em).toBeTruthy();
-    expect(t.avisos.filter((a) => a.startsWith('leiaute:aceito:producao:nt009:'))).toHaveLength(1);
+    expect([...t.notas.values()][0]).toMatchObject({ status: 'emitida', leiaute_dps: 'v101', numero_dps: 1 });
+    expect([...t.notas.values()][0]!.leiaute_trocado_em).toBeFalsy();
+    expect(t.avisos.filter((a) => a.startsWith('leiaute:'))).toHaveLength(0);
   });
 
-  it('timeout na tentativa extra e webhook repetido: a próxima rodada CONSULTA a DPS, acha a nota e não manda de novo', async () => {
-    const sefin = sefinFalsa({ esquema: 'restrita-20261124', travarNoPost: 2 });
-    const { linhas, charge, fila } = filaComAFuncaoDeVerdade(sefin, ANTES);
+  it('timeout no POST e webhook repetido: a próxima rodada CONSULTA a DPS, não acha, e manda de novo no v101', async () => {
+    const sefin = sefinFalsa({ esquema: 'producao-20260209', travarNoPost: 1 });
+    const { linhas, charge, fila } = filaComAFuncaoDeVerdade(sefin, DIAS[1][1]);
     await recordChargeFromEvent(evento('invoice.paid'), charge);
-    const row = [...linhas.values()][0]!;
-    const t = fila([{ ...row, id: 'c1', amount_refunded_cents: 0, fatura_itens: { lojas_extras: 0, atendentes_extras: 0, ajuste_proporcional: false } }]);
+    const t = fila([linhaDa([...linhas.values()][0]!)]);
 
     // O timeout acontece DEPOIS de a Sefin falsa ter recebido o POST, mas ela
     // não gravou a nota (travou antes de validar): a consulta não acha nada e
-    // a nota sai na rodada seguinte, no leiaute em que ficou, sem trocar.
+    // a nota sai na rodada seguinte, de novo no v101.
     expect(await processarCobranca(t.portas, 'c1')).toBe('incerta');
-    expect([...t.notas.values()][0]).toMatchObject({ verificar_antes_de_reenviar: true, leiaute_dps: 'nt009' });
+    expect([...t.notas.values()][0]).toMatchObject({ verificar_antes_de_reenviar: true, leiaute_dps: 'v101' });
     await recordChargeFromEvent(evento('invoice.paid'), charge);
     t.andar(2);
     expect(await processarCobranca(t.portas, 'c1')).toBe('emitida');
 
     const acoes = t.chamadas.map((c) => c.acao).filter((a) => a !== 'certificado');
     expect(acoes).toEqual(['emitir', 'consultar_dps', 'emitir']);
-    expect(t.chamadas.filter((c) => c.acao === 'emitir')[1]!.dados).toMatchObject({ leiaute: 'nt009', trocarLeiaute: false });
-    expect(sefin.posts.map((p) => p.leiaute)).toEqual(['v101', 'nt009', 'nt009']);
+    const segunda = t.chamadas.filter((c) => c.acao === 'emitir')[1]!.dados;
+    expect(segunda).toMatchObject({ trocarLeiaute: true });
+    expect(segunda).not.toHaveProperty('leiaute');
+    expect(sefin.posts.map((p) => p.leiaute)).toEqual(['v101', 'v101']);
     expect(sefin.notas.size).toBe(1);
     expect(linhas.size).toBe(1);
+  });
+
+  it('o endereço antigo recusa o v101 (governo mudou o esquema): erro, um POST, a nota não gasta a troca nem recebe aviso de leiaute', async () => {
+    const sefin = sefinFalsa({ esquema: 'restrita-20261124' });
+    const { linhas, charge, fila } = filaComAFuncaoDeVerdade(sefin, DIAS[1][1]);
+    await recordChargeFromEvent(evento('invoice.paid'), charge);
+    const t = fila([linhaDa([...linhas.values()][0]!)]);
+
+    expect(await processarCobranca(t.portas, 'c1')).toBe('erro');
+    expect(sefin.posts.map((p) => p.leiaute)).toEqual(['v101']);
+    expect([...t.notas.values()][0]).toMatchObject({ status: 'erro', ultimo_erro_codigo: 'E1235', leiaute_dps: 'v101' });
+    expect([...t.notas.values()][0]!.leiaute_trocado_em).toBeFalsy();
+    expect(t.avisos.filter((a) => a.startsWith('leiaute:'))).toHaveLength(0);
   });
 });
 
@@ -581,6 +681,14 @@ describe('grupo IBSCBS pela data de competência', () => {
     expect(dpsEm(MARCO, '2027-03-01', 'v101', {}, { ibscbs: true }).xml).not.toContain('IBSCBS');
   });
 
+  it('01/03/2027 com competência do dia, sem leiaute no pedido: produção v101 sem grupo; homologação nt009 com grupo', () => {
+    const doMomento = (ambiente: string) => montarDps(validarPedidoEmissao({ ...PEDIDO, competencia: '2027-03-01' }), { ambiente, cnpjPrestador: CNPJ, agora: MARCO });
+    expect(doMomento('producao')).toMatchObject({ leiaute: 'v101', ibscbs: false });
+    expect(doMomento('producao').xml).not.toContain('IBSCBS');
+    expect(doMomento('restrita')).toMatchObject({ leiaute: 'nt009', ibscbs: true });
+    expect(doMomento('restrita').xml).toContain(GRUPO);
+  });
+
   it('ibscbs forçado liga ou desliga o grupo (só a prova na homologação usa)', () => {
     expect(dpsEm(ANTES, '2026-12-01', 'nt009', {}, { ibscbs: true }).xml).toContain(GRUPO);
     expect(dpsEm(MARCO, '2027-03-01', 'nt009', {}, { ibscbs: false }).xml).not.toContain('IBSCBS');
@@ -604,10 +712,10 @@ describe('leiaute nt009sn (Release 4, 24/12/2026)', () => {
     expect(new Date(VIRADA_DO_SIMPLES_EM_PRODUCAO).toISOString()).toBe('2026-12-24T03:00:00.000Z');
   });
 
-  it('com a chave ligada: produção nt009 até 23/12 23:59:59, nt009sn a partir de 24/12 00:00; homologação nt009sn sempre', () => {
+  it('com a chave ligada (só na migração para o v2): produção v101 até 23/12 23:59:59, nt009sn a partir de 24/12 00:00; homologação nt009sn sempre', () => {
     expect(leiauteDoMomento('producao', ANTES, true)).toBe('v101');
-    expect(leiauteDoMomento('producao', DEPOIS, true)).toBe('nt009');
-    expect(leiauteDoMomento('producao', new Date('2026-12-24T02:59:59.999Z'), true)).toBe('nt009');
+    expect(leiauteDoMomento('producao', DEPOIS, true)).toBe('v101');
+    expect(leiauteDoMomento('producao', new Date('2026-12-24T02:59:59.999Z'), true)).toBe('v101');
     expect(leiauteDoMomento('producao', new Date('2026-12-24T03:00:00.000Z'), true)).toBe('nt009sn');
     expect(leiauteDoMomento('restrita', ANTES, true)).toBe('nt009sn');
   });
@@ -633,16 +741,31 @@ describe('leiaute nt009sn (Release 4, 24/12/2026)', () => {
     expect((await errosDeEsquema(assinada(r.xml, r.idDps), 'restrita-20261124')).join(' ')).toContain('regApIBSCBSSN');
   });
 
-  it('outroLeiaute por motivo: esquema vai ao vizinho no tempo; simples vai ao nt009sn', () => {
+  it('outroLeiaute com a chave desligada: nunca o nt009sn, em data nenhuma, em ambiente nenhum', () => {
+    for (const [, agora] of DIAS) {
+      for (const ambiente of ['producao', 'restrita', undefined]) {
+        for (const leiaute of ['v101', 'nt009', 'nt009sn']) {
+          for (const motivo of ['esquema', 'simples']) {
+            expect(outroLeiaute(leiaute, { motivo, agora, ambiente }), `${ambiente} ${leiaute} ${motivo}`).not.toBe('nt009sn');
+          }
+        }
+      }
+      expect(outroLeiaute('nt009', { motivo: 'esquema', agora, ambiente: 'restrita' })).toBe('v101');
+      expect(outroLeiaute('nt009', { motivo: 'simples', agora, ambiente: 'restrita' })).toBeNull();
+    }
+  });
+
+  it('outroLeiaute na homologação com a chave ligada: esquema vai ao vizinho no tempo; simples vai ao nt009sn', () => {
     const antes24 = new Date('2026-12-23T12:00:00-03:00');
     const depois24 = new Date('2026-12-24T00:00:00-03:00');
-    expect(outroLeiaute('nt009sn', { motivo: 'esquema', agora: depois24 })).toBe('nt009');
-    expect(outroLeiaute('nt009', { motivo: 'esquema', agora: antes24 })).toBe('v101');
-    expect(outroLeiaute('nt009', { motivo: 'esquema', agora: depois24 })).toBe('nt009sn');
-    expect(outroLeiaute('v101', { motivo: 'esquema', agora: depois24 })).toBe('nt009');
-    expect(outroLeiaute('nt009', { motivo: 'simples' })).toBe('nt009sn');
-    expect(outroLeiaute('v101', { motivo: 'simples' })).toBe('nt009sn');
-    expect(outroLeiaute('nt009sn', { motivo: 'simples' })).toBeNull();
+    const op = (motivo: string, agora?: Date) => ({ motivo, agora, ambiente: 'restrita', simplesLigado: true });
+    expect(outroLeiaute('nt009sn', op('esquema', depois24))).toBe('nt009');
+    expect(outroLeiaute('nt009', op('esquema', antes24))).toBe('v101');
+    expect(outroLeiaute('nt009', op('esquema', depois24))).toBe('nt009sn');
+    expect(outroLeiaute('v101', op('esquema', depois24))).toBe('nt009');
+    expect(outroLeiaute('nt009', op('simples'))).toBe('nt009sn');
+    expect(outroLeiaute('v101', op('simples'))).toBe('nt009sn');
+    expect(outroLeiaute('nt009sn', op('simples'))).toBeNull();
   });
 
   it('reconhece a recusa pelos campos do Simples pelo texto das regras ou pelo nome do campo', () => {
@@ -675,12 +798,14 @@ function sefinDaRelease4() {
 describe('rede de segurança dos campos do Simples', () => {
   const dia24 = new Date('2026-12-24T09:00:00-03:00');
 
-  it('chave desligada e o governo já exige os campos: nt009 recusado, nt009sn sai na hora, mesmo Id, motivo simples', async () => {
-    const s = sefinDaRelease4();
-    const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, { ambiente: 'producao', cert, http: s.http, agora: () => dia24 });
-    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'nt009sn', trocaDeLeiaute: { recusado: 'nt009', motivo: 'simples', erros: [{ codigo: 'E0991' }] } });
-    expect(s.posts).toEqual(['nt009', 'nt009sn']);
-    expect(r.idDps).toBe(idDaDps(CNPJ, 42));
+  it('chave desligada e a Sefin exige os campos: a recusa fica como está, sem ir ao nt009sn (produção no v101, homologação no nt009)', async () => {
+    for (const [ambiente, leiaute] of [['producao', 'v101'], ['restrita', 'nt009']] as const) {
+      const s = sefinDaRelease4();
+      const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, { ambiente, cert, http: s.http, agora: () => dia24 });
+      expect(r).toMatchObject({ resultado: 'rejeitada', leiaute, erros: [{ codigo: 'E0991' }] });
+      expect(r.trocaDeLeiaute).toBeUndefined();
+      expect(s.posts).toEqual([leiaute]);
+    }
   });
 
   it('com trocarLeiaute false (a nota já trocou uma vez) não tenta de novo', async () => {
@@ -702,36 +827,38 @@ describe('rede de segurança dos campos do Simples', () => {
     expect(posts).toBe(1);
   });
 
-  it('chave ligada e o governo adiou a Release 4: nt009sn leva E1235 e o nt009 sai na hora', async () => {
+  it('homologação: o nt009sn recusado por esquema (governo adiou a Release 4) vai ao nt009 na hora', async () => {
     const sefin = sefinFalsa({ esquema: 'restrita-20261124' });
-    const r = await executarAcao({ acao: 'emitir', ...PEDIDO, leiaute: 'nt009sn' }, depsDa(sefin, 'producao', dia24));
+    const r = await executarAcao({ acao: 'emitir', ...PEDIDO, leiaute: 'nt009sn' }, depsDa(sefin, 'restrita', dia24));
     expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'nt009', trocaDeLeiaute: { recusado: 'nt009sn', motivo: 'esquema' } });
     expect(sefin.posts.map((p) => p.leiaute)).toEqual(['nt009sn', 'nt009']);
   });
 
-  it('depois de 24/12 com a chave desligada, um E1235 no nt009 tenta o nt009sn (e não o v101, que já saiu de cena)', async () => {
-    const posts: string[] = [];
-    const r = await executarAcao(
-      { acao: 'emitir', ...PEDIDO },
-      {
-        ambiente: 'producao',
-        cert,
-        agora: () => dia24,
-        http: async (_m: string, _u: string, corpo?: { dpsXmlGZipB64: string }) => {
-          const l = leiauteDoXml(gunzip(corpo!.dpsXmlGZipB64));
-          posts.push(l);
-          return l === 'nt009sn' ? { status: 201, json: { chaveAcesso: '4'.repeat(50), nfseXmlGZipB64: gz('<NFSe/>'), alertas: [] } } : { status: 400, json: { erros: [E1235] } };
+  it('depois de 24/12 com a chave desligada, mesmo uma Sefin que só aceitasse o nt009sn nunca o recebe', async () => {
+    for (const [ambiente, esperado] of [['producao', ['v101']], ['restrita', ['nt009', 'v101']]] as const) {
+      const posts: string[] = [];
+      const r = await executarAcao(
+        { acao: 'emitir', ...PEDIDO },
+        {
+          ambiente,
+          cert,
+          agora: () => dia24,
+          http: async (_m: string, _u: string, corpo?: { dpsXmlGZipB64: string }) => {
+            const l = leiauteDoXml(gunzip(corpo!.dpsXmlGZipB64));
+            posts.push(l);
+            return l === 'nt009sn' ? { status: 201, json: { chaveAcesso: '4'.repeat(50), nfseXmlGZipB64: gz('<NFSe/>'), alertas: [] } } : { status: 400, json: { erros: [E1235] } };
+          },
         },
-      },
-    );
-    expect(r).toMatchObject({ resultado: 'emitida', leiaute: 'nt009sn', trocaDeLeiaute: { recusado: 'nt009', motivo: 'esquema' } });
-    expect(posts).toEqual(['nt009', 'nt009sn']);
+      );
+      expect(r).toMatchObject({ resultado: 'rejeitada', erros: [{ codigo: 'E1235' }] });
+      expect(posts).toEqual(esperado);
+    }
   });
 
   it('recusa que não é de esquema nem dos campos do Simples continua sem troca', async () => {
     let posts = 0;
     const r = await executarAcao({ acao: 'emitir', ...PEDIDO }, { ambiente: 'producao', cert, agora: () => dia24, http: async () => { posts += 1; return { status: 400, json: { erros: [{ codigo: 'E0245', descricao: 'Município do tomador diferente do cadastro do CPF.' }] } }; } });
-    expect(r).toMatchObject({ resultado: 'rejeitada', leiaute: 'nt009' });
+    expect(r).toMatchObject({ resultado: 'rejeitada', leiaute: 'v101' });
     expect(posts).toBe(1);
   });
 

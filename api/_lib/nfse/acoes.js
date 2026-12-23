@@ -17,7 +17,10 @@
 // `trocaDeLeiaute: { recusado, erros, motivo }`. Dois motivos trocam:
 //   'esquema'  E1235 (falha no esquema XML);
 //   'simples'  recusa por falta de regApIBSCBSSN ou cAtvSN (Release 4 da NT
-//              009), quando a DPS foi sem eles: vai de novo no nt009sn.
+//              009), quando a DPS foi sem eles: vai de novo no nt009sn, só
+//              com a chave do Simples ligada.
+// Para qual leiaute, decide outroLeiaute (dps.js). Na produção, no endereço
+// antigo, a tentativa extra é sempre o v101, e um v101 recusado não troca.
 // No máximo DOIS POSTs por chamada.
 // =============================================================================
 
@@ -186,7 +189,7 @@ export async function executarAcao(pedido, deps) {
     // leiaute não duplica nada. Uma vez só, e só pelos dois motivos.
     if (r1.resultado !== 'rejeitada' || pedido.trocarLeiaute === false) return r1;
     const motivo = motivoDaTroca(primeiro, r1.erros);
-    const segundo = motivo ? outroLeiaute(primeiro, { motivo, agora: deps.agora() }) : null;
+    const segundo = motivo ? outroLeiaute(primeiro, { motivo, agora: deps.agora(), ambiente: deps.ambiente }) : null;
     if (!segundo) return r1;
     const r2 = await enviarDps(p, deps, base, segundo);
     return { ...r2, trocaDeLeiaute: { recusado: primeiro, erros: r1.erros, motivo } };

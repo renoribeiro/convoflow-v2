@@ -5,23 +5,25 @@
 // ordem dos campos é a do XSD (TCInfDPS); trocar a ordem faz a Sefin recusar
 // com E1235 (falha no esquema).
 //
-// Dois leiautes (LEIAUTES em constantes.js), escolhidos por leiauteDoMomento:
-//   v101   XSD esquemas-xsd-v1.01-20260209 (produção até a virada).
+// Três leiautes (LEIAUTES em constantes.js), escolhidos por leiauteDoMomento:
+//   v101   XSD esquemas-xsd-v1.01-20260209: o único que o endereço antigo da
+//          produção aceita (AMBIENTES.producao.leiauteAceito).
 //   nt009  XSD esquemas-xsd-producao-restrita-20261124 (NT 009 Releases 1 e 2):
 //          + finNFSe 0 (NFS-e regular) logo antes de cLocEmi
 //          + indDest 0 (o tomador é o destinatário) logo depois de toma
 //          + xDescServ depois de cNBS
+//          Vai com versao="1.01": hoje só serve na homologação.
 //   nt009sn nt009 + regApIBSCBSSN (em regTrib) e cAtvSN (em cServ), Release 4
-//          da NT 009. Pronto mas DESLIGADO até o XSD oficial sair
-//          (LEIAUTE_DO_SIMPLES_LIGADO).
-//   A homologação usa sempre o nt009 (o nt009sn, com a chave ligada); a
-//   produção, o v101 até VIRADA_DO_LEIAUTE_EM_PRODUCAO, o nt009 dali em diante
-//   e, com a chave ligada, o nt009sn a partir de VIRADA_DO_SIMPLES_EM_PRODUCAO.
+//          da NT 009. Pronto mas DESLIGADO (LEIAUTE_DO_SIMPLES_LIGADO).
+//   A homologação usa sempre o nt009 (o nt009sn, com a chave ligada). A
+//   produção usa o v101: VIRADA_DO_LEIAUTE_EM_PRODUCAO fica numa data
+//   distante enquanto ela chamar o endereço antigo (constantes.js).
 //
 // Grupo IBSCBS (CST 000, cClassTrib 000001, cIndOp 100501): só quando a data
 // de competência é igual ou posterior a VIRADA_DO_IBSCBS (01/03/2027), nos
-// leiautes nt009 e nt009sn. O v101 nunca leva o grupo (ele sai de cena em
-// 07/12/2026). Nenhuma alíquota vai na DPS: a Sefin calcula.
+// leiautes nt009 e nt009sn. O v101 nunca leva o grupo, por isso a produção
+// no endereço antigo nunca o leva: o grupo na produção depende da migração
+// para o v2. Nenhuma alíquota vai na DPS: a Sefin calcula.
 //
 // Fixos do nosso caso (docs/RUNBOOK_nfse_nacional.md):
 //   - prestador = o CNPJ do certificado, Simples ME/EPP (opSimpNac 3,
@@ -70,7 +72,7 @@ const depoisDe = (agora, quando) => agora.getTime() >= Date.parse(quando);
 /**
  * O leiaute que vale agora no ambiente.
  *   Chave do Simples desligada (hoje): restrita sempre nt009; produção pela
- *   data da virada de 07/12 (v101 antes, nt009 depois).
+ *   data de VIRADA_DO_LEIAUTE_EM_PRODUCAO, hoje distante: v101.
  *   Chave ligada: restrita sempre nt009sn; produção nt009sn a partir de
  *   VIRADA_DO_SIMPLES_EM_PRODUCAO.
  * @param {boolean} [simplesLigado] só os testes passam; o padrão é a constante.
@@ -82,21 +84,30 @@ export function leiauteDoMomento(ambiente, agora, simplesLigado = LEIAUTE_DO_SIM
 }
 
 /**
- * O leiaute da única tentativa extra.
- *   motivo 'esquema' (E1235): o vizinho no tempo. nt009sn → nt009;
- *     v101 → nt009; nt009 → v101 antes de VIRADA_DO_SIMPLES_EM_PRODUCAO e
- *     nt009sn depois (o governo pode ter mudado o esquema na Release 4).
- *   motivo 'simples' (recusa por falta de regApIBSCBSSN ou cAtvSN): nt009sn,
- *     o único que os leva. Do próprio nt009sn não há para onde ir: null.
+ * O leiaute da única tentativa extra, depois de uma recusa. null = não tenta.
+ *   Endereço com leiaute conhecido (AMBIENTES[ambiente].leiauteAceito; hoje a
+ *   produção, no endereço antigo, só o v101): a tentativa extra é esse
+ *   leiaute, e dele não há para onde ir. Nenhum outro leiaute nosso passa
+ *   ali: trocar gastaria a tentativa e prenderia a nota num leiaute recusado.
+ *   Sem leiaute conhecido (homologação):
+ *     motivo 'esquema' (E1235): nt009sn → nt009; v101 → nt009; nt009 → v101
+ *       (→ nt009sn só com a chave do Simples ligada, a partir de
+ *       VIRADA_DO_SIMPLES_EM_PRODUCAO).
+ *     motivo 'simples' (recusa por falta de regApIBSCBSSN ou cAtvSN): nt009sn
+ *       só com a chave ligada; do próprio nt009sn não há para onde ir.
+ *   Com a chave do Simples desligada, nunca o nt009sn, em data nenhuma.
  * @param {string} leiaute
- * @param {{ motivo?: 'esquema'|'simples', agora?: Date }} [op]
+ * @param {{ motivo?: 'esquema'|'simples', agora?: Date, ambiente?: 'restrita'|'producao', simplesLigado?: boolean }} [op]
+ *   `simplesLigado` só os testes passam; o padrão é a constante.
  * @returns {string|null}
  */
 export function outroLeiaute(leiaute, op = {}) {
-  const { motivo = 'esquema', agora } = op;
-  if (motivo === 'simples') return leiaute === LEIAUTES.nt009sn ? null : LEIAUTES.nt009sn;
+  const { motivo = 'esquema', agora, ambiente, simplesLigado = LEIAUTE_DO_SIMPLES_LIGADO } = op;
+  const aceito = AMBIENTES[ambiente]?.leiauteAceito ?? null;
+  if (aceito) return leiaute === aceito ? null : aceito;
+  if (motivo === 'simples') return simplesLigado && leiaute !== LEIAUTES.nt009sn ? LEIAUTES.nt009sn : null;
   if (leiaute === LEIAUTES.nt009sn || leiaute === LEIAUTES.v101) return LEIAUTES.nt009;
-  return agora && depoisDe(agora, VIRADA_DO_SIMPLES_EM_PRODUCAO) ? LEIAUTES.nt009sn : LEIAUTES.v101;
+  return simplesLigado && agora && depoisDe(agora, VIRADA_DO_SIMPLES_EM_PRODUCAO) ? LEIAUTES.nt009sn : LEIAUTES.v101;
 }
 
 /** A DPS com esta competência (AAAA-MM-DD) leva o grupo IBSCBS? */

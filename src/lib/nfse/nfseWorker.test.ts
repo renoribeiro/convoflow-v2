@@ -171,10 +171,48 @@ describe('leiaute da DPS (NT 009)', () => {
     const aviso = t.avisosDetalhe[0]!;
     expect(aviso.titulo).toBe('Nota fiscal saiu no outro leiaute');
     expect(aviso.mensagem).toContain('E1235');
-    expect(aviso.mensagem).toContain('VIRADA_DO_LEIAUTE_EM_PRODUCAO');
+    // Na homologação o aviso diz o que aconteceu, sem adivinhar a causa.
+    expect(aviso.mensagem).toContain('O endereço da homologação aceitou o nt009 e recusou o v101.');
+    expect(aviso.mensagem).not.toMatch(/VIRADA_|a data/);
+    expect(aviso.mensagem).toContain('RUNBOOK_nfse_nacional.md');
   });
 
-  it('recusa por falta dos campos do Simples (Release 4): troca para o nt009sn e o aviso manda ligar o leiaute do Simples', async () => {
+  it('produção: o v101 aceito depois de outro leiaute; o aviso aponta a constante que mandou o outro primeiro', async () => {
+    const t = montar({
+      ambiente: 'producao',
+      config: { emissao_producao_liberada: true },
+      respostas: { certificado: [CERTIFICADO_OK], emitir: [{ ...EMITIDA, leiaute: 'v101', trocaDeLeiaute: { recusado: 'nt009sn', erros: [E1235], motivo: 'esquema' } }] },
+    });
+    expect(await processarCobranca(t.portas, 'c1')).toBe('emitida');
+    expect(t.avisos).toEqual(['leiaute:aceito:producao:v101:2026-10-16']);
+    const aviso = t.avisosDetalhe[0]!;
+    expect(aviso.titulo).toBe('Nota fiscal saiu no outro leiaute');
+    expect(aviso.mensagem).toContain('Em produção, a Sefin recusou a DPS no leiaute nt009sn');
+    expect(aviso.mensagem).toContain('só aceita o v101');
+    expect(aviso.mensagem).toContain('LEIAUTE_DO_SIMPLES_LIGADO');
+    expect(aviso.mensagem).toContain('VIRADA_DO_LEIAUTE_EM_PRODUCAO');
+    expect(aviso.mensagem).toContain('endereços v2');
+  });
+
+  it('produção: outro leiaute e depois o v101 recusados por esquema; o aviso diz que o endereço antigo mudou', async () => {
+    const t = montar({
+      ambiente: 'producao',
+      config: { emissao_producao_liberada: true },
+      respostas: {
+        certificado: [CERTIFICADO_OK],
+        emitir: [{ resultado: 'rejeitada', idDps: EMITIDA.idDps, leiaute: 'v101', erros: [E1235], trocaDeLeiaute: { recusado: 'nt009', erros: [E1235], motivo: 'esquema' } }],
+      },
+    });
+    expect(await processarCobranca(t.portas, 'c1')).toBe('erro');
+    expect(t.avisos).toEqual(['leiaute:falhou:n1']);
+    const aviso = t.avisosDetalhe[0]!;
+    expect(aviso.titulo).toBe('Nota fiscal recusada no leiaute');
+    expect(aviso.mensagem).toContain('também foi recusada (E1235)');
+    expect(aviso.mensagem).toContain('o governo mudou ou desligou esse endereço');
+    expect(aviso.mensagem).toContain('migração para os endereços v2');
+  });
+
+  it('recusa por falta dos campos do Simples (Release 4, chave ligada): troca para o nt009sn e o aviso não manda ligar nada', async () => {
     const logs: Array<[string, Record<string, unknown> | undefined]> = [];
     const FALTA = { codigo: 'E9999', descricao: 'O regime de apuração tributária pelo Simples Nacional para IBS e CBS deve ser preenchido.' };
     const t = montar({ respostas: { emitir: [{ ...EMITIDA, leiaute: 'nt009sn', trocaDeLeiaute: { recusado: 'nt009', erros: [FALTA], motivo: 'simples' } }] } });
@@ -186,7 +224,9 @@ describe('leiaute da DPS (NT 009)', () => {
     const aviso = t.avisosDetalhe[0]!;
     expect(aviso.mensagem).toContain('regApIBSCBSSN e cAtvSN');
     expect(aviso.mensagem).toContain('E9999');
-    expect(aviso.mensagem).toContain('LEIAUTE_DO_SIMPLES_LIGADO');
+    // A troca para o nt009sn só existe com a chave já ligada: nada a ligar.
+    expect(aviso.mensagem).not.toMatch(/ligue/i);
+    expect(aviso.mensagem).toContain('O endereço da homologação aceitou o nt009sn e recusou o nt009.');
     expect(aviso.mensagem).not.toContain('E1235');
   });
 

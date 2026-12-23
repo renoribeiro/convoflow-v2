@@ -7,6 +7,14 @@
 //
 // Fontes: docs/RUNBOOK_nfse_nacional.md (endereços conferidos com o
 // certificado em 2026-10-16) e o XSD v1.01 da NFS-e Nacional.
+//
+// ENDEREÇOS ANTIGOS. Desde 08/12/2026 a produção tem dois endereços em
+// paralelo (Portal, "Documentação Atual (Produção)", alterada em 18/12/2026):
+//   Ambiente 1  sefin.nfse.gov.br/SefinNacional e adn.nfse.gov.br: só o
+//               leiaute 1.01 (NT004+NT007), o nosso v101. É o que usamos.
+//   Ambiente 2  sefin.nfse.gov.br/v2 e adn.nfse.gov.br/v2: só a versão 1.02
+//               (NT 009). Ainda não usamos: a migração é outra entrega.
+// O governo ainda não marcou a data de desligar o Ambiente 1.
 // =============================================================================
 
 /** @typedef {'restrita' | 'producao'} Ambiente */
@@ -16,11 +24,21 @@ export const AMBIENTES = Object.freeze({
     tpAmb: '2',
     sefin: 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional',
     adn: 'https://adn.producaorestrita.nfse.gov.br',
+    // O endereço antigo da restrita aceitava o nt009 em 02/12/2026 (medido) e
+    // a NT 009 chegou lá em 07/12; o estado de hoje não foi medido. Sem
+    // leiaute conhecido, a tentativa extra alterna entre nt009 e v101.
+    leiauteAceito: null,
   }),
   producao: Object.freeze({
     tpAmb: '1',
     sefin: 'https://sefin.nfse.gov.br/SefinNacional',
     adn: 'https://adn.nfse.gov.br',
+    // Endereço antigo (Ambiente 1): só o leiaute 1.01 da NT004+NT007, o v101.
+    // Os leiautes da NT 009 (nt009, nt009sn) são recusados aqui, e também no
+    // v2, que exige versao="1.02". Por isso a tentativa extra da produção é
+    // sempre o v101, e do v101 não há para onde ir. Muda junto com o endereço
+    // na migração para o v2.
+    leiauteAceito: 'v101',
   }),
 });
 
@@ -56,7 +74,8 @@ export const SERIE = '00001';
 /**
  * Simples Nacional ME/EPP, tributos pelo SN, sem regime especial.
  * regApIBSCBSSN (Release 4 da NT 009): 1 = IBS e CBS apurados pelo Simples
- * (decisão do dono, 2026-12-02: a ConvoFlow fica no Simples). Se a empresa
+ * (decisão do dono, 2026-12-02, confirmada com o contador em 2026-12-23:
+ * Simples puro, sem a opção híbrida). Se um dia a empresa
  * optar pelo regime regular do IBS e da CBS, troque SÓ esta linha para '3'
  * (ou '2': só a CBS pelo Simples). Com '3' o IBS e a CBS vão por fora e o
  * total da nota passa a ser o valor mais os dois tributos: ver o runbook antes.
@@ -101,21 +120,26 @@ export const LEIAUTES = Object.freeze({ v101: 'v101', nt009: 'nt009', nt009sn: '
  * 4 da NT 009 (item 2.4), na posição do Anexo VI v1.04.01:
  *   regApIBSCBSSN  em prest/regTrib, entre regApTribSN e regEspTrib;
  *   cAtvSN         em serv/cServ, logo depois de cNBS.
- * O XSD da Release 4 ainda não saiu (2026-12-02): por isso o leiaute fica
- * PRONTO mas DESLIGADO. Desligado, a função nunca o escolhe sozinha; só o usa
- * na tentativa extra quando a Sefin recusa uma DPS por falta desses campos.
+ * O XSD da Release 4 ainda não saiu (2026-12-23): por isso o leiaute fica
+ * PRONTO mas DESLIGADO. Desligado, a função nunca o usa, em data nenhuma: nem
+ * como primeira escolha, nem na tentativa extra.
  */
 
 /**
- * Liga o leiaute nt009sn. Só vire para true depois de conferir o XSD oficial
- * da Release 4 (runbook, "Release 4: quando o XSD sair").
+ * Liga o leiaute nt009sn. Só vire para true junto com a migração para os
+ * endereços v2 (o nt009sn é NT 009: o endereço antigo da produção o recusa) e
+ * depois de conferir o XSD oficial da Release 4 (runbook, "Release 4: quando o
+ * XSD sair"). Ligado por engano na produção de hoje, cada nota toma uma recusa
+ * e sai no v101 pela tentativa extra (leiauteAceito em AMBIENTES).
  */
 export const LEIAUTE_DO_SIMPLES_LIGADO = false;
 
 /**
  * Quando a PRODUÇÃO passa ao nt009sn, se ligado (horário de Brasília).
- * Calendário oficial: Release 4 entra na produção restrita e na produção em
- * 24/12/2026. Com a chave ligada, a homologação usa o nt009sn sempre.
+ * Calendário oficial (alterado em 18/12/2026): Release 4 entra na produção
+ * restrita e na produção em 24/12/2026, nos endereços da versão 1.02 (v2).
+ * Com a chave desligada (hoje) esta data não muda nada. Com a chave ligada,
+ * a homologação usa o nt009sn sempre.
  */
 export const VIRADA_DO_SIMPLES_EM_PRODUCAO = '2026-12-24T00:00:00-03:00';
 
@@ -127,13 +151,17 @@ export const VIRADA_DO_SIMPLES_EM_PRODUCAO = '2026-12-24T00:00:00-03:00';
 export const ERROS_DOS_CAMPOS_DO_SIMPLES = Object.freeze([]);
 
 /**
- * Quando a PRODUÇÃO passa a usar o leiaute nt009 (horário de Brasília). Data
- * do calendário oficial da NFS-e Nacional para as Releases 1 e 2 da NT 009.
- * O Portal mudou a data? Troque só esta linha. A homologação (restrita) já usa
- * o nt009 sempre. Errar a data não para a emissão: na recusa por esquema
- * (E1235) a função tenta uma vez o outro leiaute e avisa o superadmin.
+ * Quando a PRODUÇÃO passa a usar o leiaute nt009 (horário de Brasília).
+ * Data DISTANTE de propósito (2026-12-23). Era 07/12/2026, mas a NT 009 entrou
+ * na produção em 08/12/2026 em endereços NOVOS (v2), que só aceitam a versão
+ * 1.02. O endereço que usamos (o antigo, AMBIENTES.producao) continua só com
+ * o leiaute 1.01, o v101; o nt009 é recusado nos dois (no antigo pelo
+ * esquema, no v2 pela versão "1.01"). Enquanto a produção chamar o endereço
+ * antigo, esta data fica longe e a produção manda o v101 primeiro.
+ * Na migração para o v2, a escolha do leiaute muda junto com o endereço.
+ * A homologação (restrita) usa o nt009 sempre.
  */
-export const VIRADA_DO_LEIAUTE_EM_PRODUCAO = '2026-12-07T00:00:00-03:00';
+export const VIRADA_DO_LEIAUTE_EM_PRODUCAO = '2099-12-31T00:00:00-03:00';
 
 /** "Falha no esquema XML do DF-e": a Sefin recusou a estrutura, nenhuma nota saiu. */
 export const ERRO_DE_ESQUEMA = 'E1235';
