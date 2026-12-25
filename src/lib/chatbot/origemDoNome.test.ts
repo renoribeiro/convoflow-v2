@@ -134,15 +134,15 @@ const entrada = { contact_id: 'aaaaaaaa-0000-4000-8000-000000000001', phone: tel
 describe('salvarNomeDoLead', () => {
   it('nome do perfil vira o nome do lead, com origem lead, e devolve o primeiro nome', async () => {
     const b = bancoComContato({ name: 'Mari 🌸', phone: telefone, name_source: 'whatsapp' });
-    expect(await salvarNomeDoLead(b.ctx, entrada, 'meu nome é maria clara')).toBe('Maria');
-    expect(b.contato).toMatchObject({ name: 'Maria Clara', name_source: 'lead' });
+    expect(await salvarNomeDoLead(b.ctx, entrada, 'meu nome é lia moura')).toBe('Lia');
+    expect(b.contato).toMatchObject({ name: 'Lia Moura', name_source: 'lead' });
   });
 
   it('nome salvo pela equipe nunca é trocado, mas {nome} fica com o primeiro nome', async () => {
-    const b = bancoComContato({ name: 'Maria Clara (indicação)', phone: telefone, name_source: 'equipe' });
-    expect(await salvarNomeDoLead(b.ctx, entrada, 'Maria Clara')).toBe('Maria');
+    const b = bancoComContato({ name: 'Lia Moura (indicação)', phone: telefone, name_source: 'equipe' });
+    expect(await salvarNomeDoLead(b.ctx, entrada, 'Lia Moura')).toBe('Lia');
     expect(b.gravacoes).toEqual([]);
-    expect(b.contato.name).toBe('Maria Clara (indicação)');
+    expect(b.contato.name).toBe('Lia Moura (indicação)');
   });
 
   it('resposta que não é nome: nada muda e {nome} fica vazio', async () => {

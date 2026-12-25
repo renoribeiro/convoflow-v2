@@ -12,6 +12,8 @@ import { LIMITES_PADRAO } from '@/lib/billing/limitesDoTesteTexto';
 // Achado 8: preço e Lojas incluídas das constantes do sistema.
 import { INCLUDED_SLOTS } from '@/lib/billing/checkout';
 import { API_ADDON_PRICE_LABEL } from '@/lib/api/release';
+import { BOLETO_NA_AJUDA } from '@/lib/billing/boletoAjuda';
+import { BOLETO_SEM_TESTE } from '@/lib/landing/boletoSemTeste';
 
 export const FAQSection = () => {
   // O teste grátis só aparece com as duas chaves ligadas
@@ -51,7 +53,9 @@ export const FAQSection = () => {
       ? [
           {
             question: 'Como funciona o teste grátis?',
-            answer: `A primeira assinatura de cada Conta começa com ${TRIAL_DAYS} dias grátis. Você cria a Conta pelo site e cadastra o cartão no Stripe, mas nada é cobrado durante o teste: a primeira mensalidade só é cobrada no dia em que ele termina, e essa data aparece antes de você cadastrar o cartão e depois em Configurações › Assinatura. Para não pagar nada, ${COMO_CANCELAR_NO_TESTE}; o sistema continua aberto até o fim do teste. O teste vale uma vez por CNPJ ou CPF. Durante ele, para evitar abuso, a Conta tem até ${LIMITES_PADRAO.teste_lojas} Lojas, até ${LIMITES_PADRAO.teste_numeros} números de WhatsApp (${LIMITES_PADRAO.teste_numeros_qr} por QR Code), até ${LIMITES_PADRAO.teste_mensagens_dia} mensagens enviadas por dia e campanhas de até ${LIMITES_PADRAO.teste_contatos_campanha} contatos por disparo; tudo isso acaba no primeiro pagamento. Se cobrar e você desistir, pode pedir o dinheiro de volta em até 7 dias da primeira cobrança.`,
+            // Só no cartão: a assinatura por boleto nasce sem teste
+            // (FormaDePagamento, TEXTO_SEM_TESTE).
+            answer: `A primeira assinatura de cada Conta paga no cartão começa com ${TRIAL_DAYS} dias grátis.${BOLETO_NA_AJUDA ? ` ${BOLETO_SEM_TESTE}` : ''} Você cria a Conta pelo site e cadastra o cartão no Stripe, mas nada é cobrado durante o teste: a primeira mensalidade só é cobrada no dia em que ele termina, e essa data aparece antes de você cadastrar o cartão e depois em Configurações › Assinatura. Para não pagar nada, ${COMO_CANCELAR_NO_TESTE}; o sistema continua aberto até o fim do teste. O teste vale uma vez por CNPJ ou CPF. Durante ele, para evitar abuso, a Conta tem até ${LIMITES_PADRAO.teste_lojas} Lojas, até ${LIMITES_PADRAO.teste_numeros} números de WhatsApp (${LIMITES_PADRAO.teste_numeros_qr} por QR Code), até ${LIMITES_PADRAO.teste_mensagens_dia} mensagens enviadas por dia e campanhas de até ${LIMITES_PADRAO.teste_contatos_campanha} contatos por disparo; tudo isso acaba no primeiro pagamento. Se cobrar e você desistir, pode pedir o dinheiro de volta em até 7 dias da primeira cobrança.`,
           },
         ]
       : []),
@@ -62,7 +66,9 @@ export const FAQSection = () => {
   ];
 
   return (
-    <section id="faq" className="py-20 bg-muted/30">
+    // Fundo liso, não muted: desde 2026-12-25 a FAQ vem logo depois de Preços
+    // (que é muted) e as duas pareciam um bloco só, com vão dobrado.
+    <section id="faq" className="py-12 sm:py-16 md:py-20 bg-background">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

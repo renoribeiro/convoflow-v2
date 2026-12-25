@@ -47,19 +47,29 @@ export const FeaturesSection = () => {
     {
       icon: Shield,
       title: 'Segurança Avançada',
-      description: 'Criptografia em trânsito e em repouso, dados no Brasil e conformidade com a LGPD.',
+      // Conferido em 2026-12-25: banco do Supabase em sa-east-1 (São Paulo),
+      // HTTPS obrigatório (redirecionamento 308 e HSTS no site), papéis em
+      // TELAS/DEFAULT_CAPABILITIES e RLS. Não diga "dados no Brasil": a nota
+      // fiscal, a IA e outros fornecedores ficam fora (FAQ "Meus dados ficam
+      // seguros?"). "Conformidade com a LGPD" saiu: a Política em vigor ainda
+      // tem lacunas abertas (achados C02 e C08 do checkup de dezembro).
+      description: 'Criptografia em trânsito e em repouso, banco de dados em São Paulo e controle de acesso por cargo.',
       color: 'bg-chart-8/20'
     },
     {
       icon: Clock,
       title: 'Respostas Instantâneas',
-      description: 'Templates prontos e respostas rápidas para agilizar o atendimento.',
+      // Não há templates prontos no sistema: a tela Templates lista os da
+      // conta da Meta, criados no WhatsApp Manager.
+      description: 'Respostas rápidas salvas e templates aprovados pela Meta para agilizar o atendimento.',
       color: 'bg-chart-2/20'
     },
     {
       icon: Target,
       title: 'Segmentação Inteligente',
-      description: 'Organize contatos por tags, comportamento e histórico de interações.',
+      // Os filtros de Contatos e o público das campanhas são estes; não há
+      // filtro por comportamento nem por histórico de conversa.
+      description: 'Organize contatos por etiquetas, etapa do funil e fonte de origem.',
       color: 'bg-chart-6/25'
     },
     {

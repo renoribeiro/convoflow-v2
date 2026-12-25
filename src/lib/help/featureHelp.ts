@@ -1278,7 +1278,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Clique em "Salvar". Vale para a Loja aberta no seletor do topo.',
     ],
     example:
-      'A pessoa responde "meu nome é maria clara": o contato passa a se chamar Maria Clara e {nome} fica "Maria", para o chatbot dizer "Prazer, Maria!".',
+      'A pessoa responde "meu nome é lia moura": o contato passa a se chamar Lia Moura e {nome} fica "Lia", para o chatbot dizer "Prazer, Lia!".',
     tips: [
       'Só vira nome resposta de 1 a 4 palavras, só com letras, sem pergunta e sem número. "Da", "de", "do", "dos", "das" e "e" valem no meio do nome ("Maria da Silva"). Saudação no começo sai antes: "Oi, sou a Ana" vira Ana.',
       'Toda palavra é conferida: se alguma é palavra comum que não é nome (verbo, saudação, abreviação como "tbm" e "vc", procedimento, preço), a resposta não é nome. "Pode enviar", "Preço tbm" e "Na recepção" não viram nome.',

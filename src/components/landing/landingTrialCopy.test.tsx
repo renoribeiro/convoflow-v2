@@ -30,6 +30,7 @@ vi.mock('@/lib/signup/release', async (importOriginal) => {
 import LandingPage from '@/pages/LandingPage';
 import { COMO_CANCELAR_NO_TESTE, TRIAL_DAYS } from '@/lib/billing/trialOffer';
 import { LIMITES_PADRAO } from '@/lib/billing/limitesDoTesteTexto';
+import { BOLETO_SEM_TESTE } from '@/lib/landing/boletoSemTeste';
 
 function renderPagina() {
   return render(
@@ -90,13 +91,16 @@ describe('página de vendas com o cadastro e o teste ligados', () => {
     expect(preco).toHaveTextContent('só é cobrada no dia em que o teste termina');
     expect(preco).toHaveTextContent(COMO_CANCELAR_NO_TESTE);
     expect(preco).toHaveTextContent('Um teste por CNPJ ou CPF, com limites de uso até o primeiro pagamento.');
+    // C03/T06 do checkup de dezembro: o boleto não tem teste, e a página diz.
+    expect(preco).toHaveTextContent(BOLETO_SEM_TESTE);
   });
 
   it('a FAQ ganha "Como funciona o teste grátis?" e o cancelamento cita o teste', () => {
     renderPagina();
     fireEvent.click(screen.getByText('Como funciona o teste grátis?'));
-    const teste = screen.getByText(/A primeira assinatura de cada Conta começa com/);
+    const teste = screen.getByText(/A primeira assinatura de cada Conta paga no cartão começa com/);
     expect(teste).toHaveTextContent(`${TRIAL_DAYS} dias grátis`);
+    expect(teste).toHaveTextContent(BOLETO_SEM_TESTE);
     expect(teste).toHaveTextContent('nada é cobrado durante o teste');
     expect(teste).toHaveTextContent(COMO_CANCELAR_NO_TESTE);
     expect(teste).toHaveTextContent('uma vez por CNPJ ou CPF');

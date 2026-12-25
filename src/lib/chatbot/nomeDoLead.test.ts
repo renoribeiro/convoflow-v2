@@ -25,9 +25,9 @@ describe('limparNomeDoLead', () => {
   it.each([
     ['Ana', 'Ana', 'Ana'],
     ['meu nome é ana', 'Ana', 'Ana'],
-    ['Maria Clara', 'Maria Clara', 'Maria'],
+    ['Lia Moura', 'Lia Moura', 'Lia'],
     ['meu nome é teodora quimera', 'Teodora Quimera', 'Teodora'],
-    ['Sou a Maria Clara Souza Lima', 'Maria Clara Souza Lima', 'Maria'],
+    ['Sou a Lia Moura Souza Lima', 'Lia Moura Souza Lima', 'Lia'],
     ['  me chamo   JOÃO  pedro ', 'João Pedro', 'João'],
     ['aqui é a Bia!', 'Bia', 'Bia'],
     ["Joana D'Ávila", "Joana D'ávila", 'Joana'],
@@ -36,7 +36,7 @@ describe('limparNomeDoLead', () => {
     ['Oi, aqui é a Bia', 'Bia', 'Bia'],
     ['Olá, sou a Ana', 'Ana', 'Ana'],
     ['olá sou teodora', 'Teodora', 'Teodora'],
-    ['Oi bom dia! Meu nome é Maria Clara', 'Maria Clara', 'Maria'],
+    ['Oi bom dia! Meu nome é Lia Moura', 'Lia Moura', 'Lia'],
     ['Boa tarde, me chamo Carla Dias', 'Carla Dias', 'Carla'],
     // Partículas valem no meio e ficam em minúscula; não contam nas 4 palavras.
     ['Maria da Silva', 'Maria da Silva', 'Maria'],

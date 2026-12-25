@@ -43,9 +43,26 @@ test.describe('Landing — navegação', () => {
 
   test('âncoras do menu apontam para seções que existem', async ({ page }) => {
     await page.goto('/');
-    for (const id of ['features', 'pricing', 'testimonials', 'faq']) {
+    for (const id of ['features', 'pricing', 'faq']) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
     }
+    // Todo link do menu e do rodapé que começa com # cai numa seção que existe.
+    const ancoras = await page.locator('nav a[href^="#"], footer a[href^="#"]').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('href') ?? ''),
+    );
+    expect(ancoras.length).toBeGreaterThan(0);
+    for (const href of ancoras) await expect(page.locator(href)).toHaveCount(1);
+  });
+
+  // Achados C03/T06 (2026-12-25): os depoimentos saíram. Um link velho para a
+  // âncora deles abre a página inicial normal, no topo, sem erro.
+  test('link antigo para #testimonials abre a página inicial sem erro', async ({ page }) => {
+    const erros = coletarErros(page);
+    await page.goto('/#testimonials');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('#testimonials')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Depoimentos' })).toHaveCount(0);
+    expect(erros).toEqual([]);
   });
 
   test('navbar: "Entrar" leva para /auth', async ({ page }) => {

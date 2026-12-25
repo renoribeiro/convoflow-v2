@@ -14,7 +14,6 @@ export const LandingNavbar = () => {
   const navItems = [
     { name: 'Funcionalidades', href: '#features' },
     { name: 'Preços', href: '#pricing' },
-    { name: 'Depoimentos', href: '#testimonials' },
     { name: 'FAQ', href: '#faq' },
   ];
 
