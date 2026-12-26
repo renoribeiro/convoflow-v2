@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Bug, Info, Save } from 'lucide-react';
+import { AlertTriangle, Bug, Info, RefreshCw, Save } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { supabase } from '@/integrations/supabase/client';
@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
+import { fraseDoErro, motivoDoErro } from '@/lib/errors/mensagemDoErro';
 
 /** Chave em public.system_settings. Lida pela Edge Function send-report. */
 const BUG_RECIPIENTS_KEY = 'bug_report_recipients';
@@ -45,7 +45,7 @@ export const BugReportSettings = () => {
   const queryClient = useQueryClient();
   const [value, setValue] = useState('');
 
-  const { data: saved = [], isLoading } = useQuery({
+  const lista = useQuery({
     queryKey: ['system-settings', BUG_RECIPIENTS_KEY],
     queryFn: async (): Promise<string[]> => {
       const { data, error } = await (supabase as any)
@@ -59,16 +59,24 @@ export const BugReportSettings = () => {
     },
   });
 
+  // A lista só existe depois de uma leitura que deu certo. Sem ela (carregando
+  // ou falhou) o campo e o Salvar não aparecem: salvar um campo vazio trocaria
+  // a lista inteira (o upsert grava a lista toda).
+  const saved = lista.isError ? undefined : lista.data;
+  const pronta = saved !== undefined;
+
   useEffect(() => {
-    setValue(saved.join('\n'));
+    if (saved !== undefined) setValue(saved.join('\n'));
   }, [saved]);
 
   const parsed = parseEmails(value);
   const invalid = parsed.filter((e) => !EMAIL_RE.test(e));
-  const isDirty = parsed.join('\n') !== saved.join('\n');
+  const isDirty = saved !== undefined && parsed.join('\n') !== saved.join('\n');
 
   const saveMutation = useMutation({
     mutationFn: async (emails: string[]) => {
+      // Segunda trava: sem a lista lida, não grava nada.
+      if (!pronta) throw new Error('A lista ainda não foi carregada. Clique em Tentar de novo.');
       const { error } = await (supabase as any).from('system_settings').upsert(
         {
           key: BUG_RECIPIENTS_KEY,
@@ -87,7 +95,7 @@ export const BugReportSettings = () => {
       );
       queryClient.invalidateQueries({ queryKey: ['system-settings', BUG_RECIPIENTS_KEY] });
     },
-    onError: (e) => toast.error(`Não foi possível salvar. ${motivoDoErro(e)}`),
+    onError: (e) => toast.error(`Não foi possível salvar. ${fraseDoErro(e)}`),
   });
 
   return (
@@ -102,7 +110,27 @@ export const BugReportSettings = () => {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {isLoading ? (
+        {lista.isError ? (
+          <Alert variant="destructive" data-testid="erro-lista-relatos">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription className="space-y-3">
+              <p>
+                Não foi possível carregar a lista de quem recebe os relatos. A lista salva continua
+                guardada: nada foi apagado. {motivoDoErro(lista.error)}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void lista.refetch()}
+                disabled={lista.isFetching}
+                className="gap-2"
+              >
+                <RefreshCw className={`w-4 h-4 ${lista.isFetching ? 'animate-spin' : ''}`} />
+                {lista.isFetching ? 'Tentando...' : 'Tentar de novo'}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : !pronta ? (
           <Skeleton className="h-28 w-full" />
         ) : (
           <>

@@ -14,6 +14,7 @@ import { useTenant } from '@/contexts/TenantContext';
 import { NewReportModal } from './NewReportModal';
 import { ViewTemplateModal } from './ViewTemplateModal';
 import { DeleteConfirmationModal } from './DeleteConfirmationModal';
+import { fraseDoErro } from '@/lib/errors/mensagemDoErro';
 
 // Mapeamento de ícones por tipo de relatório
 const getIconByType = (type: string | null) => {
@@ -158,7 +159,7 @@ export const ReportTemplates = ({ onCriar }: ReportTemplatesProps = {}) => {
       <Alert variant="destructive">
         <AlertCircle className="h-4 w-4" />
         <AlertDescription>
-          Erro ao carregar templates: {error.message}
+          Não foi possível carregar os modelos de relatório. {fraseDoErro(error)}
         </AlertDescription>
       </Alert>
     );

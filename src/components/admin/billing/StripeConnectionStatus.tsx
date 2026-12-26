@@ -18,6 +18,7 @@ import {
 } from '@/lib/billing/adminBilling';
 import { stripeService } from '@/services/stripeService';
 import { useToast } from '@/hooks/use-toast';
+import { fraseDoErro } from '@/lib/errors/mensagemDoErro';
 
 /**
  * Aba Conexão do Faturamento (superadmin). SÓ mostra o estado: a chave do
@@ -46,7 +47,7 @@ export function StripeConnectionStatus() {
       void consulta.refetch();
     },
     onError: (e: Error) =>
-      toast({ title: 'Não foi possível marcar os eventos', description: e.message, variant: 'destructive' }),
+      toast({ title: 'Não foi possível marcar os eventos', description: fraseDoErro(e), variant: 'destructive' }),
   });
   // Resultado de "Criar produto e preço da API": fica na tela até sair da aba,
   // para dar tempo de copiar os dois ids para os secrets.
@@ -61,7 +62,7 @@ export function StripeConnectionStatus() {
       void consulta.refetch();
     },
     onError: (e: Error) =>
-      toast({ title: 'Não foi possível criar o produto da API', description: e.message, variant: 'destructive' }),
+      toast({ title: 'Não foi possível criar o produto da API', description: fraseDoErro(e), variant: 'destructive' }),
   });
   const copiar = async (texto: string) => {
     try {
@@ -119,7 +120,7 @@ export function StripeConnectionStatus() {
           ) : consulta.error ? (
             <Alert variant="destructive">
               <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>{(consulta.error as Error).message}</AlertDescription>
+              <AlertDescription>Não foi possível consultar o Stripe. {fraseDoErro(consulta.error)}</AlertDescription>
             </Alert>
           ) : status && !status.connected ? (
             <Alert variant="destructive">

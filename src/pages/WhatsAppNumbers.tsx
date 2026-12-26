@@ -74,6 +74,7 @@ import {
   startInstagramConnect,
   useInstagramConnectEnabled,
 } from '@/hooks/useInstagramConnect';
+import { fraseDoErro } from '@/lib/errors/mensagemDoErro';
 
 type ProviderType = 'evolution' | 'waha' | 'official' | 'instagram';
 
@@ -535,7 +536,7 @@ export default function WhatsAppNumbers() {
           <CardContent className="p-6">
             <div className="flex items-center gap-2 text-destructive">
               <AlertCircle className="h-4 w-4" />
-              <span className="text-sm">Erro ao carregar instâncias: {error.message}</span>
+              <span className="text-sm">Não foi possível carregar os números. {fraseDoErro(error)}</span>
             </div>
           </CardContent>
         </Card>

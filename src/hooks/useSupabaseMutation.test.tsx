@@ -90,7 +90,8 @@ describe('useSupabaseMutation: insert e upsert gravam o mesmo de sempre', () => 
     expect(argsDe('eq')).toEqual(['id', 't1']);
     chamadas.length = 0;
     await rodar('tags', 'delete', undefined, { filter: { column: 'id', operator: 'eq', value: 't2' } });
-    expect(argsDe('delete')).toEqual([]);
+    // Desde o lote A (C20): o delete pede a contagem, para não dizer "excluído" quando nada saiu.
+    expect(argsDe('delete')).toEqual([{ count: 'exact' }]);
     expect(argsDe('eq')).toEqual(['id', 't2']);
   });
 });

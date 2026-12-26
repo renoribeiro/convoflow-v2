@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useTenant } from '@/contexts/TenantContext';
 import { colunasPadrao } from '@/lib/db/colunasFechadas';
-import { motivoDoErro, tituloDoErro } from '@/lib/errors/mensagemDoErro';
+import { CODIGO_SEM_LINHA, motivoDoErro, tituloDoErro } from '@/lib/errors/mensagemDoErro';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/integrations/supabase/types';
 
@@ -16,6 +16,12 @@ interface UseSupabaseMutationOptions {
   invalidateQueries?: string[][];
   successMessage?: string;
   errorMessage?: string;
+  /**
+   * Só para `delete`: a frase quando nenhuma linha foi apagada (a regra de
+   * acesso escondeu a linha, ou ela já tinha saído). Sem ela vale a frase
+   * neutra SEM_LINHA_PADRAO. Nunca aparece "excluído" nesse caso.
+   */
+  semLinhaMessage?: string;
   onSuccess?: (data: any, variables?: any, context?: any) => void;
   onError?: (error: any, variables?: any, context?: any) => void;
 }
@@ -30,13 +36,18 @@ interface MutationOptions {
   filter?: MutationFilter;
 }
 
+/** Frase neutra de exclusão que não apagou nada (checkup C20). */
+export const SEM_LINHA_PADRAO =
+  'Nada foi excluído: o item já não está aqui, ou você não tem permissão para excluí-lo. Atualize a página e confira.';
+
 export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
   const { 
     table, 
     operation, 
     invalidateQueries = [], 
-    successMessage, 
+    successMessage,
     errorMessage,
+    semLinhaMessage,
     onSuccess,
     onError 
   } = options;
@@ -103,7 +114,9 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
           query = query.select(colunasPadrao(table));
           break;
         case 'delete':
-          query = supabase.from(table as NomeDeTabela).delete();
+          // count: o banco diz quantas linhas apagou, sem precisar ler a
+          // linha de volta (quem pode apagar e não pode ler continua igual).
+          query = supabase.from(table as NomeDeTabela).delete({ count: 'exact' });
           if (mutationOptions?.filter) {
             const { column, operator, value } = mutationOptions.filter;
             switch (operator) {
@@ -155,10 +168,17 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
           throw new Error(`Operação não suportada: ${operation}`);
       }
 
-      const { data: result, error } = await query;
+      const { data: result, error, count } = await query;
 
       if (error) {
         throw error;
+      }
+
+      // DELETE que não apaga nada não dá erro no banco (a regra de acesso
+      // escondeu a linha, ou ela já saiu). Sem linha apagada a tela não pode
+      // dizer "excluído" (checkup C20).
+      if (operation === 'delete' && count === 0) {
+        throw Object.assign(new Error(semLinhaMessage ?? SEM_LINHA_PADRAO), { code: CODIGO_SEM_LINHA });
       }
 
       return result;
@@ -185,9 +205,10 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
 
       // Quem tem aviso próprio (onError) avisa sozinho: um aviso só na tela.
       if (!onError || errorMessage) {
+        const semLinha = (error as { code?: string } | null)?.code === CODIGO_SEM_LINHA;
         toast({
           title: tituloDoErro(operation === 'delete' ? 'excluir' : 'salvar'),
-          description: errorMessage || motivoDoErro(error),
+          description: semLinha ? motivoDoErro(error) : errorMessage || motivoDoErro(error),
           variant: "destructive",
         });
       }

@@ -16,6 +16,13 @@ import {
   createRateLimitResponse,
   RATE_LIMIT_PRESETS,
 } from '../_shared/rateLimit.ts';
+import {
+  quemRecebeAvisoDoNumero,
+  textoContaDoNumeroMudou,
+  textoNumeroRestrito,
+  textoQualidadeCaiu,
+  type PerfilParaAviso,
+} from '../_shared/aviso-do-numero-meta.ts';
 
 /**
  * Meta Cloud API webhook receiver.
@@ -610,9 +617,7 @@ async function handleAccountUpdate(
       supabase,
       inst,
       restricted ? 'Conta WhatsApp restrita pela Meta' : 'Atualização da conta WhatsApp (Meta)',
-      restricted
-        ? `O número "${inst.name}" foi RESTRITO pela Meta (${event}). Pare os envios e revise a conformidade (.agent/skills/whatsapp-policies/SKILL.md).`
-        : `A conta do número "${inst.name}" mudou de estado na Meta (${event}).`,
+      restricted ? textoNumeroRestrito(inst.name) : textoContaDoNumeroMudou(inst.name),
       restricted ? 'error' : 'warning',
       { source: 'meta-webhook', kind: 'account_update', event },
     );
@@ -668,7 +673,7 @@ async function handlePhoneQualityUpdate(
       supabase,
       inst,
       'Qualidade do número WhatsApp caiu',
-      `O número "${inst.name}" teve queda de qualidade na Meta (${event}${quality ? `, rating ${quality}` : ''}). Reduza envios e melhore a conformidade para não ser restrito.`,
+      textoQualidadeCaiu(inst.name, quality),
       'warning',
       { source: 'meta-webhook', kind: 'phone_number_quality_update', event, quality },
     );
@@ -676,7 +681,9 @@ async function handlePhoneQualityUpdate(
 }
 
 /**
- * Notifica super_admins (global) + usuários do tenant dono da instância.
+ * Notifica o Gestor ativo da Loja dona do número, o Gerente ativo da Conta
+ * dela e os Superadmins ativos, uma vez por pessoa (checkup C31; a regra mora
+ * em _shared/aviso-do-numero-meta.ts).
  */
 async function notifyInstanceAdmins(
   supabase: SupabaseClient,
@@ -687,20 +694,33 @@ async function notifyInstanceAdmins(
   metadata: Record<string, unknown>,
 ) {
   try {
-    const { data: supers } = await supabase.from('profiles').select('user_id').eq('role', 'superadmin');
-    const { data: tenantUsers } = await supabase
+    const { data: loja } = await supabase
+      .from('tenants')
+      .select('parent_tenant_id')
+      .eq('id', inst.tenant_id)
+      .maybeSingle();
+    const contaId = (loja as { parent_tenant_id: string | null } | null)?.parent_tenant_id ?? null;
+
+    const { data: supers } = await supabase
       .from('profiles')
-      .select('user_id')
-      .eq('tenant_id', inst.tenant_id);
+      .select('user_id, role, status, tenant_id')
+      .eq('role', 'superadmin')
+      .eq('status', 'active');
+    const { data: daLoja } = await supabase
+      .from('profiles')
+      .select('user_id, role, status, tenant_id')
+      .in('tenant_id', contaId ? [inst.tenant_id, contaId] : [inst.tenant_id])
+      .in('role', ['gestor', 'gerente'])
+      .eq('status', 'active');
 
-    const userIds = new Set<string>();
-    for (const p of [...(supers ?? []), ...(tenantUsers ?? [])]) {
-      const uid = (p as { user_id: string | null }).user_id;
-      if (uid) userIds.add(uid);
-    }
+    const userIds = quemRecebeAvisoDoNumero(
+      [...(supers ?? []), ...(daLoja ?? [])] as PerfilParaAviso[],
+      inst.tenant_id,
+      contaId,
+    );
 
-    if (userIds.size === 0) return;
-    const rows = [...userIds].map((uid) => ({ user_id: uid, title, message, type, metadata }));
+    if (userIds.length === 0) return;
+    const rows = userIds.map((uid) => ({ user_id: uid, title, message, type, metadata }));
     await supabase.from('notifications').insert(rows);
   } catch (e) {
     // Notificação é best-effort — nunca derrube o processamento do webhook.

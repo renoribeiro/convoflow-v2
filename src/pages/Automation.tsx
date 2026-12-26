@@ -78,7 +78,13 @@ const Automation = () => {
     // coluna por coluna com o banco de produção.
   }) as unknown as UseQueryResult<AutomationFlow[]>;
 
-  const deleteFlowMutation = useSupabaseMutation({ table: 'automation_flows', operation: 'delete', invalidateQueries: [['automation-flows']], successMessage: 'Automação excluída com sucesso!' });
+  const deleteFlowMutation = useSupabaseMutation({
+    table: 'automation_flows',
+    operation: 'delete',
+    invalidateQueries: [['automation-flows']],
+    successMessage: 'Automação excluída com sucesso!',
+    semLinhaMessage: 'Nada foi excluído: esta automação já não está nesta Loja, ou você não tem permissão para excluí-la. Atualize a página e confira.',
+  });
   const toggleFlowMutation = useSupabaseMutation({ table: 'automation_flows', operation: 'update', invalidateQueries: [['automation-flows']], successMessage: 'Situação da automação atualizado!' });
   const duplicateFlowMutation = useSupabaseMutation({ table: 'automation_flows', operation: 'insert', invalidateQueries: [['automation-flows']], successMessage: 'Automação duplicada com sucesso!' });
 
@@ -110,7 +116,8 @@ const Automation = () => {
       await deleteFlowMutation.mutateAsync({ data: deleteTarget.id, options: { filter: { column: 'id', operator: 'eq', value: deleteTarget.id } } } as any);
       setDeleteTarget(null);
     } catch {
-      toast({ title: 'Não foi possível excluir a automação', description: 'Tente de novo em instantes.', variant: 'destructive' });
+      // O aviso já saiu do useSupabaseMutation, com o motivo certo (inclusive
+      // "Nada foi excluído"). Um segundo aviso aqui dizia "Tente de novo".
     }
   };
 

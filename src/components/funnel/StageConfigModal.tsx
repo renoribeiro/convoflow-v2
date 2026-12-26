@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { Tables } from '@/integrations/supabase/types';
 import { CORES_DE_ETAPA, corDaEtapa } from '@/lib/funnel/corDaEtapa';
+import { CODIGO_SEM_LINHA } from '@/lib/errors/mensagemDoErro';
 
 interface Stage {
   id: string;
@@ -138,16 +139,20 @@ export const StageConfigModal = ({ isOpen, onClose }: StageConfigModalProps) => 
     table: 'funnel_stages',
     operation: 'delete',
     invalidateQueries: [['funnel_stages']],
+    semLinhaMessage: 'Nada foi apagado: esta etapa já não está nesta Loja, ou você não tem permissão para apagá-la. Atualize a página e confira.',
     onSuccess: () => {
       toast({ title: 'Etapa apagada' });
       refetch();
     },
-    onError: (error: { code?: string } | null) => {
+    onError: (error: { code?: string; message?: string } | null) => {
       // 23503: etapa com lead dentro (contacts.current_stage_id) ou usada numa
       // sequência de follow-up. O banco recusa de propósito.
+      // SEM_LINHA: o banco não apagou nada (checkup C20); a frase vem pronta.
       const description = error?.code === '23503'
         ? 'Esta etapa tem contatos ou é usada numa sequência de follow up. Mova os cartões para outra etapa antes de apagar.'
-        : 'Tente de novo em instantes.';
+        : error?.code === CODIGO_SEM_LINHA && error.message
+          ? error.message
+          : 'Tente de novo em instantes.';
       toast({ title: 'Não foi possível apagar a etapa', description, variant: 'destructive' });
     }
   });

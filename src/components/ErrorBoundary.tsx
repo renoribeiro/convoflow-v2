@@ -122,7 +122,7 @@ class ErrorBoundary extends Component<Props, State> {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-muted-foreground text-center">
-                  Encontramos um erro inesperado. Nossa equipe foi notificada e está trabalhando para resolver o problema.
+                  Encontramos um erro inesperado. Recarregue a página. Se o erro continuar, fale com o suporte do ConvoFlow.
                 </p>
 
                 {showDetails && error && (

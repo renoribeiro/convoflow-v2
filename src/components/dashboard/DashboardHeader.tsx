@@ -82,7 +82,7 @@ export const DashboardHeader = ({ period }: DashboardHeaderProps) => {
               </PopoverContent>
             </Popover>
           </div>
-          <DicaDoCampo rotulo="Período" texto="Vale para os cartões, o gráfico e a seção Atendimento. Precisa de Atenção, Por atendente, o funil e os números mostram o momento atual." />
+          <DicaDoCampo rotulo="Período" texto="Vale para Novos Contatos, Mensagens Enviadas, o gráfico e a seção Atendimento. Conversas Ativas e Taxa de Conversão mostram o momento atual; só a seta delas compara com o período." />
         </div>
       }
     />

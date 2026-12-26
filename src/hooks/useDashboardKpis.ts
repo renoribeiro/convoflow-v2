@@ -1,6 +1,7 @@
 import { useSupabaseQuery, useSupabaseCount } from './useSupabaseQuery';
 import { useTenant } from '@/contexts/TenantContext';
 import { diaEmBrasilia, diaIso, inicioDoDiaEmBrasilia, rotuloDiaCurto, somarDias } from '@/lib/datas/brasilia';
+import { variacaoPct } from '@/lib/dashboard/variacao';
 import type { UsePeriodFilterResult } from './usePeriodFilter';
 import {
   sumCounts,
@@ -57,10 +58,7 @@ type FunnelStageRow = { id: string; order: number; is_final: boolean | null };
 
 const SPARK_DAYS = 7;
 
-const deltaPct = (current: number, previous: number): number => {
-  if (previous === 0) return current > 0 ? 100 : 0;
-  return ((current - previous) / previous) * 100;
-};
+const deltaPct = variacaoPct;
 
 /** Os 7 dias da sparkline (dias de Brasília), em ordem, com a chave AAAA-MM-DD de cada um. */
 function sparkDays(): Array<{ key: string; label: string }> {

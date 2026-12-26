@@ -25,6 +25,7 @@ import {
   type AttendantStatusInfo,
 } from '@/lib/billing/adminBilling';
 import { stripeService } from '@/services/stripeService';
+import { fraseDoErro } from '@/lib/errors/mensagemDoErro';
 
 interface AttendantSeatsDialogProps {
   /** A Conta aberta; null fecha a janela. */
@@ -121,7 +122,7 @@ export function AttendantSeatsDialog({ conta, onOpenChange }: AttendantSeatsDial
       else toast.warning(r.message);
       recarregar();
     },
-    onError: (e: Error) => toast.error(`Cobrança não sincronizada: ${e.message}`),
+    onError: (e: Error) => toast.error(`Cobrança não sincronizada: ${fraseDoErro(e)}`),
   });
 
   const gravarPreco = useMutation({
@@ -131,7 +132,7 @@ export function AttendantSeatsDialog({ conta, onOpenChange }: AttendantSeatsDial
       toast.success(r.changed ? `Preço salvo: ${formatCents(r.priceCents)} por atendente extra.` : 'O preço já era este.');
       recarregar();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(fraseDoErro(e)),
   });
 
   const centsDigitados = parseReaisToCents(preco);
@@ -187,7 +188,7 @@ export function AttendantSeatsDialog({ conta, onOpenChange }: AttendantSeatsDial
       // que cobrar: sem assinatura, nada).
       if (r?.changed !== false) sincronizar.mutate();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Não foi possível salvar as vagas.');
+      toast.error(fraseDoErro(e));
     }
   };
 
@@ -210,7 +211,7 @@ export function AttendantSeatsDialog({ conta, onOpenChange }: AttendantSeatsDial
               <Skeleton className="h-16 w-full rounded-md" />
             ) : status.error ? (
               <p className="text-sm text-destructive">
-                Não foi possível ler a cobrança desta Conta: {(status.error as Error).message}
+                Não foi possível ler a cobrança desta Conta. {fraseDoErro(status.error)}
               </p>
             ) : info ? (
               <>

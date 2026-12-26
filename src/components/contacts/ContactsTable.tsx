@@ -266,7 +266,10 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
     operation: 'delete',
     invalidateQueries: [['contacts']],
     successMessage: 'Contato excluído com sucesso!',
-    errorMessage: 'Não foi possível excluir o contato. Tente de novo em instantes.'
+    errorMessage: 'Não foi possível excluir o contato. Tente de novo em instantes.',
+    // Nenhuma linha apagada: hoje é o Gerente numa Loja (o banco não dá a
+    // ele DELETE em contacts de Loja). Checkup C20.
+    semLinhaMessage: 'Você não tem permissão para excluir este contato. Peça ao Gestor da Loja.',
   });
 
   const consentMutation = useSupabaseMutation({

@@ -24,7 +24,7 @@ import {
   Megaphone,
   Store,
 } from 'lucide-react';
-import { useRastreamentoResumo } from '@/hooks/useTracking';
+import { useEscopoDoRastreamento, useRastreamentoResumo } from '@/hooks/useTracking';
 import {
   PeriodoRastreamento,
   fontesSomadas,
@@ -119,7 +119,21 @@ interface TrackingDashboardProps {
 }
 
 export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
+  const { tenantId } = useEscopoDoRastreamento();
   const { data: resumo, isLoading, error } = useRastreamentoResumo(periodo);
+
+  // Superadmin sem Conta escolhida: a consulta não roda (precisa de uma Conta
+  // ou Loja). Sem este aviso os cartões ficavam carregando para sempre e a
+  // lista dizia "Nenhum contato com origem no período" (checkup T03).
+  if (!tenantId) {
+    return (
+      <EmptyState
+        icon={<Store />}
+        title="Escolha uma Conta"
+        description="O Resumo mostra os números de uma Conta ou Loja. Escolha uma no seletor do topo."
+      />
+    );
+  }
 
   if (error) {
     return (

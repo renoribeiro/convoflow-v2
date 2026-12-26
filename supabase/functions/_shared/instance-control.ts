@@ -94,9 +94,11 @@ export interface ControlResult {
   body: Record<string, unknown>;
 }
 
+// Nenhuma frase daqui manda excluir o número: número com histórico não se
+// exclui, e excluir apagaria as conversas (checkup C29).
 export const SEM_CREDENCIAL_SERVIDOR =
-  'Este número não tem chave salva no ConvoFlow. Abra os detalhes do número e use "Substituir chave", ' +
-  'ou exclua e crie de novo para o ConvoFlow guardar a chave dele.';
+  'Este número não tem chave salva no ConvoFlow. Abra os detalhes do número e use "Substituir chave". ' +
+  'Não exclua o número: as conversas ficam guardadas.';
 
 const fail = (status: number, reason: string, error: string, extra: Record<string, unknown> = {}): ControlResult => ({
   status,
@@ -160,7 +162,7 @@ function providerFailure(provider: string, res: ProviderResponse): ControlResult
     return fail(502, 'provider_not_found',
       provider === 'waha'
         ? 'A sessão deste número não existe no seu servidor WAHA.'
-        : 'Este número não existe mais no servidor de WhatsApp do ConvoFlow. Exclua e conecte de novo.');
+        : 'Este número não existe mais no servidor de WhatsApp do ConvoFlow. Não exclua o número: fale com o suporte do ConvoFlow para recriá-lo. As conversas ficam guardadas.');
   }
   return fail(502, 'provider_error', `O servidor do WhatsApp respondeu ${res.status}. Tente de novo em instantes.`);
 }
@@ -415,7 +417,7 @@ async function doReplaceKey(
     };
   } else {
     if (!current?.baseUrl) {
-      return fail(409, 'no_server', 'Este número não tem o endereço do servidor WAHA salvo. Exclua e cadastre de novo.');
+      return fail(409, 'no_server', 'Este número não tem o endereço do servidor WAHA salvo. Não exclua o número: fale com o suporte do ConvoFlow para salvar o endereço de novo. As conversas ficam guardadas.');
     }
     baseUrl = trimSlash(current.baseUrl);
     probe = {

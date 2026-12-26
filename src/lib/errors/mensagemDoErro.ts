@@ -25,6 +25,13 @@ export const CODIGO_LIMITE_DO_TESTE = 'CF429';
 /** SQLSTATE das regras de cadastro com frase pronta (Agentes de IA, migração 20261209000001). */
 export const CODIGO_REGRA_DO_CADASTRO = 'CF422';
 
+/**
+ * Exclusão que não apagou nenhuma linha. O banco não dá erro quando a regra
+ * de acesso esconde a linha ou quando ela já saiu: só não apaga. Quem lança
+ * este código já escreveu a frase para a pessoa (checkup C20).
+ */
+export const CODIGO_SEM_LINHA = 'SEM_LINHA';
+
 interface ErroDoBanco {
   code?: unknown;
   message?: unknown;
@@ -55,6 +62,11 @@ export function motivoDoErro(error: unknown): string {
     return message;
   }
 
+  // Nada foi excluído: a frase já vem pronta de quem tentou excluir.
+  if (code === CODIGO_SEM_LINHA && message) {
+    return message;
+  }
+
   if (code === '42501' || status === 401 || status === 403 || /permission denied|row-level security/i.test(message)) {
     return 'Você não tem permissão para isso. Peça ao Gestor da Loja.';
   }
@@ -71,4 +83,35 @@ export function motivoDoErro(error: unknown): string {
     return 'Não foi possível falar com o servidor. Confira a internet e tente de novo.';
   }
   return 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.';
+}
+
+/**
+ * Texto que não é para a pessoa: inglês do banco, da rede, do Stripe ou da
+ * biblioteca ("violates", "Failed to fetch", "Edge Function returned a non-2xx
+ * status code", "Forbidden", "[object Object]"). As frases das nossas funções
+ * são em pt-BR e não usam estas palavras.
+ */
+const PARECE_TEXTO_TECNICO =
+  /\b(the|is|of|to|and|not|failed|error|invalid|denied|forbidden|unauthorized|returned|unexpected|cannot|could|does|exist|exists|violates|duplicate|null|request|function|column|relation|permission|network|timeout|aborted|undefined|object|found|missing|required|non-2xx|status code)\b|PGRST|JWT|\[object|^[A-Z][a-z]+Error\b/i;
+
+/**
+ * A frase para a tela quando o erro pode vir de uma função nossa (RPC, gatilho
+ * ou função do servidor) que já escreveu o motivo em pt-BR: essa frase vai
+ * como está. Texto técnico, em inglês ou da rede vira o motivoDoErro
+ * (checkup T19). O texto cru continua só no log de quem chamou.
+ */
+export function fraseDoErro(error: unknown): string {
+  const e = (error ?? {}) as ErroDoBanco;
+  const code = typeof e.code === 'string' ? e.code : '';
+  const message = typeof e.message === 'string' ? e.message.trim() : '';
+  if (
+    code === CODIGO_CONTA_SEM_ACESSO ||
+    code === CODIGO_LIMITE_DO_TESTE ||
+    code === CODIGO_REGRA_DO_CADASTRO ||
+    code === CODIGO_SEM_LINHA
+  ) {
+    return motivoDoErro(error);
+  }
+  if (message && !PARECE_TEXTO_TECNICO.test(message)) return message;
+  return motivoDoErro(error);
 }

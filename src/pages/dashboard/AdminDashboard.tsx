@@ -59,6 +59,7 @@ import { ptBR } from 'date-fns/locale';
 import { ligarApiManual, podeLiberarApiManual } from '@/lib/api/addon';
 import { adminAccessLabel, type AccessLabelTone } from '@/lib/billing/subscriptionView';
 import { avaliarTrocaDeCargo, type LugarDaPessoa } from '@/lib/users/trocaDeCargo';
+import { fraseDoErro } from '@/lib/errors/mensagemDoErro';
 
 interface User {
   id: string;
@@ -95,7 +96,8 @@ interface User {
  * completo o motivo real da falha ao criar usuário.
  */
 const extrairMensagemDeErro = async (error: unknown): Promise<string> => {
-  const fallback = error instanceof Error ? error.message : 'Erro desconhecido';
+  // Sem texto, o fraseDoErro de quem chama escolhe a frase do que fazer.
+  const fallback = error instanceof Error ? error.message : '';
   const contexto = (error as { context?: unknown })?.context;
   if (!contexto) return fallback;
 
@@ -256,7 +258,7 @@ const AdminDashboard = () => {
   // Mostrar erro se houver problema na query de usuários
   React.useEffect(() => {
     if (usersError) {
-      toast.error('Não foi possível carregar os usuários. ' + usersError.message);
+      toast.error('Não foi possível carregar os usuários. ' + fraseDoErro(usersError));
     }
   }, [usersError]);
 
@@ -273,7 +275,7 @@ const AdminDashboard = () => {
       refetchUsers();
     },
     onError: (error) => {
-      toast.error('Não foi possível atualizar o usuário. ' + error.message);
+      toast.error('Não foi possível atualizar o usuário. ' + fraseDoErro(error));
     }
   });
 
@@ -375,7 +377,7 @@ const AdminDashboard = () => {
       refetchUsers();
     } catch (error: any) {
       logger.error('Erro ao criar usuário', { error: error?.message ?? 'Erro desconhecido' });
-      toast.error('Não foi possível criar o usuário. ' + (error.message || 'Erro desconhecido'));
+      toast.error('Não foi possível criar o usuário. ' + fraseDoErro(error));
     } finally {
       setIsLoading(false);
     }
@@ -460,7 +462,7 @@ const AdminDashboard = () => {
       refetchTenants();
       refetchUsers();
     } catch (error: any) {
-      toast.error('Não foi possível alterar o acesso. ' + error.message);
+      toast.error('Não foi possível alterar o acesso. ' + fraseDoErro(error));
       throw error;
     }
   };
@@ -474,7 +476,7 @@ const AdminDashboard = () => {
       );
       refetchTenants();
     } catch (error: any) {
-      toast.error(error.message || 'Não foi possível alterar a API desta Conta.');
+      toast.error('Não foi possível alterar a API desta Conta. ' + fraseDoErro(error));
       throw error;
     }
   };
@@ -497,7 +499,7 @@ const AdminDashboard = () => {
       refetchUsers();
     } catch (error: any) {
       logger.error('Erro ao excluir usuário', { error: error?.message ?? 'Erro desconhecido' });
-      toast.error('Não foi possível excluir o usuário. ' + (error.message || 'Erro desconhecido'));
+      toast.error('Não foi possível excluir o usuário. ' + fraseDoErro(error));
     } finally {
       setIsLoading(false);
     }

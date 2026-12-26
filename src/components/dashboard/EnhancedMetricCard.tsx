@@ -51,6 +51,8 @@ export const EnhancedMetricCard = ({
   const delta = metric.deltaPct;
   const positive = (delta ?? 0) >= 0;
   const showDelta = !hideDelta && delta !== null && Number.isFinite(delta);
+  // Período anterior sem nada: não há seta, e o cartão diz isso (checkup C18).
+  const semAnterior = !hideDelta && delta === null && metric.previousValue === 0;
   const clickable = !!href;
 
   return (
@@ -94,6 +96,9 @@ export const EnhancedMetricCard = ({
                 {Math.abs(delta!).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
                 <span className="ml-1 font-normal text-muted-foreground">vs período anterior</span>
               </div>
+            )}
+            {semAnterior && (
+              <div className="mt-2 text-xs text-muted-foreground">sem dados no período anterior</div>
             )}
           </div>
 

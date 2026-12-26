@@ -343,7 +343,7 @@ export const BugReportButton: React.FC<BugReportButtonProps> = ({
             </DialogHeader>
 
             <p className="text-sm text-muted-foreground">
-              Nossa equipe já foi avisada e vai analisar o que você enviou.
+              Recebemos o seu relato.
             </p>
 
             <Button onClick={() => handleOpenChange(false)} className="w-full">
