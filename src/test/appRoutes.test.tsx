@@ -111,7 +111,6 @@ vi.mock('@/contexts/AuthContext', () => ({
     session: estado.sessao ? { access_token: 'tok' } : null,
     isLoading: estado.authCarregando,
     login: vi.fn(async () => {}),
-    register: vi.fn(async () => {}),
     logout: vi.fn(async () => {}),
   }),
 }));

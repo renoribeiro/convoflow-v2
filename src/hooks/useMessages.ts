@@ -273,55 +273,6 @@ export const useMarkMessagesAsRead = () => {
   });
 };
 
-// Hook para deletar mensagem
-export const useDeleteMessage = () => {
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-  const { tenant } = useTenant();
-
-  return useMutation({
-    mutationFn: async (messageId: string) => {
-      if (!tenant?.id) {
-        throw new Error('Tenant ID is required');
-      }
-
-      const { error } = await supabase
-        .from('messages')
-        .delete()
-        .eq('id', messageId)
-        .eq('tenant_id', tenant.id);
-
-      if (error) {
-        throw error;
-      }
-
-      return messageId;
-    },
-    onSuccess: (messageId) => {
-      // Invalidar todas as queries de mensagens
-      queryClient.invalidateQueries({ 
-        queryKey: ['messages'] 
-      });
-      queryClient.invalidateQueries({ 
-        queryKey: ['conversations'] 
-      });
-      
-      toast({
-        title: 'Mensagem deletada',
-        description: 'A mensagem foi removida com sucesso.',
-      });
-    },
-    onError: (error) => {
-      console.error('Error deleting message:', error);
-      toast({
-        title: 'Não foi possível excluir a mensagem',
-        description: 'Ocorreu um erro ao deletar a mensagem. Tente novamente.',
-        variant: 'destructive',
-      });
-    },
-  });
-};
-
 /**
  * Junta todas as páginas em uma única lista em ordem cronológica crescente.
  *

@@ -4,6 +4,7 @@ import { Button } from './ui/button';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { captureError, addBreadcrumb } from '@/lib/sentry';
+import { caminhoLimpo } from '@/lib/logging/caminhoLimpo';
 
 interface Props {
   children: ReactNode;
@@ -73,7 +74,7 @@ class ErrorBoundary extends Component<Props, State> {
     captureError(error, {
       componentStack: errorInfo.componentStack,
       userAgent: navigator.userAgent,
-      url: window.location.href,
+      url: caminhoLimpo(window.location.pathname),
       errorId: this.state.errorId,
       level: this.props.level,
     });

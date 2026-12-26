@@ -438,7 +438,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Preencha os dados do número e do servidor',
         body:
-          'Preencha "Nome do número", "Endereço do seu servidor WAHA" (o campo vem com um endereço de exemplo: troque pelo seu), "Chave do servidor WAHA (X-Api-Key)", se o servidor exigir, e "Nome da sessão".',
+          'Preencha "Nome do número", "Endereço do seu servidor WAHA" (o campo vem vazio: escreva o endereço do seu servidor), "Chave do servidor WAHA (X-Api-Key)", se o servidor exigir, e "Nome da sessão".',
       },
       {
         title: 'Clique em "Salvar número"',

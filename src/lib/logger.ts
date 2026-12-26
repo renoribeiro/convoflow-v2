@@ -4,6 +4,17 @@
  */
 
 import { env } from './env';
+import { caminhoLimpo } from './logging/caminhoLimpo';
+
+/**
+ * Envio dos registros para fora do navegador: DESLIGADO (checkup 2026-12, S11
+ * passo 1). O destino antigo (/api/logs) não existe. Quando houver destino (uma
+ * função e uma tabela nossas, decisão de 25/12, passo 2), ligue aqui e ponha o
+ * endereço em REMOTE_ENDPOINT. O registro já sai só com o caminho limpo da
+ * página e sem ids da pessoa ou da Conta.
+ */
+const REMOTE_ENABLED = false;
+const REMOTE_ENDPOINT: string | undefined = undefined;
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 type LogCategory = 'auth' | 'api' | 'ui' | 'database' | 'performance' | 'security' | 'business' | 'system';
@@ -97,24 +108,15 @@ class EnhancedSecureLogger {
       return {};
     }
 
-    try {
-      // Tentar obter informações do usuário do localStorage ou contexto
-      const userStr = localStorage.getItem('user');
-      const tenantStr = localStorage.getItem('tenant');
-      
-      return {
-        userId: userStr ? JSON.parse(userStr)?.id : undefined,
-        tenantId: tenantStr ? JSON.parse(tenantStr)?.id : undefined
-      };
-    } catch {
-      return {};
-    }
+    // Ids da pessoa e da Conta não vão no registro (S11): quem precisar
+    // deles no passo 2 pega no servidor, pela sessão.
+    return {};
   }
 
   private getMetadata(): LogEntry['metadata'] {
     return {
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
-      url: typeof window !== 'undefined' ? window.location.href : undefined
+      url: typeof window !== 'undefined' ? caminhoLimpo(window.location.pathname) : undefined
     };
   }
 
@@ -136,10 +138,9 @@ class EnhancedSecureLogger {
 
     try {
       await this.sendLogsToService(logsToSend);
-    } catch (error) {
-      // Recolocar logs no buffer se falhar
-      this.logBuffer.unshift(...logsToSend);
-      console.error('Failed to flush logs:', error);
+    } catch {
+      // Falhou: descarta. Recolocar na fila fazia o lote crescer sem fim e
+      // ser reenviado a cada 30 s (S11).
     }
   }
 
@@ -438,13 +439,13 @@ interface PerformanceTracker {
 // Create and export a global logger instance
 export const logger = new EnhancedSecureLogger({
   enableConsole: import.meta.env.DEV,
-  enableRemote: import.meta.env.PROD,
+  enableRemote: REMOTE_ENABLED,
   enablePerformanceTracking: true,
-  enableUserTracking: true,
+  enableUserTracking: false,
   maxLogLevel: import.meta.env.DEV ? 'debug' : 'info',
   batchSize: 10,
   flushInterval: 30000, // 30 seconds
-  remoteEndpoint: import.meta.env.VITE_LOG_ENDPOINT || '/api/logs'
+  remoteEndpoint: REMOTE_ENDPOINT
 });
 
 // Export logger instance as default

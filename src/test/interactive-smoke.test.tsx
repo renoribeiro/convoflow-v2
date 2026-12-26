@@ -81,7 +81,7 @@ vi.mock('@/contexts/TenantContext', async (importOriginal) => {
 });
 
 // A forma aqui espelha exatamente o value do AuthContext real
-// ({ user, session, login, register, logout, isLoading }). Mock com nome
+// ({ user, session, login, logout, isLoading }). Mock com nome
 // diferente do de verdade transforma erro do teste em "bug" que nao existe —
 // foi assim que o clique em "Sair" do paywall apareceu como quebrado.
 vi.mock('@/contexts/AuthContext', () => ({
@@ -90,7 +90,6 @@ vi.mock('@/contexts/AuthContext', () => ({
     session: { access_token: 'tok' },
     isLoading: false,
     login: vi.fn(async () => {}),
-    register: vi.fn(async () => {}),
     logout: vi.fn(async () => {}),
   }),
   AuthProvider: ({ children }: any) => <>{children}</>,

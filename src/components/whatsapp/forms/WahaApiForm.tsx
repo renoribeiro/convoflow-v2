@@ -13,7 +13,8 @@ export interface WahaFormValues {
 
 export const initialWahaValues = (): WahaFormValues => ({
   name: '',
-  serverUrl: 'https://waha.memudecore.com.br',
+  // Vazio de propósito (checkup 2026-12, S07): o servidor é do cliente.
+  serverUrl: '',
   apiKey: '',
   sessionName: 'default',
 });
@@ -52,7 +53,7 @@ export const WahaApiForm = ({ values, onChange, loading }: Props) => {
       <div className="space-y-2">
         <div className="flex items-center gap-1.5">
           <Label htmlFor="waha-url">Endereço do seu servidor WAHA *</Label>
-          <DicaDoCampo rotulo="Endereço do servidor WAHA" texto="Troque o endereço que vem preenchido pelo do seu servidor. Antes de salvar, o ConvoFlow testa se ele responde. Endereço de rede interna é recusado." />
+          <DicaDoCampo rotulo="Endereço do servidor WAHA" texto="Escreva o endereço do seu servidor WAHA. Antes de salvar, o ConvoFlow testa se ele responde. Endereço de rede interna é recusado." />
         </div>
         <Input
           id="waha-url"
