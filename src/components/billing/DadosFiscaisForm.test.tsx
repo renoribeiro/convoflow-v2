@@ -118,6 +118,9 @@ describe('DadosFiscaisForm', { timeout: 30_000 }, () => {
     expect(screen.getByText('Informe o nome completo.')).toBeInTheDocument();
     expect(screen.getByText('O CEP tem 8 números.')).toBeInTheDocument();
     expect(screen.getByText('Escolha o estado (UF).')).toBeInTheDocument();
+    // O leitor de tela lê a mensagem junto com o campo (checkup 2026-12, item 8).
+    expect(screen.getByLabelText('Nome completo')).toHaveAccessibleDescription('Informe o nome completo.');
+    expect(screen.getByLabelText('CEP')).toHaveAccessibleDescription('O CEP tem 8 números.');
     // depois de corrigir, o erro some na hora
     await user.clear(screen.getByLabelText('CPF'));
     await user.type(screen.getByLabelText('CPF'), '11144477735');

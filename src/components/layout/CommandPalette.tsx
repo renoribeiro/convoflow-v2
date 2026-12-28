@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/command';
 import { DialogTitle } from '@/components/ui/dialog';
 import { useAcessoTelas } from '@/hooks/useAcessoTelas';
-import { TELAS, acessoATela, caminhoDaTela } from '@/lib/access/telas';
+import { TELAS, acessoATela, caminhoDaTela, soDeLojaPara } from '@/lib/access/telas';
 import { ICONES_DAS_TELAS } from '@/lib/access/iconesDasTelas';
 import { useWhatsAppInstances } from '@/hooks/useWhatsAppInstances';
 import { channelOfProvider } from '@/lib/conversations/channel';
@@ -112,7 +112,8 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
   // papel do usuário — sem verificação de plano/assinatura.
   const accessiblePages: PageItem[] = useMemo(
     () =>
-      TELAS.filter((t) => acessoATela(t, ctx) === 'liberado').map((t) => ({
+      // Sem as "Exclusivo para Lojas" do superadmin (T13): levariam só ao aviso.
+      TELAS.filter((t) => acessoATela(t, ctx) === 'liberado' && !soDeLojaPara(t, ctx.papel)).map((t) => ({
         label: t.nome,
         path: caminhoDaTela(t),
         icon: ICONES[t.chave] ?? FileText,
@@ -157,7 +158,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
   // A tela Conversas, pela mesma regra do menu: sem ela, o contato abre no cartão.
   const alcancaConversas = useMemo(() => {
     const tela = TELAS.find((t) => t.chave === 'conversations');
-    return !!tela && acessoATela(tela, ctx) === 'liberado';
+    return !!tela && acessoATela(tela, ctx) === 'liberado' && !soDeLojaPara(tela, ctx.papel);
   }, [ctx]);
 
   // Achado 28 (decisão D12): o contato escolhido abre a conversa dele; sem

@@ -155,7 +155,7 @@ const Help = () => {
     <div className="space-y-6">
       <PageHeader
         title="Ajuda"
-        description="Referência completa da plataforma: tutoriais passo-a-passo, o que cada tela faz e exemplos de uso."
+        description="Referência completa da plataforma: tutoriais passo a passo, o que cada tela faz e exemplos de uso."
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Ajuda' }]}
         // Zera a boas-vindas e a lista "Primeiros passos" da pessoa. Não é
         // texto de ajuda: é o botão do onboarding, e ele decide se aparece.

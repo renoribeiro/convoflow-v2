@@ -48,29 +48,29 @@ export const CTASection = () => {
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 px-4 sm:px-0">
-            <Link to={signupEntryPath()} className="w-full sm:w-auto">
-              <Button 
-                size="xl" 
-                variant="secondary"
-                className="bg-papel text-brand-dark hover:bg-papel/90 group w-full sm:w-auto"
-              >
+            {/* T40: o link é o próprio botão (asChild), um Tab só. */}
+            <Button
+              asChild
+              size="xl"
+              variant="secondary"
+              className="bg-papel text-brand-dark hover:bg-papel/90 group w-full sm:w-auto"
+            >
+              <Link to={signupEntryPath()}>
                 {startCtaLabel()}
                 <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             
-            <a 
-              href="mailto:contato@convoflow.com.br?subject=Quero%20falar%20do%20ConvoFlow"
-              className="w-full sm:w-auto"
+            <Button
+              asChild
+              size="xl"
+              className="bg-background text-foreground hover:bg-background/90 w-full sm:w-auto"
             >
-              <Button 
-                size="xl" 
-                className="bg-background text-foreground hover:bg-background/90 w-full sm:w-auto"
-              >
+              <a href="mailto:contato@convoflow.com.br?subject=Quero%20falar%20do%20ConvoFlow">
                 Falar com Especialista
                 <Mail className="ml-2 h-5 w-5" />
-              </Button>
-            </a>
+              </a>
+            </Button>
           </div>
 
           {/* O teste grátis só aparece com as duas chaves ligadas

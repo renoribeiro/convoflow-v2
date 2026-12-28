@@ -309,7 +309,7 @@ export const DefinirSenha = () => {
               <img src={logoVertical} alt="ConvoFlow" className="h-20 w-auto dark:hidden" />
               <img src={logoVerticalDark} alt="ConvoFlow" className="h-20 w-auto hidden dark:block" />
             </div>
-            <CardTitle className="text-xl">{titulo}</CardTitle>
+            <CardTitle as="h1" className="text-xl">{titulo}</CardTitle>
             <CardDescription>{descricao}</CardDescription>
           </CardHeader>
 

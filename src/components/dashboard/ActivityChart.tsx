@@ -1,3 +1,4 @@
+import { DicaDoGrafico } from '@/components/shared/DicaDoGrafico';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { Activity } from 'lucide-react';
@@ -20,35 +21,6 @@ import type { UsePeriodFilterResult } from '@/hooks/usePeriodFilter';
 interface ActivityChartProps {
   period: UsePeriodFilterResult;
 }
-
-interface TooltipPayloadItem {
-  name: string;
-  value: number;
-  color: string;
-}
-
-const ChartTooltip = ({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: TooltipPayloadItem[];
-  label?: string;
-}) => {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-medium">
-      <p className="mb-1 font-medium text-foreground">{label}</p>
-      {payload.map((p) => (
-        <p key={p.name} className="flex items-center gap-1.5 text-muted-foreground">
-          <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
-          {p.name}: <span className="font-medium text-foreground">{p.value}</span>
-        </p>
-      ))}
-    </div>
-  );
-};
 
 export const ActivityChart = ({ period }: ActivityChartProps) => {
   const { data, isLoading, falhou, tentarDeNovo, tentando } = useActivityChartData(period);
@@ -113,7 +85,7 @@ export const ActivityChart = ({ period }: ActivityChartProps) => {
                 allowDecimals={false}
                 width={36}
               />
-              <Tooltip content={<ChartTooltip />} />
+              <Tooltip content={<DicaDoGrafico />} />
               <Area
                 type="monotone"
                 dataKey="enviadas"

@@ -142,7 +142,7 @@ export const OPENAPI = {
           p('etapa_id', 'Só contatos desta etapa do funil.', { type: 'string', format: 'uuid' }),
           p('etiqueta_id', 'Só contatos com esta etiqueta.', { type: 'string', format: 'uuid' }),
           DATA('atualizado_desde', 'Só contatos atualizados a partir desta data (ISO 8601, UTC).'),
-          p('busca', 'Procura por nome, telefone ou e-mail.'),
+          p('busca', 'Procura por nome, telefone ou email.'),
           LIMITE,
           CURSOR,
         ],
@@ -245,7 +245,7 @@ export const OPENAPI = {
       get: operacao(
         'listarEquipe',
         'Lista a equipe',
-        'Não traz e-mail nem telefone das pessoas.',
+        'Não traz email nem telefone das pessoas.',
         'equipe',
         [LOJA],
         lista([{ id: PESSOA_EXEMPLO, nome: 'João Exemplo', cargo: 'atendente', loja_id: LOJA_EXEMPLO, ativo: true }]),

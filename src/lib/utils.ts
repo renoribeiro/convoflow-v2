@@ -16,6 +16,13 @@ export function formatNumber(value: number): string {
   return new Intl.NumberFormat('pt-BR').format(value)
 }
 
+const UMA_CASA = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** Porcentagem com uma casa e vírgula, como se escreve no Brasil: 12.5 → "12,5%". */
+export function formatarPorcentagem(valor: number): string {
+  return `${UMA_CASA.format(Number.isFinite(valor) ? valor : 0)}%`
+}
+
 /**
  * Formata para exibição um telefone brasileiro guardado só com dígitos.
  * `5585999990202` → `+55 (85) 99999-0202`.

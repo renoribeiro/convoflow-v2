@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/toaster";
+import { TituloDaAba } from "@/components/shared/TituloDaAba";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -122,6 +123,7 @@ const App = () => (
               vem o esqueleto). Era o aviso v7_startTransition, ligado no 6
               antes da troca de versão. */}
           <BrowserRouter>
+            <TituloDaAba />
             <Routes>
               {/* Public Routes */}
               <Route path="/" element={<LandingPage />} />

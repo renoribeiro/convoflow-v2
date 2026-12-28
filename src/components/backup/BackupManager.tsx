@@ -215,7 +215,7 @@ const BackupList = () => {
                       <span>Progresso</span>
                       <span>65%</span>
                     </div>
-                    <Progress value={65} className="h-2" />
+                    <Progress value={65} className="h-2" aria-label="Progresso do backup" />
                   </div>
                 )}
               </div>
@@ -422,9 +422,10 @@ const ScheduleManager = () => {
                 <div className="flex items-center space-x-2 ml-4">
                   <Switch
                     checked={schedule.is_active}
+                    aria-label="Agendamento ativo"
                     onCheckedChange={() => handleToggleSchedule(schedule)}
                   />
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" aria-label="Configurar agendamento">
                     <Settings className="h-4 w-4" />
                   </Button>
                 </div>

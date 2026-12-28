@@ -60,7 +60,7 @@ export function PaginaLegal({ titulo, sufixoDaData, caminho, versoes, textos, ho
 
           <Card className="border-border/50 shadow-lg">
             <CardHeader>
-              <CardTitle className="text-3xl text-center">{titulo}</CardTitle>
+              <CardTitle as="h1" className="text-3xl text-center">{titulo}</CardTitle>
               <p className="text-center text-muted-foreground">
                 Última atualização: {dataPorExtenso(versao)}
                 {sufixoDaData ? ` ${sufixoDaData}` : ''}

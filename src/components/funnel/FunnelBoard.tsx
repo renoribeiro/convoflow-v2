@@ -1,7 +1,10 @@
 
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
-import { useState, useEffect } from 'react';
-import { DndContext, rectIntersection, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent, DragStartEvent, DragOverEvent } from '@dnd-kit/core';
+import { useState, useRef, useMemo } from 'react';
+import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, DragEndEvent, DragStartEvent, DragOverEvent } from '@dnd-kit/core';
+import { decidirMovimento, etapaDoAlvo, nomeDaEtapa } from '@/lib/funnel/mover';
+import { anunciosDoFunil, coordenadasDoFunil, INSTRUCOES_DO_FUNIL } from '@/lib/funnel/acessibilidade';
+import { colisaoDoFunil } from '@/lib/funnel/colisao';
 import { DroppableStage } from './DroppableStage';
 import { DragOverlay } from './DragOverlay';
 import { StageConfigModal } from './StageConfigModal';
@@ -153,6 +156,13 @@ export const FunnelBoard = () => {
 
   const isLoading = stagesLoading || contactsLoading;
 
+  // O teclado e os anúncios leem o quadro de AGORA (ele muda no meio do
+  // arraste, com a atualização otimista).
+  const etapasRef = useRef(stages);
+  etapasRef.current = stages;
+  // "Mover para etapa" lista as etapas na ordem do funil (a ordem das colunas).
+  const etapasDoMenu = stages.map((s) => ({ id: s.id, name: s.name }));
+
   // Mutation para atualizar estágio do contato
   const updateStageMutation = useSupabaseMutation({
     table: 'contacts',
@@ -168,9 +178,10 @@ export const FunnelBoard = () => {
         });
       }
       
+      const destino = nomeDaEtapa(etapasRef.current, (variables.data as { current_stage_id?: string } | undefined)?.current_stage_id ?? null);
       toast({
         title: 'Sucesso',
-        description: 'Contato movido para outra etapa.'
+        description: destino ? `Contato movido para ${destino}.` : 'Contato movido para outra etapa.'
       });
     },
     onError: (error: Error, variables) => {
@@ -226,14 +237,34 @@ export const FunnelBoard = () => {
     setShowStageConfig(true);
   };
 
+  // Mouse: arrasta depois de andar 8 px (um clique continua sendo clique).
+  // Dedo: arrasta só com toque LONGO (250 ms parado). Antes disso, deslizar o
+  // dedo rola a tela, para os lados e para baixo, como em qualquer página.
+  // Teclado: espaço pega, setas trocam de coluna, espaço solta.
+  const coordenadas = useMemo(() => coordenadasDoFunil(() => etapasRef.current.map((e) => e.id)), []);
+  const anuncios = useMemo(() => anunciosDoFunil(() => etapasRef.current), []);
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    }),
-    useSensor(KeyboardSensor)
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: coordenadas })
   );
+
+  /**
+   * O ÚNICO caminho que grava a etapa de um cartão: arrastar (mouse, dedo ou
+   * teclado) e "Mover para etapa" do menu chegam aqui. A regra é a de
+   * `decidirMovimento`; quem permite ou recusa é o banco.
+   */
+  const moverLead = (leadId: string, destinoId: string | null) => {
+    const movimento = decidirMovimento(etapasRef.current, leadId, destinoId);
+    if (!movimento) return;
+    setOptimisticUpdates(prev => ({ ...prev, [movimento.leadId]: movimento.para }));
+    updateStageMutation.mutate({
+      data: { current_stage_id: movimento.para },
+      options: {
+        filter: { column: 'id', operator: 'eq', value: movimento.leadId }
+      }
+    });
+  };
 
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event;
@@ -283,33 +314,8 @@ export const FunnelBoard = () => {
     const activeId = active.id as string;
     const overId = over.id as string;
 
-    // Find source stage
-    let sourceStageId: string | null = null;
-    for (const stage of stages) {
-      if (stage.leads.some(lead => lead.id === activeId)) {
-        sourceStageId = stage.id;
-        break;
-      }
-    }
-
-    if (!sourceStageId) return;
-
-    // Determine target stage - improved detection
-    let targetStageId: string | null = null;
-    
-    // First check if dropped directly on a stage
-    const targetStage = stages.find(stage => stage.id === overId);
-    if (targetStage) {
-      targetStageId = overId;
-    } else {
-      // Check if dropped on a lead (to determine which stage)
-      for (const stage of stages) {
-        if (stage.leads.some(lead => lead.id === overId)) {
-          targetStageId = stage.id;
-          break;
-        }
-      }
-    }
+    // Solto na coluna, ou em cima de outro cartão (vale a etapa dele).
+    let targetStageId: string | null = etapaDoAlvo(stages, overId);
 
     // If still no target found, try to find the closest stage based on mouse position
     if (!targetStageId && over.rect) {
@@ -331,21 +337,7 @@ export const FunnelBoard = () => {
       }
     }
 
-    if (targetStageId && targetStageId !== sourceStageId) {
-      // Atualização otimista - aplicar mudança imediatamente
-      setOptimisticUpdates(prev => ({
-        ...prev,
-        [activeId]: targetStageId
-      }));
-
-      // Atualizar estágio no Supabase
-      updateStageMutation.mutate({
-        data: { current_stage_id: targetStageId },
-        options: {
-          filter: { column: 'id', operator: 'eq', value: activeId }
-        }
-      });
-    }
+    moverLead(activeId, targetStageId);
   };
 
   const handleDragCancel = () => {
@@ -417,17 +409,20 @@ export const FunnelBoard = () => {
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={rectIntersection}
+      collisionDetection={colisaoDoFunil}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
+      accessibility={{ announcements: anuncios, screenReaderInstructions: INSTRUCOES_DO_FUNIL }}
     >
       <div className="flex gap-6 overflow-x-auto pb-4 px-2">
         {stages.map((stage) => (
           <DroppableStage
             key={stage.id}
             stage={stage}
+            etapas={etapasDoMenu}
+            onMoverLead={moverLead}
             isDragActive={isDragActive}
             isOver={overStageId === stage.id}
             onAddLead={handleAddLead}

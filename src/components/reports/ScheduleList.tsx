@@ -1,4 +1,5 @@
 
+import { plural } from '@/lib/plural';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -341,7 +342,7 @@ export const ScheduleList = () => {
                       
                       <div className="flex items-center gap-2">
                         <Mail className="w-4 h-4" />
-                        <span>{recipientCount(schedule.recipients)} destinatário(s)</span>
+                        <span>{plural(recipientCount(schedule.recipients), 'destinatário', 'destinatários')}</span>
                       </div>
                       
                       <div>

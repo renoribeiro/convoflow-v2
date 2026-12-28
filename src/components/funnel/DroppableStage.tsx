@@ -28,6 +28,10 @@ interface FunnelStage {
 
 interface DroppableStageProps {
   stage: FunnelStage;
+  /** Todas as etapas, na ordem do funil, para o "Mover para etapa" do cartão. */
+  etapas?: ReadonlyArray<{ id: string; name: string }>;
+  /** O mesmo caminho do arrastar (FunnelBoard.moverLead). */
+  onMoverLead?: (leadId: string, etapaId: string) => void;
   isDragActive: boolean;
   isOver: boolean;
   onConfigureStage?: (stageId: string) => void;
@@ -37,8 +41,10 @@ interface DroppableStageProps {
 }
 
 export const DroppableStage = ({ 
-  stage, 
-  isDragActive, 
+  stage,
+  etapas,
+  onMoverLead,
+  isDragActive,
   isOver, 
   onConfigureStage,
   onAddLead,
@@ -131,7 +137,13 @@ export const DroppableStage = ({
               isOver && "bg-primary/5 ring-2 ring-primary/20"
             )}>
               {stage.leads.map((lead) => (
-                <SortableLeadCard key={lead.id} lead={lead} />
+                <SortableLeadCard
+                  key={lead.id}
+                  lead={lead}
+                  etapaAtualId={stage.id}
+                  etapas={etapas}
+                  onMover={onMoverLead}
+                />
               ))}
               {stage.leads.length === 0 && (
                 <div className={cn(
@@ -140,10 +152,12 @@ export const DroppableStage = ({
                   isOver && "border-primary/60 bg-primary/10 text-primary animate-bounce scale-105"
                 )}>
                   <p className="text-sm font-medium">
-                    {isOver ? 'Solte aqui' : 'Arraste os cartões para esta etapa'}
+                    {isOver ? 'Solte aqui' : 'Nenhum contato nesta etapa ainda'}
                   </p>
                   <p className="text-xs mt-1">
-                    {isOver ? 'O cartão muda para esta etapa' : 'Nenhum contato nesta etapa ainda'}
+                    {isOver
+                      ? 'O cartão muda para esta etapa'
+                      : 'Para trazer um cartão, arraste (no celular, toque e segure antes) ou use "Mover para etapa" no menu ⋯ dele.'}
                   </p>
                 </div>
               )}

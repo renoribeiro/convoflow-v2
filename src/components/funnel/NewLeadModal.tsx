@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ErroDoCampo } from '@/components/ui/erro-do-campo';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRole, useTenant } from '@/contexts/TenantContext';
 import { EstadoVazioFunil } from '@/components/funnel/EstadoVazioFunil';
@@ -174,7 +175,7 @@ export const NewLeadModal = ({ isOpen, onClose, etapaInicialId, onConfigurarEtap
                 disabled={salvar.isPending}
                 aria-invalid={!!erros.nome}
               />
-              {erros.nome && <p className="text-sm text-destructive">{erros.nome}</p>}
+              <ErroDoCampo campoId="novo-lead-nome">{erros.nome}</ErroDoCampo>
             </div>
 
             <div className="space-y-1.5">
@@ -189,7 +190,7 @@ export const NewLeadModal = ({ isOpen, onClose, etapaInicialId, onConfigurarEtap
                 disabled={salvar.isPending}
                 aria-invalid={!!erros.telefone}
               />
-              {erros.telefone && <p className="text-sm text-destructive">{erros.telefone}</p>}
+              <ErroDoCampo campoId="novo-lead-telefone">{erros.telefone}</ErroDoCampo>
             </div>
 
             <div className="space-y-1.5">
@@ -206,7 +207,7 @@ export const NewLeadModal = ({ isOpen, onClose, etapaInicialId, onConfigurarEtap
                   ))}
                 </SelectContent>
               </Select>
-              {erros.etapa && <p className="text-sm text-destructive">{erros.etapa}</p>}
+              <ErroDoCampo campoId="novo-lead-etapa">{erros.etapa}</ErroDoCampo>
             </div>
           </form>
         )}

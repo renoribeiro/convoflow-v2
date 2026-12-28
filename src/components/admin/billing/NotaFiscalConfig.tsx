@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useEffect, useState } from 'react';
@@ -175,7 +176,7 @@ export function NotaFiscalConfig() {
                 {certificadoEmRisco ? (
                   <p className="flex items-center gap-1 text-xs text-warning">
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    {diasDoCertificado! < 0 ? 'Vencido: renove o certificado.' : `Vence em ${diasDoCertificado} dia(s): renove o certificado.`}
+                    {diasDoCertificado! < 0 ? 'Vencido: renove o certificado.' : `Vence em ${plural(diasDoCertificado!, 'dia', 'dias')}: renove o certificado.`}
                   </p>
                 ) : null}
               </dd>

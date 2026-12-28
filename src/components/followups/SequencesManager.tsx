@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -64,9 +65,14 @@ const passoDoBanco = (st: SequenceWithSteps['steps'][number]): StepDraft => ({
 });
 
 const unitLabel: Record<SequenceDelayUnit, string> = {
-  minutes: 'minuto(s)',
-  hours: 'hora(s)',
-  days: 'dia(s)',
+  minutes: 'minutos',
+  hours: 'horas',
+  days: 'dias',
+};
+const unitLabelUm: Record<SequenceDelayUnit, string> = {
+  minutes: 'minuto',
+  hours: 'hora',
+  days: 'dia',
 };
 
 type AcoesDaLista = Pick<ReturnType<typeof useFollowupSequences>, 'createSequence' | 'updateSequence'>;
@@ -201,7 +207,7 @@ function SequenceBuilderModal({
                 Encerra a cadência do contato quando ele responder.
               </p>
             </div>
-            <Switch checked={stopOnReply} onCheckedChange={setStopOnReply} />
+            <Switch checked={stopOnReply} onCheckedChange={setStopOnReply} aria-label="Parar ao receber resposta" />
           </div>
 
           <div className="flex items-center justify-between rounded-md border p-3">
@@ -211,7 +217,7 @@ function SequenceBuilderModal({
                 Desligada, não inscreve ninguém e encerra quem está nela no próximo passo.
               </p>
             </div>
-            <Switch checked={isActive} onCheckedChange={setIsActive} />
+            <Switch checked={isActive} onCheckedChange={setIsActive} aria-label="Cadência ativa" />
           </div>
 
           {/* Passos */}
@@ -226,7 +232,7 @@ function SequenceBuilderModal({
                       Passo {i + 1}
                     </div>
                     {steps.length > 1 && (
-                      <Button variant="ghost" size="sm" onClick={() => removeStep(i)}>
+                      <Button variant="ghost" size="sm" aria-label={`Apagar o passo ${i + 1}`} onClick={() => removeStep(i)}>
                         <Trash2 className="w-4 h-4 text-destructive" />
                       </Button>
                     )}
@@ -429,6 +435,7 @@ export function SequencesManager() {
                   </CardTitle>
                   <Switch
                     checked={seq.is_active}
+                    aria-label={`Cadência ${seq.name} ativa`}
                     onCheckedChange={(c) => toggleActive(seq.id, c)}
                   />
                 </div>
@@ -438,7 +445,7 @@ export function SequencesManager() {
                   <p className="text-sm text-muted-foreground">{seq.description}</p>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Badge variant="outline">{seq.steps.length} passo(s)</Badge>
+                  <Badge variant="outline">{plural(seq.steps.length, 'passo', 'passos')}</Badge>
                   {seq.stop_on_reply && <Badge variant="secondary">Para ao responder</Badge>}
                   <Badge variant={seq.is_active ? 'default' : 'outline'}>
                     {seq.is_active ? 'Ativa' : 'Inativa'}
@@ -453,7 +460,7 @@ export function SequencesManager() {
                         <Hand className="w-3 h-3" />
                       )}
                       Passo {st.step_order}: {st.action_type === 'whatsapp' ? 'WhatsApp' : 'Tarefa'} ·
-                      após {st.delay_amount} {unitLabel[st.delay_unit as SequenceDelayUnit]}
+                      após {plural(st.delay_amount, unitLabelUm[st.delay_unit as SequenceDelayUnit], unitLabel[st.delay_unit as SequenceDelayUnit])}
                     </div>
                   ))}
                 </div>

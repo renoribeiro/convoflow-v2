@@ -1,3 +1,4 @@
+import { ROTULOS_DO_CONSTRUTOR } from '@/lib/chatbot/rotulosDoConstrutor';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -727,6 +728,9 @@ const ChatbotFlowBuilder: React.FC = () => {
           "Publicar" saía da tela. Os rótulos dos botões da direita só aparecem
           em lg+; abaixo disso ficam os ícones com title/aria-label. */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 px-4 py-2 border-b bg-card z-10 shrink-0">
+        {/* A tela não tem título visível (o nome fica no campo ao lado); o
+            leitor de tela e a busca precisam de um (T30). */}
+        <h1 className="sr-only">Construtor de chatbot{botName ? `: ${botName}` : ''}</h1>
         <Button variant="ghost" size="icon" onClick={voltar} aria-label="Voltar para Chatbots">
           <ArrowLeft className="h-4 w-4" />
         </Button>
@@ -817,6 +821,7 @@ const ChatbotFlowBuilder: React.FC = () => {
             edgesReconnectable
             fitView
             deleteKeyCode={null}
+            ariaLabelConfig={ROTULOS_DO_CONSTRUTOR}
             className="bg-[hsl(var(--background))]"
             defaultEdgeOptions={{
               markerEnd: { type: MarkerType.ArrowClosed, color: 'hsl(var(--primary))' },

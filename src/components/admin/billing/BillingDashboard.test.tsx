@@ -228,8 +228,8 @@ describe('Faturamento — atendentes extras: concedido × cobrado', () => {
     ];
     renderTab();
     const aviso = await screen.findByTestId('atendentes-divergencias');
-    expect(aviso).toHaveTextContent('Alfa Imóveis: 3 concedido(s), 1 cobrado(s).');
-    expect(aviso).toHaveTextContent('Beta em Teste: 1 concedido(s) e nenhum preço definido.');
+    expect(aviso).toHaveTextContent('Alfa Imóveis: 3 concedidos, 1 cobrado.');
+    expect(aviso).toHaveTextContent('Beta em Teste: 1 concedido e nenhum preço definido.');
     expect(aviso).not.toHaveTextContent('Conta Teste Gerente');
     expect(aviso).not.toHaveTextContent('Delta Em Dia');
     expect(screen.getByTestId('situacao-t-Alfa Imóveis')).toHaveTextContent('Diferença');
@@ -310,7 +310,7 @@ describe('Faturamento — cartões do Stripe', () => {
     expect(within(cartao('Próximas cobranças')).getByText(/Somam R\$\s?849,75/)).toBeInTheDocument();
 
     expect(valorDo('Recebido no mês')).toMatch(/R\$\s?499,90/);
-    expect(within(cartao('Recebido no mês')).getByText('set/2026 · 1 fatura(s) paga(s)')).toBeInTheDocument();
+    expect(within(cartao('Recebido no mês')).getByText('set/2026 · 1 fatura paga')).toBeInTheDocument();
 
     expect(valorDo('Pagamentos que falharam')).toBe('2');
     expect(within(cartao('Pagamentos que falharam')).getByText('Últimos 90 dias · 1 sem recuperação')).toBeInTheDocument();

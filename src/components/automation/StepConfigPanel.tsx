@@ -115,7 +115,7 @@ export const StepConfigPanel: React.FC<StepConfigPanelProps> = ({
       case 'boolean':
         return (
           <div className="flex items-center gap-2 pt-1">
-            <Switch checked={!!value} onCheckedChange={set} />
+            <Switch checked={!!value} onCheckedChange={set} aria-label={field.label} />
             <span className="text-sm text-muted-foreground">{field.label}</span>
           </div>
         );

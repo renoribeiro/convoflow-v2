@@ -9,6 +9,9 @@ const Progress = React.forwardRef<
 >(({ className, value, ...props }, ref) => (
   <ProgressPrimitive.Root
     ref={ref}
+    // Barra sem nome era lida só como "barra de progresso" (checkup T39).
+    // Quem usa deve dar o nome certo; este é o mínimo.
+    aria-label={props["aria-labelledby"] ? undefined : "Progresso"}
     className={cn(
       "relative h-4 w-full overflow-hidden rounded-full bg-secondary",
       className

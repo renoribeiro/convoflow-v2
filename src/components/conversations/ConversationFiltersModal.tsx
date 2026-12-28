@@ -147,17 +147,19 @@ export function ConversationFiltersModal({ isOpen, onClose, value, onChange }: C
               <Label>Período da última mensagem</Label>
               <DicaDoCampo rotulo="Período da última mensagem" texto="Olha a data da última mensagem da conversa. Uma conversa antiga que recebeu mensagem nova entra no período. O dia Até entra inteiro." />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label className="text-xs text-muted-foreground">De</Label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="min-w-0">
+                <Label htmlFor="filtro-data-de" className="text-xs text-muted-foreground">De</Label>
                 <DatePicker
+                  id="filtro-data-de"
                   date={value.dateFrom ?? undefined}
                   onDateChange={(date) => update({ dateFrom: date ?? null })}
                 />
               </div>
-              <div>
-                <Label className="text-xs text-muted-foreground">Até (o dia inteiro)</Label>
+              <div className="min-w-0">
+                <Label htmlFor="filtro-data-ate" className="text-xs text-muted-foreground">Até (o dia inteiro)</Label>
                 <DatePicker
+                  id="filtro-data-ate"
                   date={value.dateTo ?? undefined}
                   onDateChange={(date) => update({ dateTo: date ?? null })}
                 />

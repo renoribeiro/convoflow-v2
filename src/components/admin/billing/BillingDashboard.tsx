@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, type ReactNode } from 'react';
@@ -215,7 +216,7 @@ export function BillingDashboard() {
             titulo="Recebido no mês"
             icone={<Wallet className="h-4 w-4 text-muted-foreground" />}
             valor={valorStripe(formatCents(mesAtual?.amount ?? 0))}
-            nota={mesAtual ? `${formatMonth(mesAtual.month)} · ${mesAtual.invoices} fatura(s) paga(s)` : 'Faturas pagas no mês'}
+            nota={mesAtual ? `${formatMonth(mesAtual.month)} · ${plural(mesAtual.invoices, 'fatura paga', 'faturas pagas')}` : 'Faturas pagas no mês'}
           />
           <Cartao
             titulo="Pagamentos que falharam"
@@ -502,8 +503,8 @@ function AtendentesPorConta({
                   <li key={conta.id}>
                     {conta.name ?? '—'}:{' '}
                     {check.state === 'sem_preco'
-                      ? `${check.concedidos} concedido(s) e nenhum preço definido. Abra "Atendentes" e defina o preço.`
-                      : `${check.concedidos} concedido(s), ${check.cobrados} cobrado(s). Abra "Atendentes" e clique em "Sincronizar cobrança".`}
+                      ? `${plural(check.concedidos, 'concedido', 'concedidos')} e nenhum preço definido. Abra "Atendentes" e defina o preço.`
+                      : `${plural(check.concedidos, 'concedido', 'concedidos')}, ${plural(check.cobrados, 'cobrado', 'cobrados')}. Abra "Atendentes" e clique em "Sincronizar cobrança".`}
                   </li>
                 ))}
               </ul>

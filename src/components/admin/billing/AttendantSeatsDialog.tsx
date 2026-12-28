@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -57,7 +58,7 @@ export function billingSummary(s: AttendantStatusInfo): string {
       const n = s.item?.quantity ?? 0;
       const base =
         n > 0
-          ? `Na assinatura: ${n} atendente(s) extra(s) a ${formatCents(s.item?.unitAmount ?? null)}/mês cada.`
+          ? `Na assinatura: ${plural(n, 'atendente extra', 'atendentes extras')} a ${formatCents(s.item?.unitAmount ?? null)}/mês cada.`
           : 'Na assinatura: nenhum atendente extra.';
       const teste = s.subscription.status === 'trialing' ? ' Em teste grátis: nada é cobrado até o fim do teste.' : '';
       return `${base}${teste} Vaga extra dada no meio do mês entra proporcional na próxima fatura.`;
@@ -371,7 +372,7 @@ export function AttendantSeatsDialog({ conta, onOpenChange }: AttendantSeatsDial
             if (vagasAlvo) await gravar(vagasAlvo.s, vagasAlvo.extra);
           }}
           title={`Mudar as vagas extras de ${vagasAlvo?.s.store_name ?? 'esta Loja'}?`}
-          description={`A Loja passa de ${vagasAlvo?.s.extra ?? 0} para ${vagasAlvo?.extra ?? 0} vaga(s) extra(s) de atendente, e a cobrança da Conta acompanha a mudança no Stripe.`}
+          description={`A Loja passa de ${vagasAlvo?.s.extra ?? 0} para ${plural(vagasAlvo?.extra ?? 0, 'vaga extra', 'vagas extras')} de atendente, e a cobrança da Conta acompanha a mudança no Stripe.`}
           confirmText="Mudar vagas"
           isLoading={salvar.isPending}
         />

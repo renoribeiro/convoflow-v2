@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
+import { cn, formatarPorcentagem } from '@/lib/utils';
 
 interface MetricCardProps {
   title: string;
@@ -72,7 +72,7 @@ export const MetricCard = ({
             <span className="mr-1">
               {trend.isPositive ? "↗" : "↘"}
             </span>
-            {Math.abs(trend.value).toFixed(1)}% {trend.label ?? 'em relação ao período anterior'}
+            {formatarPorcentagem(Math.abs(trend.value))} {trend.label ?? 'em relação ao período anterior'}
           </div>
         )}
       </CardContent>

@@ -67,7 +67,7 @@ export default function UsageLimitsPage() {
         breadcrumbs={[
           { label: 'Dashboard', href: '/dashboard' },
           { label: 'Administração', href: '/dashboard/admin' },
-          { label: 'Limites de Uso' },
+          { label: 'Limites de uso' },
         ]}
       />
 

@@ -49,12 +49,13 @@ export const LandingNavbar = () => {
 
           <div className="hidden md:block">
             <div className="ml-4 flex items-center md:ml-6 space-x-4">
-              <Link to="/auth">
-                <Button variant="ghost">Entrar</Button>
-              </Link>
-              <Link to={signupEntryPath()}>
-                <Button variant="whatsapp">{startCtaLabel()}</Button>
-              </Link>
+              {/* T40: o link é o próprio botão (asChild), um Tab só. */}
+              <Button asChild variant="ghost">
+                <Link to="/auth">Entrar</Link>
+              </Button>
+              <Button asChild variant="whatsapp">
+                <Link to={signupEntryPath()}>{startCtaLabel()}</Link>
+              </Button>
             </div>
           </div>
 
@@ -92,16 +93,16 @@ export const LandingNavbar = () => {
                 </a>
               ))}
               <div className="pt-4 space-y-3">
-                <Link to="/auth" onClick={() => setIsOpen(false)}>
-                  <Button variant="ghost" className="w-full justify-center">
+                <Button asChild variant="ghost" className="w-full justify-center">
+                  <Link to="/auth" onClick={() => setIsOpen(false)}>
                     Entrar
-                  </Button>
-                </Link>
-                <Link to={signupEntryPath()} onClick={() => setIsOpen(false)}>
-                  <Button variant="whatsapp" className="w-full justify-center">
+                  </Link>
+                </Button>
+                <Button asChild variant="whatsapp" className="w-full justify-center">
+                  <Link to={signupEntryPath()} onClick={() => setIsOpen(false)}>
                     {startCtaLabel()}
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
             </div>
           </motion.div>

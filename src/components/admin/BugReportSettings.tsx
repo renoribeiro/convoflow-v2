@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bug, Info, Save } from 'lucide-react';
@@ -140,7 +141,7 @@ export const BugReportSettings = () => {
               <p className="text-xs text-muted-foreground">
                 {parsed.length === 0
                   ? 'Nenhum email definido. Será usado o remetente dos relatórios.'
-                  : `${parsed.length} destinatário(s).`}
+                  : `${plural(parsed.length, 'destinatário', 'destinatários')}.`}
               </p>
             </div>
 

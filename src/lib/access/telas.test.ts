@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ALL_CAPABILITIES, resolveCapabilities, type UserRole } from '@/types/userHierarchy';
-import { TELAS, acessoATela, aQuemPedir, telaDoCaminho, telaNoMenu, type ContextoDeAcesso } from './telas';
+import { TELAS, TELAS_SO_DE_LOJA, acessoATela, aQuemPedir, soDeLojaPara, telaDoCaminho, telaNoMenu, type ContextoDeAcesso } from './telas';
 
 const APP = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../App.tsx'), 'utf8');
 
@@ -78,6 +78,22 @@ describe('menu por cargo (achado 24 do checkup)', () => {
     expect(menu).not.toContain('team');
     const team = TELAS.find((t) => t.chave === 'team')!;
     expect(acessoATela(team, ctx('superadmin'))).toBe('liberado');
+  });
+
+  it('superadmin: as 8 telas "Exclusivo para Lojas" saem do menu (T13), mas o endereço continua passando pela guarda', () => {
+    const menu = menuDe('superadmin');
+    for (const chave of TELAS_SO_DE_LOJA) {
+      expect(menu).not.toContain(chave);
+      const t = TELAS.find((x) => x.chave === chave)!;
+      expect(soDeLojaPara(t, 'superadmin')).toBe(true);
+      // A guarda deixa passar: quem mostra o aviso é o DashboardLayout.
+      expect(acessoATela(t, ctx('superadmin'))).toBe('liberado');
+    }
+    // Para o Gerente elas continuam no menu.
+    const doGerente = menuDe('gerente');
+    for (const chave of TELAS_SO_DE_LOJA) expect(doGerente).toContain(chave);
+    // Estatísticas continuam no menu do superadmin.
+    for (const chave of ['', 'tracking', 'reports']) expect(menu).toContain(chave);
   });
 
   it('módulo desligado some do menu, menos para o superadmin', () => {

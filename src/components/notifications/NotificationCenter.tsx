@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { safeNotificationLink } from '@/lib/notifications/safeLink';
 
@@ -34,9 +35,8 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ classNam
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  // O topo fica preso numa camada própria (DashboardLayout), e o menu lateral
-  // fica acima do fundo invisível deste painel: um clique no menu troca de
-  // tela sem passar pelo fundo. Trocou de tela, o painel fecha.
+  // Trocou de tela (um clique no menu lateral, um link do próprio aviso), o
+  // painel fecha.
   useEffect(() => {
     setIsOpen(false);
   }, [pathname]);
@@ -135,133 +135,146 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ classNam
   };
 
   return (
-    <div className={`relative ${className}`}>
-      {/* Botão de notificações */}
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => setIsOpen(!isOpen)}
-        className="relative h-8 w-8"
-        aria-label="Notificações"
-      >
-        <Bell className="h-4 w-4" />
-        {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 bg-destructive text-destructive-foreground text-[10px] font-medium rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
-      </Button>
+    // Popover do Radix, sem `modal` (com modal, tocar fora deixa de fechar no
+    // celular). Ele mede a tela: no celular o painel nunca passa da borda (antes
+    // abria preso à direita do sino e saía 28 px pela esquerda). Esc fecha, o
+    // foco entra no painel e volta ao sino (checkup item 8, T09).
+    <div className={className}>
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative h-8 w-8"
+            aria-label={unreadCount > 0 ? `Notificações, ${unreadCount} não ${unreadCount === 1 ? 'lida' : 'lidas'}` : 'Notificações'}
+          >
+            <Bell className="h-4 w-4" />
+            {unreadCount > 0 && (
+              <span
+                aria-hidden
+                className="absolute -top-0.5 -right-0.5 bg-destructive text-destructive-foreground text-[10px] font-medium rounded-full h-4 min-w-4 px-1 flex items-center justify-center"
+              >
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </Button>
+        </PopoverTrigger>
 
-      {/* Painel de notificações */}
-      {isOpen && (
-        <>
-          {/* Overlay */}
-          <div 
-            className="fixed inset-0 z-40" 
-            onClick={() => setIsOpen(false)}
-          />
-          
-          {/* Painel */}
-          <div className="absolute right-0 mt-2 w-96 max-w-[calc(100vw-2rem)] bg-popover text-popover-foreground rounded-lg shadow-lg border border-border z-50 max-h-96 overflow-hidden">
-            {/* Header */}
-            <div className="p-4 border-b border-border flex items-center justify-between">
-              <h3 className="text-lg font-semibold">Notificações</h3>
-              <div className="flex items-center gap-2">
-                {unreadCount > 0 && (
-                  <button
-                    onClick={handleMarkAllAsRead}
-                    className="text-sm text-accent hover:text-accent/80"
-                  >
-                    Marcar todas como lidas
-                  </button>
-                )}
+        <PopoverContent
+          align="end"
+          sideOffset={8}
+          collisionPadding={8}
+          aria-label="Notificações"
+          data-painel-notificacoes
+          className="flex w-[min(24rem,calc(100vw-1rem))] max-h-[min(28rem,var(--radix-popover-content-available-height))] flex-col overflow-hidden p-0"
+        >
+          {/* Header */}
+          <div className="p-4 border-b border-border flex items-center justify-between gap-2 shrink-0">
+            <h3 className="text-lg font-semibold">Notificações</h3>
+            <div className="flex items-center gap-2">
+              {unreadCount > 0 && (
                 <button
-                  onClick={() => setIsOpen(false)}
-                  className="text-muted-foreground hover:text-foreground"
-                  aria-label="Fechar notificações"
+                  type="button"
+                  onClick={handleMarkAllAsRead}
+                  className="text-sm text-accent hover:text-accent/80 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <X className="h-5 w-5" />
+                  Marcar todas como lidas
                 </button>
-              </div>
-            </div>
-
-            {/* Lista de notificações */}
-            <div className="max-h-80 overflow-y-auto">
-              {notificacoesFalharam ? (
-                <div className="p-4">
-                  <ErroAoCarregar
-                    compacto
-                    oQue="as notificações"
-                    tentando={leituraNotificacoes.isFetching}
-                    onTentarDeNovo={() => void leituraNotificacoes.refetch()}
-                  />
-                </div>
-              ) : notifications.length === 0 ? (
-                <div className="p-8 text-center text-muted-foreground">
-                  <Bell className="h-12 w-12 mx-auto mb-4 text-muted-foreground/40" />
-                  <p>Nenhuma notificação</p>
-                </div>
-              ) : (
-                notifications.map((notification) => (
-                  <div
-                    key={notification.id}
-                    className={cn(
-                      'p-4 border-b border-border hover:bg-muted cursor-pointer transition-colors',
-                      !notification.is_read && 'bg-accent/10 border-l-4 border-l-accent',
-                    )}
-                    onClick={() => handleNotificationClick(notification)}
-                  >
-                    <div className="flex items-start gap-3">
-                      {getNotificationIcon(notification.type)}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <h4 className={cn(
-                            'text-sm truncate',
-                            !notification.is_read
-                              ? 'font-semibold text-foreground'
-                              : 'font-medium text-muted-foreground',
-                          )}>
-                            {notification.title}
-                          </h4>
-                          <span className="text-xs text-muted-foreground ml-2 flex-shrink-0">
-                            {formatDate(notification.created_at)}
-                          </span>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                          {notification.message}
-                        </p>
-                        {notification.action_label && (
-                          <button className="text-xs text-accent hover:text-accent/80 mt-2">
-                            {notification.action_label}
-                          </button>
-                        )}
-                      </div>
-                      {!notification.is_read && (
-                        <div className="w-2 h-2 bg-accent rounded-full mt-2 flex-shrink-0"></div>
-                      )}
-                    </div>
-                  </div>
-                ))
               )}
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-muted-foreground hover:text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Fechar notificações"
+              >
+                <X className="h-5 w-5" />
+              </button>
             </div>
+          </div>
 
-            {/* Footer */}
-            {notifications.length > 0 && (
-              <div className="p-3 border-t border-border bg-muted/50">
-                <button
-                  className="w-full text-sm text-center text-accent hover:text-accent/80"
-                  onClick={() => {
-                    setIsOpen(false);
-                    navigate('/dashboard/notifications');
-                  }}
-                >
-                  Ver todas as notificações
-                </button>
+          {/* Lista de notificações */}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {notificacoesFalharam ? (
+              <div className="p-4">
+                <ErroAoCarregar
+                  compacto
+                  oQue="as notificações"
+                  tentando={leituraNotificacoes.isFetching}
+                  onTentarDeNovo={() => void leituraNotificacoes.refetch()}
+                />
               </div>
+            ) : notifications.length === 0 ? (
+              <div className="p-8 text-center text-muted-foreground">
+                <Bell className="h-12 w-12 mx-auto mb-4 text-muted-foreground/40" />
+                <p>Nenhuma notificação</p>
+              </div>
+            ) : (
+              <ul aria-label="Avisos">
+                {notifications.map((notification) => (
+                  <li key={notification.id}>
+                    {/* Cada aviso é um botão: o Tab chega, Enter abre. */}
+                    <button
+                      type="button"
+                      className={cn(
+                        'block w-full text-left p-4 border-b border-border hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                        !notification.is_read && 'bg-accent/10 border-l-4 border-l-accent',
+                      )}
+                      onClick={() => handleNotificationClick(notification)}
+                    >
+                      <span className="flex items-start gap-3">
+                        {getNotificationIcon(notification.type)}
+                        <span className="block flex-1 min-w-0">
+                          <span className="flex items-center justify-between">
+                            <span className={cn(
+                              'block text-sm truncate',
+                              !notification.is_read
+                                ? 'font-semibold text-foreground'
+                                : 'font-medium text-muted-foreground',
+                            )}>
+                              {!notification.is_read && <span className="sr-only">Não lida: </span>}
+                              {notification.title}
+                            </span>
+                            <span className="text-xs text-muted-foreground ml-2 flex-shrink-0">
+                              {formatDate(notification.created_at)}
+                            </span>
+                          </span>
+                          <span className="block text-sm text-muted-foreground mt-1 line-clamp-2">
+                            {notification.message}
+                          </span>
+                          {notification.action_label && (
+                            <span className="mt-2 inline-block text-xs text-accent">
+                              {notification.action_label}
+                            </span>
+                          )}
+                        </span>
+                        {!notification.is_read && (
+                          <span aria-hidden className="w-2 h-2 bg-accent rounded-full mt-2 flex-shrink-0" />
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
-        </>
-      )}
+
+          {/* Footer */}
+          {notifications.length > 0 && (
+            <div className="p-3 border-t border-border bg-muted/50 shrink-0">
+              <button
+                type="button"
+                className="w-full text-sm text-center text-accent hover:text-accent/80 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => {
+                  setIsOpen(false);
+                  navigate('/dashboard/notifications');
+                }}
+              >
+                Ver todas as notificações
+              </button>
+            </div>
+          )}
+        </PopoverContent>
+      </Popover>
     </div>
   );
 };

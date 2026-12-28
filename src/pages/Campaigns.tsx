@@ -1,3 +1,4 @@
+import { formatarPorcentagem } from '@/lib/utils';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
@@ -92,7 +93,7 @@ export default function Campaigns() {
         />
         <StatCard
           label="Taxa de Sucesso"
-          value={stats && stats.successRate !== null ? `${stats.successRate.toFixed(1)}%` : undefined}
+          value={stats && stats.successRate !== null ? formatarPorcentagem(stats.successRate) : undefined}
           icon={<TrendingUp className="h-8 w-8 text-muted-foreground" />}
           loading={statsLoading}
         />

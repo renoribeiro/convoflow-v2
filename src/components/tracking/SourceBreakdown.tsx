@@ -3,6 +3,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PieChart as PieChartIcon } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { DicaDoGrafico } from '@/components/shared/DicaDoGrafico';
 import { DashboardCardSkeleton } from '@/components/shared/Skeleton';
 import { CHART_SERIES } from '@/lib/chartColors';
 
@@ -52,15 +53,24 @@ export const SourceBreakdown = ({ data, isLoading }: SourceBreakdownProps) => {
             <DashboardCardSkeleton />
           </div>
         ) : chartData.length > 0 ? (
+          <>
+          {/* As fatias não têm texto: o leitor de tela lê a lista escondida. */}
+          <ul className="sr-only">
+            {chartData.map((f) => (
+              <li key={f.name}>{`${f.name}: ${f.value}`}</li>
+            ))}
+          </ul>
+          <div aria-hidden="true">
           <ResponsiveContainer width="100%" height={300}>
             <PieChart>
               <Pie
+                rootTabIndex={-1}
                 data={chartData}
                 cx="50%"
                 cy="50%"
                 labelLine={false}
                 label={renderCustomizedLabel}
-                outerRadius={100}
+                outerRadius="64%"
                 fill={CHART_SERIES[1]}
                 dataKey="value"
               >
@@ -68,10 +78,12 @@ export const SourceBreakdown = ({ data, isLoading }: SourceBreakdownProps) => {
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                 ))}
               </Pie>
-              <Tooltip />
+              <Tooltip content={<DicaDoGrafico />} />
               <Legend />
             </PieChart>
           </ResponsiveContainer>
+          </div>
+          </>
         ) : (
           <EmptyState
             compacto

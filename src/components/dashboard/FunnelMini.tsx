@@ -47,7 +47,7 @@ export const FunnelMini = () => {
             compacto
             icon={<Filter />}
             title="Funil vazio"
-            description="Nenhum contato numa etapa do funil ainda. Arraste os contatos para as etapas no Funil de Vendas."
+            description="Nenhum contato numa etapa do funil ainda. Mova os contatos para as etapas no Funil de Vendas."
             action={{ label: 'Abrir o Funil de Vendas', onClick: () => navigate('/dashboard/funnel') }}
           />
         ) : (

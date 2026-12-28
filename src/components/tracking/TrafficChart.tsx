@@ -1,6 +1,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { CLASSE_DA_GRADE, DicaDoGrafico, PROPS_DO_EIXO } from '@/components/shared/DicaDoGrafico';
 import { DashboardCardSkeleton } from '@/components/shared/Skeleton';
 import { rotuloDiaCurto } from '@/lib/datas/brasilia';
 import { CHART_SERIES } from '@/lib/chartColors';
@@ -37,10 +38,10 @@ export const TrafficChart = ({ data, isLoading }: TrafficChartProps) => {
         ) : (
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
+              <CartesianGrid strokeDasharray="3 3" className={CLASSE_DA_GRADE} vertical={false} />
+              <XAxis dataKey="date" {...PROPS_DO_EIXO} interval="preserveStartEnd" minTickGap={24} />
+              <YAxis {...PROPS_DO_EIXO} allowDecimals={false} width={36} />
+              <Tooltip content={<DicaDoGrafico />} />
               <Line
                 type="monotone"
                 dataKey="leads"

@@ -6,11 +6,19 @@ import { FAQSection } from '@/components/landing/FAQSection';
 import { CTASection } from '@/components/landing/CTASection';
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
 import { LandingFooter } from '@/components/landing/LandingFooter';
+import { ID_DO_CONTEUDO, PularParaConteudo } from '@/components/shared/PularParaConteudo';
+import { MotionConfig } from 'framer-motion';
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-gradient-background">
+    // data-pagina-inicial: com movimento reduzido, o index.css mostra tudo de
+    // uma vez (as seções entravam aparecendo ao rolar e ficavam invisíveis
+    // até lá).
+    <MotionConfig reducedMotion="user">
+    <div className="min-h-screen bg-gradient-background" data-pagina-inicial>
+      <PularParaConteudo />
       <LandingNavbar />
+      <main id={ID_DO_CONTEUDO} tabIndex={-1} className="outline-none">
       <HeroSection />
       <FeaturesSection />
       <PricingSection />
@@ -24,7 +32,9 @@ export default function LandingPage() {
           src/components/landing/depoimentoComAutorizacao.test.tsx barra o resto. */}
       <FAQSection />
       <CTASection />
+      </main>
       <LandingFooter />
     </div>
+    </MotionConfig>
   );
 }

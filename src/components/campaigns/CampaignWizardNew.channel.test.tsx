@@ -133,7 +133,7 @@ describe('Campanha › Público › Contatos', () => {
     await goToAudienceStep();
     await screen.findByText('Ana Beatriz Nogueira');
     fireEvent.click(screen.getByRole('button', { name: /Selecionar todos/i }));
-    expect(screen.getByText(/3 selecionado\(s\) de 3/)).toBeInTheDocument();
+    expect(screen.getByText(/3 selecionados de 3/)).toBeInTheDocument();
   });
 
   it('busca pelo @ não traz o contato do Instagram', async () => {

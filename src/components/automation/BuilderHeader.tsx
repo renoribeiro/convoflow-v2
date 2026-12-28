@@ -68,7 +68,7 @@ export const BuilderHeader: React.FC<BuilderHeaderProps> = ({
                 : 'border-input bg-muted/40',
             )}
           >
-            <Switch checked={active} onCheckedChange={onActiveChange} />
+            <Switch checked={active} onCheckedChange={onActiveChange} aria-label="Automação ativa" />
             <span className={cn('text-xs font-medium', active ? 'text-success' : 'text-muted-foreground')}>
               {active ? 'Ativo' : 'Inativo'}
             </span>

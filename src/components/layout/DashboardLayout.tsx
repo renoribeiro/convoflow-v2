@@ -11,6 +11,8 @@ import { MaintenanceBanner } from '@/components/maintenance/MaintenanceBanner';
 import { TourHost } from '@/components/onboarding/TourHost';
 import { AvisoDosTermos } from '@/components/legal/AvisoDosTermos';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { ID_DO_CONTEUDO, PularParaConteudo } from '@/components/shared/PularParaConteudo';
+import { MotionConfig } from 'framer-motion';
 
 export const DashboardLayout = () => {
   // Barra fixa expandida/recolhida (desktop). No mobile quem manda é o drawer.
@@ -98,7 +100,12 @@ export const DashboardLayout = () => {
   }, []);
 
   return (
+    // reducedMotion="user": quem pediu menos movimento no sistema não vê
+    // deslizar nem crescer (o resto do movimento é cortado no index.css).
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen bg-muted/30">
+      {/* Primeiro Tab da página: pula o menu e o topo. */}
+      <PularParaConteudo />
       <Sidebar
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
@@ -138,7 +145,7 @@ export const DashboardLayout = () => {
           ) : null}
         </div>
 
-        <main ref={mainRef} className="flex-1 min-w-0 p-6">
+        <main ref={mainRef} id={ID_DO_CONTEUDO} tabIndex={-1} className="flex-1 min-w-0 p-6 outline-none">
           {/* A chave leva a Loja: trocar de Loja monta de novo só a tela do
               meio (com os dados e a seleção da Loja nova); menu e topo ficam. */}
           <PageErrorBoundary key={`${location.pathname}|${tenantId ?? ''}`} pageName={pageName}>
@@ -157,5 +164,6 @@ export const DashboardLayout = () => {
           Conta bloqueada a PortaDeEntrada já entregou a PaywallScreen. */}
       <TourHost />
     </div>
+    </MotionConfig>
   );
 };

@@ -459,7 +459,7 @@ export const ScheduleModal = ({ open, onOpenChange, schedule, onSave }: Schedule
                 placeholder="nome@empresa.com.br"
                 onKeyPress={(e) => e.key === 'Enter' && addRecipient()}
               />
-              <Button onClick={addRecipient}>
+              <Button onClick={addRecipient} aria-label="Acrescentar destinatário">
                 <Plus className="w-4 h-4" />
               </Button>
             </div>

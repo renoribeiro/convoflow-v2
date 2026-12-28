@@ -100,6 +100,9 @@ export const TELAS: readonly Tela[] = [
  * Telas operacionais (dado de cliente) que o superadmin não abre: ele passa
  * pela guarda, mas o DashboardLayout mostra "Exclusivo para Lojas". Ele só vê
  * estatísticas (Dashboard, Rastreamento, Relatórios) e administra.
+ * Desde o checkup 2026-12 (T13) elas também saem do menu e da busca (Ctrl+K)
+ * dele: nenhuma abre nem com a Conta escolhida no seletor, então o item só
+ * levava ao aviso. Pelo endereço direto o aviso continua e diz o que fazer.
  */
 export const TELAS_SO_DE_LOJA: readonly string[] = [
   'conversations',
@@ -159,9 +162,15 @@ export function acessoATela(t: Tela, ctx: ContextoDeAcesso): AcessoATela {
   return 'liberado';
 }
 
-/** A tela aparece no menu desta pessoa? */
+/** A tela é "Exclusivo para Lojas" para este papel (o superadmin passa a guarda e vê o aviso)? */
+export function soDeLojaPara(t: Tela, papel: UserRole | null): boolean {
+  return papel === 'superadmin' && TELAS_SO_DE_LOJA.includes(t.chave);
+}
+
+/** A tela aparece no menu (e na busca Ctrl+K) desta pessoa? */
 export function telaNoMenu(t: Tela, ctx: ContextoDeAcesso): boolean {
   if (t.grupo === 'fora_do_menu') return false;
+  if (soDeLojaPara(t, ctx.papel)) return false;
   if (t.foraDoMenuDoSuperadmin && ctx.papel === 'superadmin') return false;
   return acessoATela(t, ctx) === 'liberado';
 }

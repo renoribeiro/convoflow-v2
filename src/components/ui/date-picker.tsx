@@ -18,6 +18,8 @@ interface DatePickerProps {
   placeholder?: string
   className?: string
   disabled?: boolean
+  /** Liga o botão ao <Label htmlFor> da tela. */
+  id?: string
 }
 
 export function DatePicker({
@@ -25,22 +27,27 @@ export function DatePicker({
   onDateChange,
   placeholder = "Selecione uma data",
   className,
-  disabled = false
+  disabled = false,
+  id,
 }: DatePickerProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           variant={"outline"}
           className={cn(
-            "w-full justify-start text-left font-normal",
+            // min-w-0 e truncate: numa coluna estreita a data longa
+            // ("27 de dezembro de 2026") termina em reticências em vez de
+            // sair da caixa (T33).
+            "w-full min-w-0 justify-start text-left font-normal",
             !date && "text-muted-foreground",
             className
           )}
           disabled={disabled}
         >
-          <CalendarIcon className="mr-2 h-4 w-4" />
-          {date ? format(date, "PPP", { locale: ptBR }) : <span>{placeholder}</span>}
+          <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+          <span className="truncate">{date ? format(date, "PPP", { locale: ptBR }) : placeholder}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0">

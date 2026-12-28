@@ -171,7 +171,7 @@ describe('cobrança da Conta', () => {
   it('mostra o preço atual e o que a assinatura cobra', async () => {
     abrir();
     expect(await screen.findByLabelText('Preço por atendente extra (R$ por mês)')).toHaveValue('49,90');
-    expect(screen.getByTestId('resumo-cobranca')).toHaveTextContent(/1 atendente\(s\) extra\(s\) a R\$\s?49,90\/mês/);
+    expect(screen.getByTestId('resumo-cobranca')).toHaveTextContent(/1 atendente extra a R\$\s?49,90\/mês/);
     expect(screen.getByTestId('resumo-cobranca')).toHaveTextContent(/proporcional na próxima fatura/);
   });
 

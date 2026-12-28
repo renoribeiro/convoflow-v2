@@ -1,3 +1,4 @@
+import { EmailQuebravel } from '@/components/shared/EmailQuebravel';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileText, Loader2, MapPin, Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -158,7 +159,7 @@ export function DadosFiscaisCard({ contaId, podeEditar, obrigatorio = false, ema
         </div>
         <div className="sm:col-span-2">
           <dt className="text-muted-foreground">Email da nota</dt>
-          <dd className="break-all">{dados.invoice_email}</dd>
+          <dd><EmailQuebravel email={dados.invoice_email} /></dd>
         </div>
       </dl>
       {podeEditar ? (

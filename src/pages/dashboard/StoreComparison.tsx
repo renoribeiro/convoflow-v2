@@ -3,7 +3,7 @@ import { AlertTriangle, BarChart3, RefreshCw } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ResponsiveTable, type ResponsiveColumn } from '@/components/shared/ResponsiveTable';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FeatureHelp } from '@/components/shared/FeatureHelp';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { useStoreComparison } from '@/hooks/useStoreComparison';
 
 const numberFmt = new Intl.NumberFormat('pt-BR');
@@ -13,7 +13,7 @@ const numberFmt = new Intl.NumberFormat('pt-BR');
  * RoleGuard (gerente; superadmin também acessa por bypass).
  */
 const StoreComparison = () => {
-  const { metrics, isLoading, error, tentarDeNovo } = useStoreComparison();
+  const { metrics, isLoading, error, tentarDeNovo, semContaEscolhida } = useStoreComparison();
 
   const totals = metrics.reduce(
     (acc, m) => ({
@@ -25,22 +25,16 @@ const StoreComparison = () => {
   );
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center gap-3">
-        <div className="p-2 rounded-md bg-primary/10">
-          <BarChart3 className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          {/* Esta tela não usa PageHeader, então a ajuda vai ao lado do título. */}
-          <div className="flex items-center gap-1.5">
-            <h1 className="text-xl font-semibold">Comparar Lojas</h1>
-            <FeatureHelp helpKey="page:store-comparison" />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Métricas lado a lado das Lojas da sua Conta.
-          </p>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Comparar Lojas"
+        helpKey="page:store-comparison"
+        description="Métricas lado a lado das Lojas da sua Conta."
+        breadcrumbs={[
+          { label: 'Dashboard', href: '/dashboard' },
+          { label: 'Comparar Lojas' },
+        ]}
+      />
 
       <Card>
         <CardHeader>
@@ -61,6 +55,12 @@ const StoreComparison = () => {
               title="Não foi possível carregar a comparação."
               description="As Lojas continuam lá; foi a leitura dos números que falhou. Tente de novo em alguns segundos."
               action={{ label: 'Tentar de novo', onClick: tentarDeNovo, icon: <RefreshCw className="h-4 w-4" /> }}
+            />
+          ) : semContaEscolhida ? (
+            <EmptyState
+              icon={<BarChart3 />}
+              title="Escolha uma Conta para comparar as Lojas dela."
+              description="Use o seletor no topo da tela e escolha uma Conta (não uma Loja). As Lojas dessa Conta aparecem aqui."
             />
           ) : metrics.length === 0 ? (
             <EmptyState

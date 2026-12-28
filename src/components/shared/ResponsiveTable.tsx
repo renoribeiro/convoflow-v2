@@ -104,7 +104,27 @@ export interface ResponsiveTableProps<T> {
    * abaixo de md. Útil em testes e onde a página já decide o layout.
    */
   mode?: 'auto' | 'table' | 'cards';
+  /**
+   * No modo 'auto', até onde vale o cartão. 'md' (padrão): celular. 'lg':
+   * também no tablet, para tabela de muitas colunas que a 768 px cortava
+   * texto (Usuários do Admin, item 7 do checkup).
+   */
+  cartoesAte?: 'md' | 'lg';
   className?: string;
+}
+
+/** Janela mais estreita que `largura`; só escuta quando `ligado`. */
+function useAbaixoDe(largura: number, ligado: boolean) {
+  const [abaixo, setAbaixo] = useState(false);
+  useEffect(() => {
+    if (!ligado || typeof window === 'undefined' || !window.matchMedia) return;
+    const mql = window.matchMedia(`(max-width: ${largura - 1}px)`);
+    const atualizar = () => setAbaixo(window.innerWidth < largura);
+    atualizar();
+    mql.addEventListener('change', atualizar);
+    return () => mql.removeEventListener('change', atualizar);
+  }, [largura, ligado]);
+  return ligado && abaixo;
 }
 
 const HIDE_BELOW: Record<Breakpoint, string> = {
@@ -163,10 +183,13 @@ export function ResponsiveTable<T>({
   error,
   ariaLabel,
   mode = 'auto',
+  cartoesAte = 'md',
   className,
 }: ResponsiveTableProps<T>) {
   const isMobile = useIsMobile();
-  const asCards = mode === 'cards' || (mode === 'auto' && isMobile);
+  const abaixoDeLg = useAbaixoDe(1024, cartoesAte === 'lg');
+  const estreito = cartoesAte === 'lg' ? abaixoDeLg : isMobile;
+  const asCards = mode === 'cards' || (mode === 'auto' && estreito);
 
   const tableRef = useRef<HTMLTableElement>(null);
   const overflow = useHorizontalOverflow(tableRef, !asCards);

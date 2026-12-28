@@ -10,6 +10,7 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react';
+import { tituloAtual } from '@/lib/pagina/tituloDaAba';
 import { toast } from 'sonner';
 
 // Notification sound — short base64-encoded "ding" tone
@@ -121,7 +122,6 @@ function showBrowserNotification(options: NotifyOptions): void {
  * Should be used at a global level (e.g., DashboardLayout).
  */
 export const useNotifications = () => {
-  const originalTitle = useRef(document.title);
   const flashIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const unreadCountRef = useRef(0);
 
@@ -135,7 +135,7 @@ export const useNotifications = () => {
     return () => {
       if (flashIntervalRef.current) {
         clearInterval(flashIntervalRef.current);
-        document.title = originalTitle.current;
+        document.title = tituloAtual();
       }
     };
   }, []);
@@ -155,7 +155,7 @@ export const useNotifications = () => {
     let showUnread = true;
 
     flashIntervalRef.current = setInterval(() => {
-      document.title = showUnread ? unreadText : originalTitle.current;
+      document.title = showUnread ? unreadText : tituloAtual();
       showUnread = !showUnread;
     }, 1500);
 
@@ -166,7 +166,7 @@ export const useNotifications = () => {
         flashIntervalRef.current = null;
       }
       unreadCountRef.current = 0;
-      document.title = originalTitle.current;
+      document.title = tituloAtual();
       window.removeEventListener('focus', handleFocus);
     };
 
@@ -215,7 +215,7 @@ export const useNotifications = () => {
       clearInterval(flashIntervalRef.current);
       flashIntervalRef.current = null;
     }
-    document.title = originalTitle.current;
+    document.title = tituloAtual();
   }, []);
 
   return {

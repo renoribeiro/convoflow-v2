@@ -1,3 +1,5 @@
+import { plural } from '@/lib/plural';
+import { EmailQuebravel } from '@/components/shared/EmailQuebravel';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Copy, ListChecks, Loader2, RefreshCw, XCircle } from 'lucide-react';
@@ -139,7 +141,7 @@ export function StripeConnectionStatus() {
               </div>
               <div>
                 <dt className="text-muted-foreground">Email</dt>
-                <dd className="break-all">{status.account.email ?? '—'}</dd>
+                <dd>{status.account.email ? <EmailQuebravel email={status.account.email} /> : '—'}</dd>
               </div>
             </dl>
           ) : null}
@@ -269,7 +271,7 @@ export function StripeConnectionStatus() {
           {podeMarcar ? (
             <div className="space-y-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm">
               <p>
-                Faltam {status?.webhook.missingEvents.length} evento(s). Sem eles, o que chega por esses eventos não é
+                Faltam {plural(status?.webhook.missingEvents.length ?? 0, 'evento', 'eventos')}. Sem eles, o que chega por esses eventos não é
                 gravado (por exemplo, o reembolso na lista de cobranças ou o boleto do mês).
               </p>
               <Button

@@ -75,7 +75,10 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
   };
 
   const formatMonth = (date: Date) => {
-    return date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    // "dezembro de 2026" vira "Dezembro de 2026". A classe capitalize do CSS
+    // punha maiúscula em toda palavra ("Dezembro De 2026", T35).
+    const texto = date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
   };
 
   const goToPreviousMonth = () => {
@@ -126,9 +129,11 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      {/* No celular ocupa a tela inteira (dvh: a barra do navegador entra na
-          conta); a partir de sm volta a ser o diálogo largo de sempre. */}
-      <DialogContent className="max-w-6xl h-[100dvh] max-h-none rounded-none sm:h-auto sm:max-h-[80vh] sm:rounded-lg overflow-y-auto">
+      {/* No celular ocupa a tela inteira, largura e altura (dvh: a barra do
+          navegador entra na conta), com margem interna menor: assim cada dia
+          do calendário tem 44 px de toque a 375 px. A partir de sm volta a ser
+          o diálogo largo de sempre. */}
+      <DialogContent className="max-w-6xl w-full sm:w-[calc(100%-1.5rem)] p-3 sm:p-6 h-[100dvh] max-h-none rounded-none sm:h-auto sm:max-h-[80vh] sm:rounded-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Calendário de Follow ups</DialogTitle>
         </DialogHeader>
@@ -141,7 +146,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
                 <Button variant="outline" size="sm" onClick={goToPreviousMonth} aria-label="Mês anterior">
                   <ChevronLeft className="w-4 h-4" />
                 </Button>
-                <h3 className="text-lg font-semibold capitalize">
+                <h3 className="text-lg font-semibold">
                   {formatMonth(currentDate)}
                 </h3>
                 <Button variant="outline" size="sm" onClick={goToNextMonth} aria-label="Próximo mês">
@@ -170,26 +175,26 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
             {/* Calendário */}
             <div className="lg:col-span-2">
               <Card>
-                <CardContent className="p-4">
+                <CardContent className="p-2 sm:p-4">
                   {loading ? (
                     <div className="flex items-center justify-center py-12">
                       <Loader2 className="w-8 h-8 animate-spin" />
                       <span className="ml-2">Carregando follow ups...</span>
                     </div>
                   ) : (
-                    // Sete colunas não cabem em 342px; abaixo disso a grade rola
-                    // de lado dentro do cartão (min-w) em vez de estourar o diálogo.
-                    <div className="overflow-x-auto">
-                      <div className="min-w-[420px]">
-                      <div className="grid grid-cols-7 gap-1 mb-4">
+                    // Sete colunas cabem a 320 px (T33): no celular a casa do dia
+                    // fica mais baixa e mostra só quantos follow ups tem; a
+                    // lista do dia aparece ao lado (embaixo, no celular).
+                    <div data-grade-do-calendario>
+                      <div className="grid grid-cols-7 gap-0.5 sm:gap-1 mb-2 sm:mb-4">
                         {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day) => (
-                          <div key={day} className="p-2 text-center text-sm font-medium text-muted-foreground">
+                          <div key={day} className="p-1 sm:p-2 text-center text-xs sm:text-sm font-medium text-muted-foreground">
                             {day}
                           </div>
                         ))}
                       </div>
                       
-                      <div className="grid grid-cols-7 gap-1">
+                      <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
                         {days.map((day, index) => {
                           const events = followupsByDate[day.dateString] || [];
                           const isSelected = selectedDate === day.dateString;
@@ -198,8 +203,18 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
                           return (
                             <div
                               key={index}
+                              role="button"
+                              tabIndex={0}
+                              aria-pressed={isSelected}
+                              aria-label={`${day.date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, ${events.length === 0 ? 'nenhum follow up' : events.length === 1 ? '1 follow up' : `${events.length} follow ups`}`}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setSelectedDate(day.dateString);
+                                }
+                              }}
                               className={`
-                                min-h-[80px] p-1 border rounded cursor-pointer hover:bg-muted/50 transition-colors
+                                min-w-0 min-h-[52px] sm:min-h-[80px] p-0.5 sm:p-1 border rounded cursor-pointer hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
                                 ${!day.isCurrentMonth ? 'bg-muted/40 text-muted-foreground' : ''}
                                 ${isSelected ? 'bg-primary/10 border-primary' : 'border-border'}
                                 ${isToday ? 'bg-info/10 border-info/30' : ''}
@@ -209,7 +224,12 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
                               <div className={`text-sm font-medium mb-1 ${isToday ? 'text-info' : ''}`}>
                                 {day.date.getDate()}
                               </div>
-                              <div className="space-y-1">
+                              {events.length > 0 && (
+                                <div aria-hidden="true" className="sm:hidden rounded bg-primary/20 text-center text-xs font-medium">
+                                  {events.length}
+                                </div>
+                              )}
+                              <div className="hidden sm:block space-y-1">
                                 {events.slice(0, 2).map((event) => (
                                   <div
                                     key={event.id}
@@ -228,7 +248,6 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
                             </div>
                           );
                         })}
-                      </div>
                       </div>
                     </div>
                   )}

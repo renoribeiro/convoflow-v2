@@ -641,7 +641,7 @@ export default function Conversations() {
       <div
         className={cn(
           'bg-background border-b border-border flex-shrink-0',
-          isMobile ? 'px-3 py-1.5' : 'px-6 py-4',
+          isMobile ? 'px-2 py-1.5 min-[360px]:px-3' : 'px-6 py-4',
           chatEmTelaCheia && 'hidden',
         )}
       >
@@ -651,7 +651,9 @@ export default function Conversations() {
           <div className="flex min-h-[44px] items-center gap-2">
             {!mobileSearchOpen && (
               <div className="flex min-w-0 items-center gap-1.5">
-                <h1 className="truncate text-lg font-semibold leading-tight text-foreground">Conversas</h1>
+                {/* Abaixo de 360 px, um ponto menor: com a ajuda e os quatro botões, o
+                    título virava "Conver…" a 320 (item 7 do checkup). */}
+                <h1 className="truncate text-base font-semibold leading-tight text-foreground min-[360px]:text-lg">Conversas</h1>
                 <FeatureHelp helpKey="page:conversations" className="flex-shrink-0" />
               </div>
             )}

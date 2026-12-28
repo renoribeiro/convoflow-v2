@@ -272,6 +272,7 @@ export const DeliveryLog = () => {
               <Search className="w-4 h-4 text-muted-foreground" />
               <Input
                 placeholder="Buscar por relatório ou destinatário..."
+                aria-label="Buscar por relatório ou destinatário"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-64"
@@ -279,7 +280,7 @@ export const DeliveryLog = () => {
             </div>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[140px]">
+              <SelectTrigger className="w-[140px]" aria-label="Situação do envio">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -357,7 +358,7 @@ export const DeliveryLog = () => {
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             {p.delivery?.email && (
                               <Badge variant="outline" className="gap-1 font-normal">
-                                <Mail className="w-3 h-3 text-info" /> E-mail
+                                <Mail className="w-3 h-3 text-info" /> Email
                               </Badge>
                             )}
                             {p.delivery?.whatsapp && (

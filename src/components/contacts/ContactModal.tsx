@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ErroDoCampo } from '@/components/ui/erro-do-campo';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -432,11 +433,10 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
                   }}
                   onBlur={() => validateField('name', formData.name)}
                   disabled={isLoading}
+                  aria-invalid={!!validationErrors.name}
                   className={validationErrors.name ? 'border-destructive' : ''}
                 />
-                {validationErrors.name && (
-                  <p className="text-sm text-destructive mt-1">{validationErrors.name}</p>
-                )}
+                <ErroDoCampo campoId="name" className="mt-1">{validationErrors.name}</ErroDoCampo>
               </div>
               {channel === 'instagram' ? (
                 <div>
@@ -468,12 +468,11 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
                     onBlur={() => validateField('phone', formData.phone)}
                     required
                     disabled={isLoading}
+                    aria-invalid={!!validationErrors.phone}
                     className={validationErrors.phone ? 'border-destructive' : ''}
                     placeholder="55 11 99999-9999"
                   />
-                  {validationErrors.phone && (
-                    <p className="text-sm text-destructive mt-1">{validationErrors.phone}</p>
-                  )}
+                  <ErroDoCampo campoId="phone" className="mt-1">{validationErrors.phone}</ErroDoCampo>
                 </div>
               )}
             </div>
@@ -487,18 +486,17 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
                 onChange={(e) => {
                   const value = e.target.value;
                   setFormData({ ...formData, email: value });
-                  if (value) validateField('email', value);
+                  // Também com o campo vazio: email é opcional, e apagar um email
+                  // errado tem de tirar o erro (antes ele ficava e travava o Criar).
+                  validateField('email', value);
                 }}
-                onBlur={() => {
-                  if (formData.email) validateField('email', formData.email);
-                }}
+                onBlur={() => validateField('email', formData.email)}
                 disabled={isLoading}
+                aria-invalid={!!validationErrors.email}
                 className={validationErrors.email ? 'border-destructive' : ''}
                 placeholder="exemplo@email.com"
               />
-              {validationErrors.email && (
-                <p className="text-sm text-destructive mt-1">{validationErrors.email}</p>
-              )}
+              <ErroDoCampo campoId="email" className="mt-1">{validationErrors.email}</ErroDoCampo>
             </div>
 
             <div className="grid grid-cols-2 gap-4">

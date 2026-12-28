@@ -163,7 +163,7 @@ export const IntegrationSettings = () => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Settings className="h-5 w-5" />
-          Avisos para outros sistemas
+          Avisos para sistemas
         </CardTitle>
       </CardHeader>
       <CardContent>

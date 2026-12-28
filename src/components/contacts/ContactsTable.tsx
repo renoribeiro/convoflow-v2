@@ -1,4 +1,5 @@
 
+import { EmailQuebravel } from '@/components/shared/EmailQuebravel';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ResponsiveTable, type ResponsiveColumn } from '@/components/shared/ResponsiveTable';
 import { Badge } from '@/components/ui/badge';
@@ -425,7 +426,7 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
         </p>
         <p className="text-sm text-muted-foreground whitespace-nowrap">{contactIdentifier(contact)}</p>
         {contact.email && (
-          <p className="text-xs text-muted-foreground break-all">{contact.email}</p>
+          <p className="text-xs text-muted-foreground"><EmailQuebravel email={contact.email} /></p>
         )}
         {/* Enquanto a coluna Fonte está escondida (abaixo de 2xl), a fonte mora aqui. */}
         {showSourceInline && contact.lead_source?.name && (

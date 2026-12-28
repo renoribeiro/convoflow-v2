@@ -270,6 +270,25 @@ describe('ContactModal — salvar', () => {
       tenant_id: 'aaaaaaaa-0000-4000-8000-000000000001',
     });
   });
+
+  it('email errado apagado: o erro some e o Criar volta a funcionar', async () => {
+    renderModal(null);
+    fireEvent.change(await screen.findByLabelText(/Nome/), { target: { value: 'Contato Novo' } });
+    fireEvent.change(screen.getByLabelText(/^Telefone/), { target: { value: '5585999990000' } });
+    const email = screen.getByLabelText(/^Email/);
+    fireEvent.change(email, { target: { value: 'email-sem-arroba' } });
+    fireEvent.blur(email);
+    expect(await screen.findByText('Email inválido')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Criar' })).toBeDisabled();
+
+    fireEvent.change(email, { target: { value: '' } });
+    fireEvent.blur(email);
+    await waitFor(() => expect(screen.queryByText('Email inválido')).not.toBeInTheDocument());
+    expect(email).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
+    await waitFor(() => expect(contactWrites()).toHaveLength(1));
+    expect(onlyWrite().payload).toMatchObject({ email: null });
+  });
 });
 
 /**

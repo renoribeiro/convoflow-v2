@@ -330,7 +330,7 @@ const AuditEntry = ({ entry, onViewDetails }: { entry: AuditEntry; onViewDetails
           </div>
         </div>
         
-        <Button variant="outline" size="sm" onClick={() => onViewDetails(entry)}>
+        <Button variant="outline" size="sm" aria-label="Ver detalhes do registro" onClick={() => onViewDetails(entry)}>
           <Eye className="h-4 w-4" />
         </Button>
       </div>

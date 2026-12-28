@@ -441,8 +441,11 @@
    *      trilha) continuam do tamanho que se vê, mas a área que recebe o toque
    *      cresce até 44 por um ::after transparente. O desenho não muda.
    * O teste e2e/visual.spec.ts mede os dois casos em toda tela, a 375 px.
+   * Desde o checkup 2026-12 (item 10) vale também em tela de toque de
+   * qualquer largura (tablet, celular deitado): (pointer: coarse) é a tela
+   * cujo apontador principal é o dedo. Computador com mouse não muda.
    */
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) {
     :where(button, [role="button"], [role="tab"], [role="combobox"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], a[href], select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="color"])):not([role="switch"], [role="checkbox"], [role="radio"], [data-alvo-expandido]) {
       min-height: 44px;
     }
@@ -563,6 +566,56 @@ emoji-picker.cf-emoji-picker {
   --xy-controls-button-border-color: hsl(var(--border));
   --xy-minimap-background-color: hsl(var(--card));
   --xy-minimap-mask-background-color: hsl(var(--muted) / 0.6);
-  --xy-attribution-background-color: hsl(var(--card) / 0.6);
+  --xy-attribution-background-color: hsl(var(--card));
   --xy-edge-label-background-color: hsl(var(--card));
+}
+
+/* Crédito da biblioteca no canto do construtor: texto com contraste AA (T38). */
+.react-flow__attribution a {
+  color: hsl(var(--muted-foreground));
+}
+
+/* Números dos eixos dos gráficos (T12): o recharts escreve fill="#666" em cada
+   número e a classe do eixo (PROPS_DO_EIXO) não chegava lá. No escuro o
+   contraste ficava em 2,85. Regra de CSS vence o atributo do SVG. */
+.recharts-cartesian-axis.fill-muted-foreground .recharts-cartesian-axis-tick-value {
+  fill: hsl(var(--muted-foreground));
+}
+
+/*
+ * Avisos (Sonner) no celular estreito: o Sonner fixa 20 px do topo abaixo de
+ * 600 px, em cima da seta de voltar da conversa. Aqui ficam abaixo da barra do
+ * topo, como nos outros tamanhos (ui/sonner.tsx, DISTANCIA_DO_TOPO). O seletor
+ * com "html" ganha do estilo que o Sonner injeta depois.
+ */
+@media (max-width: 600px) {
+  html [data-sonner-toaster][data-y-position='top'] {
+    top: calc(env(safe-area-inset-top, 0px) + 4.5rem);
+  }
+}
+
+/*
+ * Movimento reduzido (checkup 2026-12, item 8): quem pediu menos movimento no
+ * sistema (Windows, macOS, iOS, Android) não vê animação nem transição. Elas
+ * terminam na hora, no estado final; o que gira ou pisca para parado.
+ * O framer-motion fica com MotionConfig reducedMotion="user" (painel e página
+ * inicial). Na página inicial as seções entravam ao rolar, com opacidade 0
+ * até lá: aqui aparecem de uma vez, e o destaque do título já vem cheio.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  [data-pagina-inicial] [style*='opacity'] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  [data-pagina-inicial] [style*='background-size'] {
+    background-size: 100% 100% !important;
+  }
 }

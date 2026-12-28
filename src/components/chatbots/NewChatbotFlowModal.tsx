@@ -401,12 +401,13 @@ const NewChatbotFlowModal: React.FC<Props> = ({ open, onClose, initial, onSaved 
                         <div className="flex gap-2">
                           <Input
                             placeholder="Digite uma palavra-chave"
+                            aria-label="Palavra-chave"
                             value={cfg.keywordInput}
                             onChange={(e) => setTrigger(type, { keywordInput: e.target.value })}
                             onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addKeyword(type))}
                             className={errors.trigger_keyword ? 'border-destructive' : ''}
                           />
-                          <Button type="button" size="sm" variant="outline" onClick={() => addKeyword(type)}>
+                          <Button type="button" size="sm" variant="outline" aria-label="Acrescentar palavra-chave" onClick={() => addKeyword(type)}>
                             <Plus className="h-4 w-4" />
                           </Button>
                         </div>
@@ -415,9 +416,17 @@ const NewChatbotFlowModal: React.FC<Props> = ({ open, onClose, initial, onSaved 
                         )}
                         <div className="flex flex-wrap gap-1">
                           {cfg.keywords.map((kw) => (
-                            <Badge key={kw} variant="secondary" className="gap-1 cursor-pointer" onClick={() => removeKeyword(type, kw)}>
+                            <Badge key={kw} variant="secondary" className="gap-1 p-0 pl-2.5">
                               {kw}
-                              <X className="h-3 w-3" />
+                              <button
+                                type="button"
+                                data-alvo-expandido
+                                className="rounded-full px-1.5 py-0.5 hover:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label={`Tirar a palavra-chave ${kw}`}
+                                onClick={() => removeKeyword(type, kw)}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
                             </Badge>
                           ))}
                         </div>

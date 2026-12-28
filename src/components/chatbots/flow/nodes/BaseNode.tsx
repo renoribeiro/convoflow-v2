@@ -61,7 +61,8 @@ const BaseNode: React.FC<BaseNodeProps> = ({
           <button
             onClick={() => onDelete(id)}
             className="opacity-70 hover:opacity-100 transition-opacity ml-1"
-            title="Remover nó"
+            title="Remover bloco"
+            aria-label="Remover bloco"
           >
             <X className="h-3 w-3" />
           </button>

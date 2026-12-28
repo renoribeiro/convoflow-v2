@@ -61,6 +61,7 @@ import { useLojaTemEtapas } from '@/hooks/useLojaTemEtapas';
 import { OwnerChip } from './OwnerChip';
 import { useActiveBotSessions } from '@/hooks/useChatbotSessions';
 import { BotSessionBadge } from './BotSessionBadge';
+import { rotuloDaConversa } from '@/lib/conversations/rotuloDaConversa';
 
 interface ConversationsListProps {
   searchQuery: string;
@@ -448,6 +449,19 @@ export const ConversationsList = ({
     }
   }, [filteredConversations, selectedId]);
 
+  // Setas para cima e para baixo (atalho da tela) abrem a conversa vizinha. Se
+  // o foco do teclado estava num item da lista, ele vai junto para o item
+  // aberto, para a pessoa ver onde está e seguir com Enter ou Tab.
+  useEffect(() => {
+    if (!selectedId) return;
+    const ativo = document.activeElement as HTMLElement | null;
+    const idComFoco = ativo?.dataset?.abrirConversa;
+    if (!idComFoco || idComFoco === selectedId) return;
+    const lista = ativo.closest('[data-lista-de-conversas]');
+    const alvo = lista?.querySelector<HTMLElement>(`[data-abrir-conversa="${CSS.escape(selectedId)}"]`);
+    alvo?.focus();
+  }, [selectedId]);
+
   const renderConversation = (conversation: (typeof filteredConversations)[number]) => {
     const hasUnreadMsgs = conversation.unread_count > 0;
     const isSelected = selectedId === conversation.id;
@@ -475,6 +489,22 @@ export const ConversationsList = ({
         }`}
         onClick={() => onSelect(conversation.id)}
       >
+        {/* Teclado e leitor de tela (checkup item 8): o item tem botões dentro
+            (selos, etiquetas, silenciar), então ele mesmo não pode ser botão.
+            Este botão cobre o item, não recebe o toque nem o clique (eles
+            continuam no item) e é o que o Tab alcança: Enter abre, e o anel
+            de foco aparece em volta do item inteiro. */}
+        <button
+          type="button"
+          data-abrir-conversa={conversation.id}
+          aria-current={isSelected ? 'true' : undefined}
+          aria-label={rotuloDaConversa(conversation, { selecionada: isSelected })}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(conversation.id);
+          }}
+          className="pointer-events-none absolute inset-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        />
         <div className="flex items-start gap-3">
           <div className="relative">
             <Avatar className="w-10 h-10">

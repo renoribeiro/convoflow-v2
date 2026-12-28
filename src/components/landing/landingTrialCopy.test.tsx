@@ -44,7 +44,12 @@ function renderPagina() {
   );
 }
 
-const botoesDeComecar = () => screen.getAllByRole('button', { name: /^Começar/ });
+// Os que levam a outra página são links com cara de botão (T40, asChild); o do
+// preço navega por clique e continua botão.
+const botoesDeComecar = () => [
+  ...screen.queryAllByRole('link', { name: /^Começar/ }),
+  ...screen.queryAllByRole('button', { name: /^Começar/ }),
+];
 
 describe('página de vendas com o cadastro e o teste ligados', () => {
   beforeEach(() => {

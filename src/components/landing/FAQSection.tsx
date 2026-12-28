@@ -47,7 +47,7 @@ export const FAQSection = () => {
     },
     {
       question: 'Como funciona o suporte técnico?',
-      answer: 'Por email, em português, em horário comercial: contato@convoflow.com.br. Dentro do produto, a Ajuda tem tutoriais passo-a-passo e a documentação de cada tela, para a sua equipe aprender sozinha, e a gente responde o que ela não resolver.'
+      answer: 'Por email, em português, em horário comercial: contato@convoflow.com.br. Dentro do produto, a Ajuda tem tutoriais passo a passo e a documentação de cada tela, para a sua equipe aprender sozinha, e a gente responde o que ela não resolver.'
     },
     ...(comTeste
       ? [

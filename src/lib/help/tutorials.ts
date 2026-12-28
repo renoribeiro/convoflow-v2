@@ -1,5 +1,5 @@
 /**
- * Tutoriais passo-a-passo — o caminho guiado do produto.
+ * Tutoriais passo a passo — o caminho guiado do produto.
  *
  * A diferença em relação a src/lib/help/featureHelp.ts: a ajuda contextual
  * explica UMA tela; um tutorial cumpre um OBJETIVO, e objetivo atravessa várias
@@ -187,7 +187,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Confira a lista e vá para a conexão',
         body:
-          'Número certo e fora do aplicativo; quem tem o login do Facebook e o celular, presentes; portfólio empresarial, ou a decisão de criar na hora; dados da empresa; nome escolhido; cartão cadastrado; primeira semana planejada. Com isso em mãos, a conexão é um clique em "Conectar com a Meta", em Números de WhatsApp. O passo-a-passo é o próximo tutorial, "Conectar número pela API Oficial".',
+          'Número certo e fora do aplicativo; quem tem o login do Facebook e o celular, presentes; portfólio empresarial, ou a decisão de criar na hora; dados da empresa; nome escolhido; cartão cadastrado; primeira semana planejada. Com isso em mãos, a conexão é um clique em "Conectar com a Meta", em Números de WhatsApp. O passo a passo é o próximo tutorial, "Conectar número pela API Oficial".',
         screen: '/dashboard/whatsapp-numbers',
         helpKey: 'page:whatsapp-numbers',
       },
@@ -726,7 +726,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Feche a configuração e mova um contato de verdade',
         body:
-          'No quadro do funil, arraste um card de uma coluna para outra. Mover o card é o que registra que a negociação andou. É assim que o time todo passa a ver a mesma situação.',
+          'No quadro do funil, leve um card para a etapa seguinte: arraste para a outra coluna (no celular, toque e segure o card antes de arrastar) ou abra o menu ⋯ do card e escolha a etapa em "Mover para etapa". Mover o card é o que registra que a negociação andou. É assim que o time todo passa a ver a mesma situação.',
         screen: '/dashboard/funnel',
       },
       {

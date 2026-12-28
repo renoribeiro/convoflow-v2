@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -1189,7 +1190,7 @@ export const CampaignWizard = ({
           </div>
           <div className="flex items-center justify-between">
             <span className="text-xs text-muted-foreground">
-              {state.selectedContactIds.length} selecionado(s) de {filteredContacts.length}
+              {plural(state.selectedContactIds.length, 'selecionado', 'selecionados')} de {filteredContacts.length.toLocaleString('pt-BR')}
             </span>
             <div className="flex gap-2">
               <button
@@ -1695,6 +1696,7 @@ function MediaUploadSection({
             variant="ghost"
             size="sm"
             className="absolute right-0 top-0 z-10"
+            aria-label="Tirar o arquivo"
             onClick={onClear}
           >
             <X className="h-4 w-4" />
@@ -1708,7 +1710,7 @@ function MediaUploadSection({
             <span>Enviando...</span>
             <span>{uploadProgress}%</span>
           </div>
-          <Progress value={uploadProgress} />
+          <Progress value={uploadProgress} aria-label="Envio do arquivo" />
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { EmailQuebravel } from '@/components/shared/EmailQuebravel';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import React, { useState, useEffect } from 'react';
@@ -601,12 +602,12 @@ const AdminDashboard = () => {
         <div className="min-w-0">
           <p>{user.first_name} {user.last_name}</p>
           {/* Enquanto a coluna E-mail está escondida (abaixo de 2xl), o e-mail mora aqui. */}
-          <p className="text-xs font-normal text-muted-foreground break-all 2xl:hidden">{user.email}</p>
+          <p className="text-xs font-normal text-muted-foreground 2xl:hidden"><EmailQuebravel email={user.email} /></p>
         </div>
       ),
       cardCell: (user) => <>{user.first_name} {user.last_name}</>,
     },
-    { key: 'email', header: 'Email', card: 'subtitle', hideBelow: '2xl', cell: (user) => <span className="break-all">{user.email}</span> },
+    { key: 'email', header: 'Email', card: 'subtitle', hideBelow: '2xl', cell: (user) => <EmailQuebravel email={user.email} /> },
     {
       key: 'funcao',
       header: 'Cargo',
@@ -707,9 +708,9 @@ const AdminDashboard = () => {
               );
             })()}
             <Button
-
               variant="ghost"
               size="icon"
+              aria-label={`Ver ${user.first_name ?? ''} ${user.last_name ?? ''}`.trim()}
               onClick={() => {
                 setSelectedUser({
                   id: user.id,
@@ -781,6 +782,7 @@ const AdminDashboard = () => {
                 });
                 setIsDeleteUserOpen(true);
               }}
+              aria-label={`Excluir ${user.first_name ?? ''} ${user.last_name ?? ''}`.trim()}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -889,6 +891,7 @@ const AdminDashboard = () => {
               ) : (
               <ResponsiveTable
                 ariaLabel="Usuários do sistema"
+                cartoesAte="lg"
                 rows={filteredUsers}
                 rowKey={(user: any) => user.id}
                 loading={usersLoading}

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { QUERY_KEYS } from '@/lib/queryClient';
 import { useMyStores } from '@/hooks/useMyStores';
+import { useRole, useTenant } from '@/contexts/TenantContext';
 
 export interface StoreMetrics {
   id: string;
@@ -28,7 +29,13 @@ const countFor = async (table: CountableTable, tenantId: string): Promise<number
  * contagem por loja — o nº de lojas é pequeno (5 + extras).
  */
 export const useStoreComparison = () => {
-  const { stores, isLoading: storesLoading, error: storesError, refetch: refetchStores } = useMyStores();
+  // Superadmin não tem Conta própria: compara as Lojas da Conta escolhida no
+  // seletor do topo (a mesma regra da Equipe). Sem Conta escolhida, nada.
+  const role = useRole();
+  const { tenant } = useTenant();
+  const contaDoSuperadmin =
+    role === 'superadmin' && (tenant as { kind?: string | null } | null)?.kind === 'account' ? tenant?.id ?? null : null;
+  const { stores, isLoading: storesLoading, error: storesError, refetch: refetchStores } = useMyStores({ superadminAccountId: contaDoSuperadmin });
   const ids = stores.map((s) => s.id);
 
   const query = useQuery({
@@ -50,6 +57,7 @@ export const useStoreComparison = () => {
   // Achado 75: erro ao ler as Lojas ou ao contar não pode virar "nenhuma Loja".
   return {
     metrics: query.data ?? [],
+    semContaEscolhida: role === 'superadmin' && !contaDoSuperadmin,
     isLoading: storesLoading || query.isLoading,
     error: storesError ?? query.error,
     tentarDeNovo: () => {

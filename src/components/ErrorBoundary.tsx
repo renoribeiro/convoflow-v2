@@ -219,6 +219,7 @@ class ErrorBoundary extends Component<Props, State> {
                   onClick={this.handleReset}
                   variant="ghost"
                   size="sm"
+                  aria-label="Tentar de novo"
                 >
                   <RefreshCw className="h-4 w-4" />
                 </Button>

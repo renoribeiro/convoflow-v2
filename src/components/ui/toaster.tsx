@@ -12,7 +12,7 @@ export function Toaster() {
   const { toasts } = useToast()
 
   return (
-    <ToastProvider>
+    <ToastProvider label="Aviso">
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
@@ -27,7 +27,8 @@ export function Toaster() {
           </Toast>
         )
       })}
-      <ToastViewport />
+      {/* Sem o rótulo, o leitor de tela lia "Notifications (F8)" (T38). */}
+      <ToastViewport label="Avisos ({hotkey})" />
     </ToastProvider>
   )
 }

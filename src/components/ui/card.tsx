@@ -29,11 +29,15 @@ const CardHeader = React.forwardRef<
 ))
 CardHeader.displayName = "CardHeader"
 
+/**
+ * `as`: o nível do título. Padrão h3; numa página cujo título principal é o
+ * do cartão (entrar, cadastro, páginas legais), `as="h1"` (T30).
+ */
 const CardTitle = React.forwardRef<
-  HTMLParagraphElement,
-  React.HTMLAttributes<HTMLHeadingElement>
->(({ className, ...props }, ref) => (
-  <h3
+  HTMLHeadingElement,
+  React.HTMLAttributes<HTMLHeadingElement> & { as?: 'h1' | 'h2' | 'h3' | 'h4' }
+>(({ className, as: Titulo = 'h3', ...props }, ref) => (
+  <Titulo
     ref={ref}
     className={cn(
       "text-2xl font-semibold leading-none tracking-tight",

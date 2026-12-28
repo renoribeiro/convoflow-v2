@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
- * Gráfico "Performance por Tipo de Ação" do Histórico de execuções
+ * Gráfico "Resultado por tipo de ação" do Histórico de execuções
  * (20261203000001_passos_das_automacoes).
  *
  * Os registros dos passos (automation_step_logs) chegavam sem a Loja, e a tela
@@ -93,7 +93,7 @@ const passo = (id: string, step_type: string, status: string, tenant_id: string)
 
 /** O cartão do gráfico (o título fica no cabeçalho do mesmo Card). */
 function cartaoDoGrafico(): HTMLElement {
-  const titulo = screen.getByText('Performance por Tipo de Ação');
+  const titulo = screen.getByText('Resultado por tipo de ação');
   const cartao = titulo.closest('.rounded-lg') as HTMLElement | null;
   if (!cartao) throw new Error('cartão do gráfico não encontrado');
   return cartao;
@@ -110,7 +110,7 @@ beforeEach(() => {
   };
 });
 
-describe('Performance por Tipo de Ação', () => {
+describe('Resultado por tipo de ação', () => {
   it('mostra barras quando a Loja tem registros de passos', async () => {
     state.dados.automation_step_logs = [
       passo('p1', 'send_message', 'completed', LOJA),

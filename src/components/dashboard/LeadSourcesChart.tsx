@@ -1,3 +1,4 @@
+import { DicaDoGrafico } from '@/components/shared/DicaDoGrafico';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { PieChart as PieChartIcon } from 'lucide-react';
@@ -13,20 +14,10 @@ interface LeadSourcesChartProps {
 
 const numberFmt = new Intl.NumberFormat('pt-BR');
 
-const SourcesTooltip = ({ active, payload }: { active?: boolean; payload?: any[] }) => {
-  if (!active || !payload?.length) return null;
-  const item = payload[0];
-  return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-medium">
-      <p className="flex items-center gap-1.5 text-muted-foreground">
-        <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: item.payload.color }} />
-        {item.name}:{' '}
-        <span className="font-medium text-foreground">
-          {numberFmt.format(item.value)} ({item.payload.percentage.toFixed(0)}%)
-        </span>
-      </p>
-    </div>
-  );
+/** A fatia mostra o número e a porcentagem do total. */
+const valorDaFatia = (valor: number | string, item: { payload?: Record<string, unknown> }) => {
+  const pct = Number(item.payload?.percentage ?? 0);
+  return `${numberFmt.format(Number(valor))} (${pct.toFixed(0)}%)`;
 };
 
 export const LeadSourcesChart = ({ period }: LeadSourcesChartProps) => {
@@ -61,10 +52,12 @@ export const LeadSourcesChart = ({ period }: LeadSourcesChartProps) => {
           />
         ) : (
           <div className="flex flex-col items-center gap-4 sm:flex-row">
-            <div className="h-[180px] w-[180px] shrink-0">
+            {/* As fatias não têm texto; a lista ao lado diz o mesmo (checkup T39). */}
+            <div className="h-[180px] w-[180px] shrink-0" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
+                    rootTabIndex={-1}
                     data={data}
                     dataKey="value"
                     nameKey="name"
@@ -79,7 +72,7 @@ export const LeadSourcesChart = ({ period }: LeadSourcesChartProps) => {
                       <Cell key={entry.name} fill={entry.color} stroke="transparent" />
                     ))}
                   </Pie>
-                  <Tooltip content={<SourcesTooltip />} />
+                  <Tooltip content={<DicaDoGrafico formatarValor={valorDaFatia} />} />
                 </PieChart>
               </ResponsiveContainer>
             </div>

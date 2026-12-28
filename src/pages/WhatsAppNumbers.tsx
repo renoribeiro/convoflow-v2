@@ -4,6 +4,7 @@ import { Plus, Smartphone, Wifi, WifiOff, QrCode, Trash2, RefreshCw, Webhook, Ac
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -719,9 +720,10 @@ export default function WhatsAppNumbers() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={isWhatsAppConnectedStatus(instance.status) ? 'default' : 'secondary'}>
+                    {/* Mesma cor do cartão de resumo: verde, âmbar ou vermelho (T37). */}
+                    <StatusBadge status={isWhatsAppConnectedStatus(instance.status) ? 'success' : instance.status === 'connecting' ? 'warning' : 'danger'}>
                       {getStatusText(instance.status)}
-                    </Badge>
+                    </StatusBadge>
                     
                     <div className="flex flex-wrap items-center gap-1">
                       {/* Evolution e WAHA: estado, QR e desconectar pedidos ao

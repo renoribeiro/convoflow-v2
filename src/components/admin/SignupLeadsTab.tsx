@@ -11,6 +11,7 @@
  *
  * Só o superadmin lê as duas tabelas (RLS, migração 20260926000002).
  */
+import { EmailQuebravel } from '@/components/shared/EmailQuebravel';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useQuery } from '@tanstack/react-query';
 import { Mail, Phone, UserPlus, AlertTriangle, MailWarning } from 'lucide-react';
@@ -137,7 +138,7 @@ export function SignupLeadsTab() {
       cell: (f) => (
         <div className="space-y-0.5 text-sm">
           <a href={`mailto:${f.email}`} className="flex items-center gap-1 hover:underline">
-            <Mail className="h-3.5 w-3.5 flex-shrink-0" /> <span className="break-all">{f.email}</span>
+            <Mail className="h-3.5 w-3.5 flex-shrink-0" /> <EmailQuebravel email={f.email} />
           </a>
           <a href={`tel:+55${f.phone.replace(/^55/, '')}`} className="flex items-center gap-1 hover:underline">
             <Phone className="h-3.5 w-3.5 flex-shrink-0" /> {formatPhoneBR(f.phone)}
@@ -234,7 +235,7 @@ export function SignupLeadsTab() {
           <CardContent>
             <div className="text-2xl font-bold">{limite7 + recusa7}</div>
             <p className="text-xs text-muted-foreground">
-              {limite7} por limite por hora · {recusa7} por endereço recusado. Todos os e-mails de
+              {limite7} por limite por hora · {recusa7} por endereço recusado. Todos os emails de
               login contam: convites, emails de nova senha e cadastro.
             </p>
           </CardContent>

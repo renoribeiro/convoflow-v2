@@ -70,6 +70,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({
             {isSuperAdmin && (
               <Switch
                 checked={module.is_enabled}
+                aria-label={`Módulo ${module.display_name} ligado`}
                 onCheckedChange={() => onToggle(module.id, module.is_enabled)}
                 disabled={isUpdating}
                 className="data-[state=checked]:bg-success"

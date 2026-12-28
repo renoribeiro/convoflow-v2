@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Loader2, Trash2, X } from 'lucide-react';
@@ -68,7 +69,7 @@ export function DeleteConfirmationModal({ isOpen, onClose, onConfirm, template }
             <div className="flex items-center gap-4 text-xs text-muted-foreground">
               <span>Criado em: {new Date(template.created_at).toLocaleDateString('pt-BR')}</span>
               {template.usage_count && (
-                <span>Usado {template.usage_count} vez(es)</span>
+                <span>Usado {plural(template.usage_count, 'vez', 'vezes')}</span>
               )}
             </div>
           </div>

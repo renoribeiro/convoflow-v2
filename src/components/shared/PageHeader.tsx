@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { Fragment, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Breadcrumb,
@@ -43,7 +43,9 @@ export const PageHeader = ({
         <Breadcrumb>
           <BreadcrumbList>
             {breadcrumbs.map((crumb, index) => (
-              <div key={index} className="flex items-center">
+              // Fragment, não <div>: dentro do <ol> só cabe <li>, e a lista já
+              // dá o espaço entre a palavra e a seta (T29).
+              <Fragment key={index}>
                 <BreadcrumbItem>
                   {crumb.href ? (
                     <BreadcrumbLink asChild>
@@ -56,7 +58,7 @@ export const PageHeader = ({
                   )}
                 </BreadcrumbItem>
                 {index < breadcrumbs.length - 1 && <BreadcrumbSeparator />}
-              </div>
+              </Fragment>
             ))}
           </BreadcrumbList>
         </Breadcrumb>

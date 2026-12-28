@@ -476,6 +476,7 @@ function CampaignCard({
             </div>
             <Progress
               value={progress}
+              aria-label={`Progresso da campanha ${campaign.name}`}
               className={isActive ? 'animate-pulse' : undefined}
             />
           </div>

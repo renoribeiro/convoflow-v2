@@ -46,8 +46,10 @@ describe('ApiDocs', () => {
   it('avisa que a API não responde a navegadores e lista os códigos de erro', () => {
     abrir();
     expect(screen.getAllByText(/não responde a navegadores/).length).toBeGreaterThan(0);
-    expect(screen.getByText('limite_dia')).toBeInTheDocument();
-    expect(screen.getByText('loja_fora_da_chave')).toBeInTheDocument();
+    // A tabela existe em duas formas (lista no celular, tabela no computador);
+    // o CSS mostra uma de cada vez, o jsdom tem as duas.
+    expect(screen.getAllByText('limite_dia').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('loja_fora_da_chave').length).toBeGreaterThan(0);
   });
 
   it('não promete conectar ChatGPT nem o Claude no navegador', () => {

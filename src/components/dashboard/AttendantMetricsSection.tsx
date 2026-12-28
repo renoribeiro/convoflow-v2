@@ -30,7 +30,9 @@ export const AttendantMetricsSection = () => {
 
   return (
     <Card data-testid="attendant-metrics-section">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+      {/* No celular o botão desce para baixo do texto (T15): lado a lado, a descrição
+          ficava com 3 palavras por linha. */}
+      <CardHeader className="flex flex-col gap-2 space-y-0 pb-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
             <Users className="h-5 w-5 text-muted-foreground" />
@@ -43,7 +45,7 @@ export const AttendantMetricsSection = () => {
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 gap-1 text-xs"
+          className="h-7 shrink-0 gap-1 self-start text-xs"
           onClick={() => navigate('/dashboard/conversations?quick=sem-responsavel')}
         >
           Ver sem responsável

@@ -56,7 +56,9 @@ export const HeroHighlight = ({
         }}
       />
 
-      <div className={cn("relative z-20", className)}>{children}</div>
+      {/* w-full min-w-0: item de flex não encolhia abaixo do conteúdo e a 320 px
+          passava da tela (checkup 2026-12). */}
+      <div className={cn("relative z-20 w-full min-w-0", className)}>{children}</div>
     </div>
   );
 };
@@ -81,13 +83,15 @@ export const Highlight = ({
         ease: "linear",
         delay: 0.5,
       }}
+      // inline-block com altura de 1,2 linha (T11): como texto corrido
+      // (inline), a caixa tinha a altura da fonte inteira e cobria o topo da
+      // linha de baixo do título.
       style={{
         backgroundRepeat: "no-repeat",
         backgroundPosition: "left center",
-        display: "inline",
       }}
       className={cn(
-        `relative inline-block px-2 py-0 rounded-md bg-gradient-to-r from-brand-dark to-brand-dark/85`,
+        `relative inline-block px-2 py-0.5 leading-[1.2] rounded-md bg-gradient-to-r from-brand-dark to-brand-dark/85`,
         className
       )}
     >

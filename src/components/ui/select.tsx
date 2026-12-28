@@ -3,6 +3,7 @@ import * as SelectPrimitive from "@radix-ui/react-select"
 import { Check, ChevronDown, ChevronUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { comDescricaoDoErro } from "@/components/ui/erro-do-campo"
 
 const Select = SelectPrimitive.Root
 
@@ -60,6 +61,7 @@ const SelectTrigger = React.forwardRef<
         className
       )}
       {...props}
+      aria-describedby={comDescricaoDoErro(props)}
     >
       {children}
       <SelectPrimitive.Icon asChild>

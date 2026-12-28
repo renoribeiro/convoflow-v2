@@ -14,7 +14,9 @@ const naoAbreALinha = (evento: MouseEvent) => evento.stopPropagation();
  * toque na página e, no celular, tocar fora deixa de fechar (medido no WebKit).
  * O fundo sai por portal, e evento de portal sobe pela árvore do React: por isso
  * ele e a janelinha param o clique. `data-alvo-expandido` dá 44 px de toque no
- * celular sem mudar o desenho.
+ * celular sem mudar o desenho. No computador ele tem 24 px (leading 22 + borda),
+ * o mínimo do WCAG 2.2 para alvo pequeno: com 22 ficava abaixo, e o botão que
+ * cobre o item da conversa (Tab) conta como vizinho.
  */
 export function MaisComLista({
   quantidade,
@@ -38,7 +40,7 @@ export function MaisComLista({
           data-alvo-expandido
           aria-label={rotulo}
           onClick={naoAbreALinha}
-          className="flex-shrink-0 rounded-full border border-border px-1.5 text-[11px] font-medium leading-5 text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex-shrink-0 min-w-6 rounded-full border border-border px-1.5 text-[11px] font-medium leading-[22px] text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           +{quantidade}
         </button>

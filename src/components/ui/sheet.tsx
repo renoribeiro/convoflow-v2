@@ -4,6 +4,7 @@ import { X } from "lucide-react"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { useVoltarFoco } from "@/lib/acessibilidade/voltarFoco"
 
 const Sheet = SheetPrimitive.Root
 
@@ -54,11 +55,15 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
+>(({ side = "right", className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  const voltar = useVoltarFoco(ref, onOpenAutoFocus, onCloseAutoFocus)
+  return (
   <SheetPortal>
     <SheetOverlay />
     <SheetPrimitive.Content
-      ref={ref}
+      ref={voltar.ref}
+      onOpenAutoFocus={voltar.onOpenAutoFocus}
+      onCloseAutoFocus={voltar.onCloseAutoFocus}
       className={cn(sheetVariants({ side }), className)}
       {...props}
     >
@@ -72,7 +77,8 @@ const SheetContent = React.forwardRef<
       </SheetPrimitive.Close>
     </SheetPrimitive.Content>
   </SheetPortal>
-))
+  )
+})
 SheetContent.displayName = SheetPrimitive.Content.displayName
 
 const SheetHeader = ({

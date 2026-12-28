@@ -1,3 +1,4 @@
+import { formatarPorcentagem } from '@/lib/utils';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useMemo } from 'react';
@@ -73,9 +74,9 @@ const EXEC_STATUS_LABEL: Record<string, string> = {
   skipped: 'Não enviada',
 };
 
+/** Porcentagem com vírgula, sem o símbolo (quem chama põe o %). */
 function rate(n: number, d: number) {
-  if (d === 0) return '0.0';
-  return ((n / d) * 100).toFixed(1);
+  return formatarPorcentagem(d === 0 ? 0 : (n / d) * 100).slice(0, -1);
 }
 
 function fmtDate(s: string | null | undefined) {

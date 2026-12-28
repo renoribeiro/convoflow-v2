@@ -64,9 +64,8 @@ export const Auth = () => {
               <img src={logoVertical} alt="ConvoFlow" className="h-20 w-auto dark:hidden" />
               <img src={logoVerticalDark} alt="ConvoFlow" className="h-20 w-auto hidden dark:block" />
             </div>
-            <CardDescription>
-              Entre na sua conta
-            </CardDescription>
+            {/* Título principal da página (T30), com a cara da descrição de antes. */}
+            <h1 className="text-sm font-normal text-muted-foreground">Entre na sua conta</h1>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-4">
@@ -157,13 +156,15 @@ export const Auth = () => {
           </CardContent>
         </Card>
 
-        <p className="text-center text-sm text-muted-foreground mt-6">
+        {/* Cada link inteiro numa linha, e linha mais alta: no celular "de Uso"
+            descia e ficava a 3 px de "Política de Privacidade" (item 7). */}
+        <p className="text-center text-sm leading-7 text-muted-foreground mt-6">
           Ao continuar, você concorda com nossos{' '}
-          <Link to="/terms-of-service" className="underline hover:text-foreground">
+          <Link to="/terms-of-service" className="whitespace-nowrap underline hover:text-foreground">
             Termos de Uso
           </Link>{' '}
           e{' '}
-          <Link to="/privacy-policy" className="underline hover:text-foreground">
+          <Link to="/privacy-policy" className="whitespace-nowrap underline hover:text-foreground">
             Política de Privacidade
           </Link>
         </p>

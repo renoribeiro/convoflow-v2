@@ -82,8 +82,10 @@ const MENU: Record<MockRole, { tem: string[]; naoTem: string[] }> = {
     naoTem: ['/dashboard/admin'],
   },
   superadmin: {
-    tem: ['/dashboard/admin', '/dashboard/whatsapp-numbers'],
-    naoTem: ['/dashboard/team', '/dashboard/store-comparison'],
+    // Telas só de Loja (TELAS_SO_DE_LOJA) saíram do menu do Superadmin no T13:
+    // para ele só levavam ao aviso "Exclusivo para Lojas".
+    tem: ['/dashboard/admin'],
+    naoTem: ['/dashboard/team', '/dashboard/store-comparison', '/dashboard/whatsapp-numbers', '/dashboard/conversations'],
   },
 };
 
@@ -205,7 +207,7 @@ test.describe('confirmação antes de agir', () => {
     await expect(janela(page)).toBeVisible();
     // O backend falso conta 37 contatos na etapa.
     await expect(janela(page)).toContainText('37 contatos');
-    await expect(janela(page)).toContainText('arraste cada cartão');
+    await expect(janela(page)).toContainText('mova cada cartão');
     await expect(janela(page).getByRole('button', { name: 'Apagar etapa' })).toHaveCount(0);
     await janela(page).getByRole('button', { name: 'Entendi' }).click();
     await expect(janela(page)).toBeHidden();

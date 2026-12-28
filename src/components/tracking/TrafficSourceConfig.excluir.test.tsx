@@ -52,6 +52,8 @@ describe('Fontes › excluir ou desligar', () => {
     render(<TrafficSourceConfig />);
     fireEvent.click(screen.getByRole('button', { name: 'Excluir a fonte Link da bio' }));
     expect(await screen.findByText(/Nenhum contato chegou por esta fonte/)).toBeInTheDocument();
+    // A confirmação diz QUAL fonte sai.
+    expect(screen.getByText('Excluir a fonte "Link da bio"?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Excluir fonte' }));
     await waitFor(() => expect(estado.excluir).toHaveBeenCalledWith('f-livre'));
   });
@@ -73,5 +75,21 @@ describe('Fontes › excluir ou desligar', () => {
     expect(await screen.findByText(/3 contatos chegaram por esta fonte/)).toBeInTheDocument();
     expect(screen.getByText('Ela já está desligada.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Desligar fonte' })).toBeNull();
+  });
+
+  it('o nome da fonte fica numa linha só dele, sem corte, e a lixeira fica em outro bloco (T08)', () => {
+    render(<TrafficSourceConfig />);
+    const nome = screen.getByRole('heading', { name: 'Anúncio de outubro' });
+    expect(nome.className).not.toMatch(/\btruncate\b/);
+    expect(nome.className).toMatch(/break-words/);
+    const linha = nome.closest('[data-fonte]') as HTMLElement;
+    const lixeira = screen.getByRole('button', { name: 'Excluir a fonte Anúncio de outubro' });
+    // Nome e lixeira em blocos irmãos diferentes da linha (no celular, um embaixo do outro).
+    const blocoDoNome = [...linha.children].find((c) => c.contains(nome));
+    const blocoDaLixeira = [...linha.children].find((c) => c.contains(lixeira));
+    expect(blocoDoNome).toBeTruthy();
+    expect(blocoDaLixeira).toBeTruthy();
+    expect(blocoDoNome).not.toBe(blocoDaLixeira);
+    expect(linha.className).toMatch(/flex-col/);
   });
 });

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { Download, MessageSquare } from 'lucide-react';
+import { Download } from 'lucide-react';
+import logoHorizontal from '@/assets/logos/logo-horizontal.svg';
+import logoHorizontalDark from '@/assets/logos/logo-horizontal-dark.svg';
 import { VoltarParaOndeEstava } from '@/components/shared/VoltarParaOndeEstava';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,12 +41,12 @@ const ERROS: Array<[string, number, string]> = [
 
 const FERRAMENTAS_MCP: Array<[string, string]> = [
   ['listar_lojas', 'Lista as Lojas que a chave alcança.'],
-  ['buscar_contatos', 'Procura contatos por nome, telefone ou e-mail.'],
+  ['buscar_contatos', 'Procura contatos por nome, telefone ou email.'],
   ['listar_conversas', 'Lista as conversas, da mais recente para a mais antiga.'],
   ['ler_conversa', 'Lê as mensagens de uma conversa. Exige o escopo mensagens. Não traz arquivos: só avisa "tem foto" ou "tem áudio".'],
   ['resumo_funil', 'Mostra quantos contatos há em cada etapa do funil.'],
   ['metricas', 'Traz as métricas de atendimento do período.'],
-  ['equipe', 'Lista a equipe, sem e-mail e sem telefone.'],
+  ['equipe', 'Lista a equipe, sem email e sem telefone.'],
 ];
 
 const ESCOPOS: Array<[string, string]> = [
@@ -102,9 +104,12 @@ const SNIPPETS_MCP: Array<{ titulo: string; texto?: string; codigo: string }> = 
 
 function Codigo({ children, rotulo }: { children: string; rotulo?: string }) {
   return (
+    // tabIndex: o exemplo rola de lado; sem foco, quem usa só o teclado não
+    // consegue ler o fim da linha (checkup T39).
     <pre
-      className="max-w-full overflow-x-auto rounded-md border border-border bg-muted p-3 text-xs leading-relaxed text-foreground"
-      aria-label={rotulo}
+      tabIndex={0}
+      className="max-w-full overflow-x-auto rounded-md border border-border bg-muted p-3 text-xs leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-label={rotulo ?? 'Exemplo de código'}
     >
       <code>{children}</code>
     </pre>
@@ -124,32 +129,58 @@ function Texto({ children }: { children: ReactNode }) {
   return <p className="leading-relaxed text-muted-foreground">{children}</p>;
 }
 
+/**
+ * Tabela da documentação. Abaixo de 640 px vira uma lista (cada linha um
+ * bloco, com o nome de cada coluna): a 320 px a coluna de descrição ficava com
+ * 78 px e o texto descia em dez linhas (item 7 do checkup). Só uma das duas
+ * formas aparece de cada vez; a outra fica fora da tela e do leitor de tela.
+ */
 function Tabela({ cabecalho, linhas }: { cabecalho: string[]; linhas: ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-muted text-foreground">
-          <tr>
-            {cabecalho.map((c) => (
-              <th key={c} className="px-3 py-2 font-medium">
-                {c}
-              </th>
+    <>
+      <ul className="divide-y divide-border rounded-md border border-border text-sm sm:hidden" aria-label={`Tabela: ${cabecalho.join(', ')}`}>
+        {linhas.map((linha, i) => (
+          <li key={i} className="space-y-1 px-3 py-2">
+            <div className="font-medium text-foreground">{linha[0]}</div>
+            {linha.slice(1).map((celula, j) => (
+              <div key={j} className="text-muted-foreground">
+                <span className="text-xs font-medium text-foreground">{cabecalho[j + 1]}: </span>
+                {celula}
+              </div>
             ))}
-          </tr>
-        </thead>
-        <tbody className="text-muted-foreground">
-          {linhas.map((linha, i) => (
-            <tr key={i} className="border-t border-border align-top">
-              {linha.map((celula, j) => (
-                <td key={j} className="px-3 py-2">
-                  {celula}
-                </td>
+          </li>
+        ))}
+      </ul>
+      <div
+        role="region"
+        aria-label={`Tabela: ${cabecalho.join(', ')}`}
+        tabIndex={0}
+        className="hidden overflow-x-auto rounded-md border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block"
+      >
+        <table className="w-full text-left text-sm">
+          <thead className="bg-muted text-foreground">
+            <tr>
+              {cabecalho.map((c) => (
+                <th key={c} className="px-3 py-2 font-medium">
+                  {c}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="text-muted-foreground">
+            {linhas.map((linha, i) => (
+              <tr key={i} className="border-t border-border align-top">
+                {linha.map((celula, j) => (
+                  <td key={j} className="px-3 py-2">
+                    {celula}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -219,9 +250,10 @@ export default function ApiDocs() {
       <div className="mx-auto max-w-4xl space-y-10 [&_:not(pre)>code]:[overflow-wrap:anywhere]">
         <header className="space-y-4">
           <VoltarParaOndeEstava />
-          <div className="flex items-center gap-3">
-            <MessageSquare className="h-8 w-8 text-primary" />
-            <span className="text-2xl font-bold text-foreground">ConvoFlow</span>
+          {/* T40: o logo de verdade, o mesmo da página inicial (era um ícone de balão). */}
+          <div className="flex items-center">
+            <img src={logoHorizontal} alt="ConvoFlow" className="h-8 w-auto dark:hidden" />
+            <img src={logoHorizontalDark} alt="ConvoFlow" className="hidden h-8 w-auto dark:block" />
           </div>
           <h1 className="text-3xl font-bold text-foreground">API e integrações</h1>
           <Texto>

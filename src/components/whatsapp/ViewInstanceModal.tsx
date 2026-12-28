@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { isWhatsAppConnectedStatus } from '@/lib/whatsapp/connectionSections';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -103,7 +103,7 @@ export const ViewInstanceModal = ({ open, onOpenChange, instance, onKeyReplaced 
           <Card>
             <CardContent className="space-y-3 pt-6 text-sm">
               <div className="flex items-center gap-2">
-                <Badge variant={conectado ? 'default' : 'secondary'}>{conectado ? 'Conectado' : 'Desconectado'}</Badge>
+                <StatusBadge status={conectado ? 'success' : 'danger'}>{conectado ? 'Conectado' : 'Desconectado'}</StatusBadge>
               </div>
               <NomeNoServidor nome={instance.instance_key} provider={instance.provider} variante="janela" />
               {instance.profile_name && (

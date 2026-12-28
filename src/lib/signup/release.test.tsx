@@ -86,7 +86,7 @@ describe('página de vendas com a chave desligada (desligar de emergência)', ()
       </MemoryRouter>,
     );
     expect(hrefs()).not.toContain(SIGNUP_PATH);
-    const comecar = screen.getByRole('button', { name: /Começar Agora/i }).closest('a');
+    const comecar = screen.getByRole('link', { name: /Começar Agora/i }).closest('a');
     expect(comecar?.getAttribute('href')).toBe('/auth');
     expect(screen.queryByText(/grátis/i)).toBeNull();
   });
@@ -98,7 +98,7 @@ describe('página de vendas com a chave desligada (desligar de emergência)', ()
       </MemoryRouter>,
     );
     expect(hrefs()).not.toContain(SIGNUP_PATH);
-    const comecar = screen.getByRole('button', { name: /Começar Agora/i }).closest('a');
+    const comecar = screen.getByRole('link', { name: /Começar Agora/i }).closest('a');
     expect(comecar?.getAttribute('href')).toBe('/auth');
   });
 
@@ -132,7 +132,11 @@ describe('página de vendas com a chave desligada (desligar de emergência)', ()
     expect(screen.queryByTestId('cta-teste-gratis')).toBeNull();
 
     // Menu (a versão de computador; a do celular só monta aberta), topo, preço e fim.
-    const comecar = screen.getAllByRole('button', { name: /^Começar/ });
+    // Links com cara de botão (T40, asChild) e o botão do preço.
+    const comecar = [
+      ...screen.queryAllByRole('link', { name: /^Começar/ }),
+      ...screen.queryAllByRole('button', { name: /^Começar/ }),
+    ];
     expect(comecar).toHaveLength(4);
     for (const b of comecar) expect(b).toHaveTextContent(/^Começar Agora$/);
     const links = comecar.map((b) => b.closest('a')).filter(Boolean);

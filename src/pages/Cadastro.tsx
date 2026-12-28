@@ -17,6 +17,7 @@ import { ArrowLeft, Loader2, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ErroDoCampo } from '@/components/ui/erro-do-campo';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -135,12 +136,12 @@ export default function Cadastro({ habilitado = PUBLIC_SIGNUP_ENABLED }: Cadastr
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted">
                   <MailCheck className="h-6 w-6 text-muted-foreground" />
                 </div>
-                <CardTitle className="text-2xl">{CADASTRO_ENVIADO_TITULO}</CardTitle>
+                <CardTitle as="h1" className="text-2xl">{CADASTRO_ENVIADO_TITULO}</CardTitle>
               </>
             ) : (
               <>
                 <div className="flex items-center justify-center gap-1.5">
-                  <CardTitle className="text-2xl">Comece seu teste grátis</CardTitle>
+                  <CardTitle as="h1" className="text-2xl">Comece seu teste grátis</CardTitle>
                   <FeatureHelp helpKey="page:cadastro" docsLink={false} />
                 </div>
                 <CardDescription>
@@ -195,6 +196,7 @@ export default function Cadastro({ habilitado = PUBLIC_SIGNUP_ENABLED }: Cadastr
                       checked={valores.acceptedTerms === true}
                       onCheckedChange={(c) => mudar('acceptedTerms', c === true)}
                       aria-invalid={!!erros.acceptedTerms}
+                      aria-describedby={erros.acceptedTerms ? 'acceptedTerms-erro' : undefined}
                     />
                     <Label htmlFor="acceptedTerms" className="text-sm font-normal leading-snug">
                       Li e aceito os{' '}
@@ -208,9 +210,7 @@ export default function Cadastro({ habilitado = PUBLIC_SIGNUP_ENABLED }: Cadastr
                       .
                     </Label>
                   </div>
-                  {erros.acceptedTerms ? (
-                    <p className="text-xs text-destructive">{erros.acceptedTerms}</p>
-                  ) : null}
+                  <ErroDoCampo campoId="acceptedTerms" className="text-xs">{erros.acceptedTerms}</ErroDoCampo>
                 </div>
 
                 <TurnstileWidget
@@ -288,7 +288,7 @@ function CampoTexto(props: {
         aria-invalid={!!props.erro}
         onChange={(e) => props.onChange(e.target.value)}
       />
-      {props.erro ? <p className="text-xs text-destructive">{props.erro}</p> : null}
+      <ErroDoCampo campoId={props.id} className="text-xs">{props.erro}</ErroDoCampo>
     </div>
   );
 }

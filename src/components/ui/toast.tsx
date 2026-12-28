@@ -14,7 +14,9 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
-      "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
+      // Logo abaixo da barra do topo, em todo tamanho (ver ui/sonner.tsx): nem a
+      // seta de voltar da conversa, nem o campo, o clipe ou o microfone.
+      "fixed top-[calc(env(safe-area-inset-top,0px)+4.5rem)] z-[100] flex max-h-screen w-full flex-col p-4 md:right-0 md:max-w-[420px]",
       className
     )}
     {...props}

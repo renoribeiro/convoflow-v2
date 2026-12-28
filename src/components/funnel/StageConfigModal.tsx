@@ -58,20 +58,27 @@ const SortableStageItem = ({ stage, onEdit, onDelete }: { stage: Stage; onEdit: 
   const pintura = corDaEtapa(stage.color);
 
   return (
-    <div ref={setNodeRef} style={style} {...attributes}>
+    <div ref={setNodeRef} style={style}>
       <Card className="mb-3">
         <CardContent className="p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div {...listeners} className="cursor-grab">
+              <button
+                type="button"
+                {...attributes}
+                {...listeners}
+                aria-label={`Mudar a ordem da etapa ${stage.name}`}
+                data-alvo-expandido
+                className="cursor-grab rounded touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <GripVertical className="w-4 h-4 text-muted-foreground" />
-              </div>
+              </button>
               <Badge className={pintura.className} style={pintura.style}>
                 {stage.name}
               </Badge>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => onEdit(stage)}>
+              <Button variant="ghost" size="sm" onClick={() => onEdit(stage)} aria-label={`Editar a etapa ${stage.name}`}>
                 <Edit className="w-4 h-4" />
               </Button>
               <Button variant="ghost" size="sm" onClick={() => onDelete(stage)} aria-label={`Apagar a etapa ${stage.name}`}>
@@ -420,7 +427,7 @@ export const StageConfigModal = ({ isOpen, onClose }: StageConfigModalProps) => 
                   ? `A etapa "${apagarAlvo.stage.name}" tem ${apagarAlvo.contatos} contato${apagarAlvo.contatos === 1 ? '' : 's'}`
                   : `Não deu para conferir a etapa "${apagarAlvo.stage.name}"`,
                 description: apagarAlvo.contatos > 0
-                  ? 'Antes de apagar, leve esses contatos para outra etapa: feche esta janela e, no quadro do funil, arraste cada cartão para a coluna certa. O sistema não apaga uma etapa com contatos dentro.'
+                  ? 'Antes de apagar, leve esses contatos para outra etapa: feche esta janela e, no quadro do funil, mova cada cartão para a coluna certa (arrastando, ou pelo menu ⋯ do cartão, em "Mover para etapa"). O sistema não apaga uma etapa com contatos dentro.'
                   : 'Não foi possível contar os contatos desta etapa agora. Feche e tente de novo em instantes.',
                 apenasAviso: true,
                 cancelText: 'Entendi',

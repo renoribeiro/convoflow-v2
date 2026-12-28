@@ -1,6 +1,7 @@
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,6 +21,9 @@ import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
 
 export function ProfileSettings() {
   const { user } = useAuth();
+  // Na tela própria (/dashboard/profile) o "Perfil" é o título principal; dentro
+  // de Configurações a página já tem o seu (T30).
+  const nivel = useLocation().pathname.replace(/\/+$/, '') === '/dashboard/profile' ? 'h1' : 'h3';
   const { refreshTenant } = useTenant();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [firstName, setFirstName] = useState('');
@@ -124,7 +128,7 @@ export function ProfileSettings() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Perfil</CardTitle>
+          <CardTitle as={nivel}>Perfil</CardTitle>
           <CardDescription>Carregando informações do perfil...</CardDescription>
         </CardHeader>
       </Card>
@@ -138,7 +142,7 @@ export function ProfileSettings() {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-1.5">
-            <CardTitle>Perfil</CardTitle>
+            <CardTitle as={nivel}>Perfil</CardTitle>
             <FeatureHelp helpKey="page:settings-profile" />
           </div>
         </CardHeader>
@@ -161,7 +165,7 @@ export function ProfileSettings() {
         {/* A ajuda mora aqui (e não na aba de Configurações) porque este mesmo
             componente atende a aba "Perfil" e a rota /dashboard/profile. */}
         <div className="flex items-center gap-1.5">
-          <CardTitle>Perfil</CardTitle>
+          <CardTitle as={nivel}>Perfil</CardTitle>
           <FeatureHelp helpKey="page:settings-profile" />
         </div>
         <CardDescription>

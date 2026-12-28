@@ -34,9 +34,12 @@ const STATUS_CLASS: Record<string, string> = {
   draft: 'bg-muted text-foreground',
 };
 
+const umaCasa = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Porcentagem com vírgula, como se escreve no Brasil ("75,0"). */
 function rate(numerator: number, denominator: number): string {
-  if (denominator === 0) return '0.0';
-  return ((numerator / denominator) * 100).toFixed(1);
+  if (denominator === 0) return umaCasa.format(0);
+  return umaCasa.format((numerator / denominator) * 100);
 }
 
 function FunnelBar({ label, value, max, color }: {
@@ -58,7 +61,7 @@ function FunnelBar({ label, value, max, color }: {
           style={{ width: `${pct.toFixed(1)}%` }}
         />
       </div>
-      <p className="text-xs text-muted-foreground text-right">{pct.toFixed(1)}%</p>
+      <p className="text-xs text-muted-foreground text-right">{umaCasa.format(pct)}%</p>
     </div>
   );
 }
@@ -194,21 +197,21 @@ export const CampaignReportsModal = ({ isOpen, onClose }: CampaignReportsModalPr
             <MetricCard
               label="Entregues"
               value={totalDelivered}
-              sub={`${rate(totalDelivered, totalSent)}% taxa`}
+              sub={`${rate(totalDelivered, totalSent)}% das enviadas`}
               icon={<CheckCircle className="h-8 w-8 text-success" />}
               loading={isLoading}
             />
             <MetricCard
               label="Lidas"
               value={totalRead}
-              sub={`${rate(totalRead, totalDelivered)}% taxa`}
+              sub={`${rate(totalRead, totalDelivered)}% das entregues`}
               icon={<Users className="h-8 w-8 text-accent" />}
               loading={isLoading}
             />
             <MetricCard
               label="Respondidas"
               value={totalReplied}
-              sub={`${rate(totalReplied, totalSent)}% taxa`}
+              sub={`${rate(totalReplied, totalSent)}% das enviadas`}
               icon={<MessageSquare className="h-8 w-8 text-warning" />}
               loading={isLoading}
             />
@@ -232,10 +235,10 @@ export const CampaignReportsModal = ({ isOpen, onClose }: CampaignReportsModalPr
           {/* Per-campaign table */}
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Performance por Campanha</CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle>Resultado por campanha</CardTitle>
                 <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
-                  <SelectTrigger className="w-40" aria-label="Ordenar campanhas por">
+                  <SelectTrigger className="w-52 max-w-full" aria-label="Ordenar campanhas por">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

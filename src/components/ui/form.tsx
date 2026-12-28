@@ -155,6 +155,9 @@ const FormMessage = React.forwardRef<
     <p
       ref={ref}
       id={formMessageId}
+      // Lida na hora em que aparece (ao enviar), além de ligada ao campo
+      // pelo aria-describedby do FormControl.
+      role={error ? "alert" : undefined}
       className={cn("text-sm font-medium text-destructive", className)}
       {...props}
     >

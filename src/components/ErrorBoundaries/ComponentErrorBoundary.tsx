@@ -29,6 +29,7 @@ const MinimalErrorFallback: React.FC<{
         variant="ghost"
         size="sm"
         onClick={onRetry}
+        aria-label="Tentar de novo"
         className="ml-2 h-6 px-2"
       >
         <RefreshCw className="h-3 w-3" />
@@ -86,6 +87,7 @@ const AlertErrorFallback: React.FC<{
             variant="ghost"
             size="sm"
             onClick={onRetry}
+            aria-label="Tentar de novo"
             className="ml-2 h-8 px-2 text-destructive hover:bg-destructive/10"
           >
             <RefreshCw className="h-4 w-4" />

@@ -1,3 +1,5 @@
+import { plural } from '@/lib/plural';
+import { formatarPorcentagem } from '@/lib/utils';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -225,7 +227,7 @@ export function WebhookDashboard() {
 
   const formatDuration = (ms: number) => {
     if (ms < 1000) return `${ms}ms`;
-    return `${(ms / 1000).toFixed(2)}s`;
+    return `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
   };
 
   const formatRelativeTime = (dateString: string) => {
@@ -293,7 +295,7 @@ export function WebhookDashboard() {
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{semStats ? '—' : `${stats?.success_rate.toFixed(1) || 0}%`}</div>
+            <div className="text-2xl font-bold">{semStats ? '—' : formatarPorcentagem(stats?.success_rate ?? 0)}</div>
             <p className="text-xs text-muted-foreground">Dos avisos recebidos</p>
           </CardContent>
         </Card>

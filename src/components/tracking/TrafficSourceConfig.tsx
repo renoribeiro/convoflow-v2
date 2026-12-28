@@ -256,14 +256,21 @@ export const TrafficSourceConfig = ({ pedidoNovaFonte = 0 }: TrafficSourceConfig
           ) : (
             <div className="space-y-4">
               {sources.map((source) => (
-                <div key={source.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent/50 transition-colors gap-4">
-                  <div className="flex items-center space-x-4 min-w-0">
+                // Celular: o nome numa linha só dele (nunca some), os selos embaixo e,
+                // numa linha separada, contatos e botões, com a lixeira longe do
+                // nome. Do sm para cima volta a ser uma linha (checkup T08).
+                <div
+                  key={source.id}
+                  data-fonte={source.id}
+                  className="flex flex-col gap-3 p-4 border rounded-lg hover:bg-accent/50 transition-colors sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
                     <div className="w-10 h-10 bg-accent rounded-lg flex items-center justify-center shrink-0">
                       {getSourceIcon(source.type)}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-medium truncate">{source.name}</h3>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-medium break-words">{source.name}</h3>
+                      <div className="flex items-center gap-2 flex-wrap mt-1">
                         <Badge className={getTypeColor(source.type)}>
                           {TYPE_LABEL[source.type] ?? source.type}
                         </Badge>
@@ -285,12 +292,12 @@ export const TrafficSourceConfig = ({ pedidoNovaFonte = 0 }: TrafficSourceConfig
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-6 shrink-0">
+                  <div className="flex items-center justify-between gap-6 shrink-0 sm:justify-end">
                     <div className="text-center">
                       <p className="text-2xl font-bold">{leadsOf(source)}</p>
                       <p className="text-xs text-muted-foreground">Contatos</p>
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center gap-2">
                       <Button
                         variant="ghost"
                         size="icon"
@@ -313,6 +320,7 @@ export const TrafficSourceConfig = ({ pedidoNovaFonte = 0 }: TrafficSourceConfig
                       <Button
                         variant="ghost"
                         size="icon"
+                        className="ml-2"
                         onClick={() => setFonteParaTirar(source)}
                         title="Excluir fonte"
                         aria-label={`Excluir a fonte ${source.name}`}

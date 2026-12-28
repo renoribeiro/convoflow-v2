@@ -39,14 +39,19 @@ export const HeroSection = () => {
               transition={{ duration: 0.8 }}
               className="mb-8"
             >
-              <div className="inline-flex items-center bg-brand-light/50 rounded-full px-6 py-2 mb-8">
-                <MessageSquare className="w-4 h-4 text-brand-dark mr-2" />
-                <span className="text-sm font-medium text-brand-dark">
+              {/* T10: no escuro o verde escuro sumia no fundo (contraste 2,4);
+                  lá a tinta é a lima da marca. max-w-full: a 320 px a pílula
+                  passava da tela. */}
+              <div className="inline-flex max-w-full items-center bg-brand-light/50 rounded-full px-4 sm:px-6 py-2 mb-8">
+                <MessageSquare className="w-4 h-4 shrink-0 text-brand-dark dark:text-[hsl(var(--brand-primary))] mr-2" />
+                <span className="text-sm font-medium text-brand-dark dark:text-[hsl(var(--brand-primary))]">
                   Revolucione seu WhatsApp Business
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl font-bold text-foreground mb-4 sm:mb-6 leading-tight px-4 sm:px-0">
+              {/* T11: com leading-tight a caixa do destaque cobria o topo da linha de
+                  baixo; com 1.3 as linhas não se tocam. */}
+              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl font-bold text-foreground mb-4 sm:mb-6 !leading-[1.3] px-4 sm:px-0">
                 Automatize seu{' '}
                 {/* Lima clara sobre a caixa verde escura. `text-brand-primary` é a
                     tinta escura (para fundo claro) desde o lote 5 e sumia aqui. */}
@@ -68,24 +73,22 @@ export const HeroSection = () => {
               transition={{ duration: 0.8, delay: 0.2 }}
               className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mb-8 sm:mb-12 px-4 sm:px-0"
             >
-              <Link to={signupEntryPath()}>
-                <Button size="xl" variant="whatsapp" className="group w-full sm:w-auto">
+              {/* T40: o link É o botão (asChild). Botão dentro de link fazia o
+                  Tab parar duas vezes no mesmo lugar. */}
+              <Button asChild size="xl" variant="whatsapp" className="group w-full sm:w-auto">
+                <Link to={signupEntryPath()}>
                   {startCtaLabel()}
                   <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
-                </Button>
-              </Link>
-              
-              <a
-                href="#features"
-                onClick={rolarParaFuncionalidades}
-                className="w-full sm:w-auto"
-              >
-                <Button size="xl" variant="outline" className="group w-full sm:w-auto">
+                </Link>
+              </Button>
+
+              <Button asChild size="xl" variant="outline" className="group w-full sm:w-auto">
+                <a href="#features" onClick={rolarParaFuncionalidades}>
                   {/* Achado 6: dizia "Ver Demonstração" e só rolava até a lista. */}
                   <ArrowDown className="mr-2 h-5 w-5" />
                   Ver funcionalidades
-                </Button>
-              </a>
+                </a>
+              </Button>
             </motion.div>
 
             {/* O teste grátis só aparece com as duas chaves ligadas

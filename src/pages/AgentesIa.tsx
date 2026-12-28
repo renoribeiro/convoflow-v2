@@ -138,6 +138,10 @@ const AgentesIa = () => {
         title="Agentes de IA"
         description="Assistentes virtuais que respondem os clientes da Loja no WhatsApp, com o que você ensinar a eles."
         helpKey="page:ai-agents"
+        breadcrumbs={[
+          { label: 'Dashboard', href: '/dashboard' },
+          { label: 'Agentes de IA' },
+        ]}
         actions={criarNovo || undefined}
       />
 

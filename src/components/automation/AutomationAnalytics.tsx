@@ -1,4 +1,6 @@
+import { formatarPorcentagem } from '@/lib/utils';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { CLASSE_DA_GRADE, DicaDoGrafico, PROPS_DO_EIXO } from '@/components/shared/DicaDoGrafico';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -284,9 +286,9 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
             ) : (
               <>
                 <div className="text-2xl font-bold text-status-success">
-                  {successRate.toFixed(1)}%
+                  {formatarPorcentagem(successRate)}
                 </div>
-                <Progress value={successRate} className="mt-2" />
+                <Progress value={successRate} className="mt-2" aria-label="Taxa de sucesso" />
               </>
             )}
           </CardContent>
@@ -322,9 +324,9 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
             ) : (
               <>
                 <div className="text-2xl font-bold text-status-error">
-                  {failureRate.toFixed(1)}%
+                  {formatarPorcentagem(failureRate)}
                 </div>
-                <Progress value={failureRate} className="mt-2" />
+                <Progress value={failureRate} className="mt-2" aria-label="Taxa de falha" />
               </>
             )}
           </CardContent>
@@ -341,10 +343,10 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" />
-                <YAxis />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" className={CLASSE_DA_GRADE} vertical={false} />
+                <XAxis dataKey="date" {...PROPS_DO_EIXO} interval="preserveStartEnd" minTickGap={16} />
+                <YAxis {...PROPS_DO_EIXO} allowDecimals={false} width={36} />
+                <Tooltip content={<DicaDoGrafico />} />
                 <Bar dataKey="completed" fill={CHART_STATUS.success} name="Concluídas" />
                 <Bar dataKey="failed" fill={CHART_STATUS.error} name="Falharam" />
               </BarChart>
@@ -358,9 +360,12 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
             <CardTitle>Status das Execuções</CardTitle>
           </CardHeader>
           <CardContent>
+            {/* As fatias não têm texto; a lista embaixo diz o mesmo (checkup T39). */}
+            <div aria-hidden="true">
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie
+                  rootTabIndex={-1}
                   data={statusData}
                   cx="50%"
                   cy="50%"
@@ -373,9 +378,10 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip content={<DicaDoGrafico />} />
               </PieChart>
             </ResponsiveContainer>
+            </div>
             <div className="flex flex-wrap gap-2 mt-4">
               {statusData.map((item, index) => (
                 <div key={index} className="flex items-center gap-2">
@@ -394,7 +400,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
       {/* Performance por Tipo de Step */}
       <Card>
         <CardHeader>
-          <CardTitle>Performance por Tipo de Ação</CardTitle>
+          <CardTitle>Resultado por tipo de ação</CardTitle>
         </CardHeader>
         <CardContent>
           {falhouSemDado(leituraPassos) ? (
@@ -408,10 +414,10 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
           ) : (
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={stepChartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="type" />
-              <YAxis />
-              <Tooltip />
+              <CartesianGrid strokeDasharray="3 3" className={CLASSE_DA_GRADE} vertical={false} />
+              <XAxis dataKey="type" {...PROPS_DO_EIXO} interval="preserveStartEnd" minTickGap={8} />
+              <YAxis {...PROPS_DO_EIXO} allowDecimals={false} width={36} />
+              <Tooltip content={<DicaDoGrafico />} />
               <Bar dataKey="completed" fill={CHART_STATUS.success} name="Concluídas" />
               <Bar dataKey="failed" fill={CHART_STATUS.error} name="Falharam" />
             </BarChart>

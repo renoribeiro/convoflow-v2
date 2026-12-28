@@ -8,8 +8,9 @@ import { useNavigate } from 'react-router-dom';
  *
  * Por privacidade, o superadmin não acessa conversas/contatos/funil/etc. das
  * Contas — ele acompanha os clientes pelas estatísticas (Dashboard) e gerencia
- * pela Administração. As funções continuam visíveis no menu, mas aqui exibimos
- * este aviso em vez do dado do cliente.
+ * pela Administração. Desde o checkup 2026-12 (T13) essas telas não aparecem
+ * no menu nem na busca dele; este aviso fica para quem chega pelo endereço
+ * (link salvo, histórico) e diz o que fazer no lugar.
  */
 export const LojaOnlyNotice = () => {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export const LojaOnlyNotice = () => {
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-muted">
             <Store className="h-7 w-7 text-muted-foreground" />
           </div>
-          <CardTitle className="text-2xl">Exclusivo para Lojas</CardTitle>
+          <CardTitle as="h1" className="text-2xl">Exclusivo para Lojas</CardTitle>
           <CardDescription>
             Esta área contém dados operacionais das Contas e é exclusiva das Lojas.
           </CardDescription>
@@ -29,9 +30,9 @@ export const LojaOnlyNotice = () => {
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
             Como administrador da plataforma, você acompanha os clientes pelas
-            <strong> estatísticas do Dashboard</strong> e gerencia tudo pela
-            <strong> Administração</strong>, sem acessar as conversas e contatos
-            dos clientes.
+            <strong> estatísticas do Dashboard</strong> (escolha a Conta no seletor do
+            topo) e gerencia tudo pela <strong> Administração</strong>, sem acessar as
+            conversas e contatos dos clientes. Por isso esta tela não aparece no seu menu.
           </p>
           <div className="flex flex-col sm:flex-row gap-2 justify-center">
             <Button variant="default" onClick={() => navigate('/dashboard')} className="gap-2">

@@ -84,7 +84,7 @@ describe('Histórico de execuções com um fluxo escolhido', () => {
   it('mostra os números das execuções do fluxo', async () => {
     montar(FLUXO);
     // Uma concluída e uma com falha: taxa de sucesso e taxa de falha em 50%.
-    expect(await screen.findAllByText('50.0%', { selector: 'div' })).toHaveLength(2);
+    expect(await screen.findAllByText('50,0%', { selector: 'div' })).toHaveLength(2);
     expect(screen.getByText('Concluída')).toBeInTheDocument();
     expect(screen.getByText('Falhou')).toBeInTheDocument();
   });

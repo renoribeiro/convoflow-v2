@@ -176,6 +176,7 @@ export const EvolutionApiForm = ({
             </div>
             <Switch
               checked={values.enableWebhookAutomation}
+              aria-label="Receber as mensagens automaticamente"
               onCheckedChange={(v) => onChange({ enableWebhookAutomation: v })}
               disabled={loading}
             />

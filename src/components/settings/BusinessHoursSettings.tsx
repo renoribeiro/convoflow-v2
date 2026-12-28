@@ -211,13 +211,13 @@ export const BusinessHoursSettings = () => {
                     </Label>
                   </div>
                   {day ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <Input
                         type="time"
                         aria-label={`${WEEKDAY_LABELS[key]} abre às`}
                         value={day.start}
                         onChange={(e) => setDay(key, { start: e.target.value })}
-                        className="w-28"
+                        className="w-[6.5rem] px-2 sm:w-28 sm:px-3"
                       />
                       <span className="text-sm text-muted-foreground">até</span>
                       <Input
@@ -225,7 +225,7 @@ export const BusinessHoursSettings = () => {
                         aria-label={`${WEEKDAY_LABELS[key]} fecha às`}
                         value={day.end}
                         onChange={(e) => setDay(key, { end: e.target.value })}
-                        className="w-28"
+                        className="w-[6.5rem] px-2 sm:w-28 sm:px-3"
                       />
                     </div>
                   ) : (

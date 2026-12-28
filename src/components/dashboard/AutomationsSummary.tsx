@@ -63,7 +63,7 @@ export const AutomationsSummary = ({ period }: AutomationsSummaryProps) => {
                 <span className="text-muted-foreground">Taxa de sucesso</span>
                 <span className="font-semibold text-foreground">{successRate.toFixed(0)}%</span>
               </div>
-              <Progress value={successRate} className="h-2" />
+              <Progress value={successRate} className="h-2" aria-label="Taxa de sucesso das automações" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">

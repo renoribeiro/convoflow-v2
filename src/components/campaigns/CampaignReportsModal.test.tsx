@@ -183,14 +183,16 @@ describe('CampaignReportsModal', () => {
   });
 
   describe('rate computation (delivery / read / reply rates)', () => {
-    it('shows delivery rate as XX.X% in the Entregues card sub-label', () => {
+    it('mostra a taxa de entrega com vírgula, como no Brasil (T35)', () => {
       mockUseCampaignReportMetrics.mockReturnValue({
         data: makeData({ totalSent: 200, totalDelivered: 150 }),
         isLoading: false,
       });
       renderModal();
-      // 150/200 * 100 = 75.0%
-      expect(screen.getByText(/75\.0% taxa/)).toBeInTheDocument();
+      // 150/200 * 100 = 75,0%
+      expect(screen.getByText('75,0% das enviadas')).toBeInTheDocument();
+      expect(screen.queryByText(/\d\.\d% /)).not.toBeInTheDocument();
+      expect(screen.getByText('Resultado por campanha')).toBeInTheDocument();
     });
 
     it('shows 0.0% delivery rate when totalSent is 0 (no divide-by-zero)', () => {
@@ -199,8 +201,8 @@ describe('CampaignReportsModal', () => {
         isLoading: false,
       });
       renderModal();
-      // Should not throw and should display 0.0%
-      expect(screen.getAllByText(/0\.0% taxa/).length).toBeGreaterThan(0);
+      // Should not throw and should display 0,0%
+      expect(screen.getAllByText(/0,0% das/).length).toBeGreaterThan(0);
     });
 
     it('shows read rate relative to delivered (Lidas card)', () => {
@@ -209,8 +211,8 @@ describe('CampaignReportsModal', () => {
         isLoading: false,
       });
       renderModal();
-      // 400/800 * 100 = 50.0%
-      expect(screen.getByText(/50\.0% taxa/)).toBeInTheDocument();
+      // 400/800 * 100 = 50,0%
+      expect(screen.getByText('50,0% das entregues')).toBeInTheDocument();
     });
   });
 

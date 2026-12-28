@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { ErroDoCampo } from '@/components/ui/erro-do-campo';
 import { DicaDoCampo } from '@/components/shared/DicaDoCampo';
 import { buscarCep, mensagemDoCep } from '@/lib/billing/cep';
 import {
@@ -249,7 +249,7 @@ export function DadosFiscaisForm({ inicial, salvando, erroDoServidor, onSalvar, 
             />
           </div>
           {erros.cpf_cidade_confirmada ? (
-            <p id="nf-cpf-cidade-erro" className="text-xs text-destructive">
+            <p id="nf-cpf-cidade-erro" role="alert" className="text-xs text-destructive">
               {erros.cpf_cidade_confirmada}
             </p>
           ) : null}
@@ -286,11 +286,7 @@ function Campo({ id, rotulo, erro, children }: { id: string; rotulo: string; err
     <div className="space-y-1.5">
       <Label htmlFor={id}>{rotulo}</Label>
       {children}
-      {erro ? (
-        <p id={`${id}-erro`} className={cn('text-xs text-destructive')}>
-          {erro}
-        </p>
-      ) : null}
+      <ErroDoCampo campoId={id} className="text-xs">{erro}</ErroDoCampo>
     </div>
   );
 }

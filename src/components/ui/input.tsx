@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { comDescricaoDoErro } from "@/components/ui/erro-do-campo"
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, ...props }, ref) => {
@@ -13,6 +14,8 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         )}
         ref={ref}
         {...props}
+        // Inválido: o leitor de tela lê a mensagem "<id>-erro" junto (erro-do-campo.tsx).
+        aria-describedby={comDescricaoDoErro(props)}
       />
     )
   }

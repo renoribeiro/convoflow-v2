@@ -392,8 +392,10 @@ export const RotationSettings = () => {
             <Separator />
 
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
+              {/* No celular o botão desce para baixo do texto: lado a lado, a 320 px
+                  ele passava da tela (item 7 do checkup). */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="min-w-0 space-y-0.5">
                   <Label>Fatia de cada pessoa</Label>
                   <p className="text-sm text-muted-foreground">
                     A soma precisa dar 100. Coloque 0 para tirar alguém da distribuição automática sem tirar da
@@ -401,7 +403,7 @@ export const RotationSettings = () => {
                   </p>
                 </div>
                 {canEdit && (
-                  <Button type="button" variant="outline" size="sm" onClick={handleSplitEvenly} disabled={gestorKeyDirty}>
+                  <Button type="button" variant="outline" size="sm" className="shrink-0 self-start sm:self-auto" onClick={handleSplitEvenly} disabled={gestorKeyDirty}>
                     <Scale className="mr-2 h-4 w-4" />
                     Dividir igualmente
                   </Button>
