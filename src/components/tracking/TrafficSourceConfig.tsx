@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -112,7 +114,8 @@ export const TrafficSourceConfig = ({ pedidoNovaFonte = 0 }: TrafficSourceConfig
     }
   }, [pedidoNovaFonte]);
 
-  const { data, isLoading } = useTrafficSources({ incluirDesligadas: true });
+  const leitura = useTrafficSources({ incluirDesligadas: true });
+  const { data, isLoading } = leitura;
   const createSource = useCreateTrafficSource();
   const updateSource = useUpdateTrafficSource();
   const deleteSource = useDeleteTrafficSource();
@@ -163,6 +166,22 @@ export const TrafficSourceConfig = ({ pedidoNovaFonte = 0 }: TrafficSourceConfig
         </div>
         <DashboardCardSkeleton />
       </div>
+    );
+  }
+
+  // Sem leitura boa: nem números em 0 nem "Nenhuma fonte de tráfego ainda" (lote E do checkup).
+  if (falhouSemDado(leitura)) {
+    return (
+      <Card>
+        <CardContent className="p-0">
+          <ErroAoCarregar
+            oQue="as fontes de tráfego"
+            erro={leitura.error}
+            tentando={leitura.isFetching}
+            onTentarDeNovo={() => void leitura.refetch()}
+          />
+        </CardContent>
+      </Card>
     );
   }
 

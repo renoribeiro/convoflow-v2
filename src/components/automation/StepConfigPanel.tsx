@@ -5,6 +5,7 @@
  * o "Enviar Mensagem".
  */
 import React from 'react';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -43,7 +44,31 @@ interface StepConfigPanelProps {
   attemptedSave?: boolean;
   /** Para etapas sem tipo definido ainda: troca o subtipo. */
   onChangeType?: (subtype: string) => void;
+  /**
+   * Listas de escolha que não carregaram (lote E do checkup 2026-12): o campo
+   * diz isso, com "Tentar de novo", em vez de abrir uma lista vazia.
+   */
+  listasQueFalharam?: Partial<Record<FonteDeOpcoes, LeituraQueFalhou>>;
 }
+
+export type FonteDeOpcoes = 'funnelStages' | 'quickReplies' | 'variaveis';
+export interface LeituraQueFalhou {
+  tentarDeNovo: () => void;
+  tentando: boolean;
+}
+
+const TITULO_DA_LISTA_QUE_FALHOU: Record<FonteDeOpcoes, string> = {
+  funnelStages: 'Não foi possível carregar as etapas do funil.',
+  quickReplies: 'Não foi possível carregar as respostas rápidas.',
+  variaveis: 'Não foi possível carregar as variáveis dos chatbots.',
+};
+
+const fonteDoCampo = (field: CatalogField): FonteDeOpcoes | null => {
+  if (field.options) return null;
+  if (field.type === 'variable') return 'variaveis';
+  if (field.optionsSource === 'funnelStages' || field.optionsSource === 'quickReplies') return field.optionsSource;
+  return null;
+};
 
 export const StepConfigPanel: React.FC<StepConfigPanelProps> = ({
   entry,
@@ -54,6 +79,7 @@ export const StepConfigPanel: React.FC<StepConfigPanelProps> = ({
   customVariables,
   attemptedSave = false,
   onChangeType,
+  listasQueFalharam = {},
 }) => {
   const s = CATEGORY_STYLES[entry.category];
   const validation = validateConfig(entry, config);
@@ -109,7 +135,7 @@ export const StepConfigPanel: React.FC<StepConfigPanelProps> = ({
               <SelectValue placeholder="Selecione a variável" />
             </SelectTrigger>
             <SelectContent>
-              {customVariables.length === 0 && (
+              {customVariables.length === 0 && !listasQueFalharam.variaveis && (
                 <div className="px-2 py-1.5 text-xs text-muted-foreground">
                   Nenhuma variável de chatbot encontrada. Crie um chatbot que colete dados (nó "Fazer Pergunta").
                 </div>
@@ -163,6 +189,20 @@ export const StepConfigPanel: React.FC<StepConfigPanelProps> = ({
         </div>
       )}
       {renderField(field)}
+      {(() => {
+        const fonte = fonteDoCampo(field);
+        const falha = fonte ? listasQueFalharam[fonte] : undefined;
+        if (!fonte || !falha) return null;
+        return (
+          <ErroAoCarregar
+            cartao
+            oQue="as opções"
+            titulo={TITULO_DA_LISTA_QUE_FALHOU[fonte]}
+            tentando={falha.tentando}
+            onTentarDeNovo={falha.tentarDeNovo}
+          />
+        );
+      })()}
       {isMissing(field.key) && <p className="text-xs text-destructive">Campo obrigatório.</p>}
     </div>
   );

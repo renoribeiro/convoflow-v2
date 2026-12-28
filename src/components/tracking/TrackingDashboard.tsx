@@ -1,10 +1,11 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { EmptyState } from '@/components/shared/EmptyState';
 import type { ReactNode } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ResponsiveTable } from '@/components/shared/ResponsiveTable';
 import { TrafficChart } from './TrafficChart';
-import { ConversionFunnel } from './ConversionFunnel';
 import { SourceBreakdown } from './SourceBreakdown';
 import { AnunciosConversas } from './AnunciosConversas';
 import { DashboardCardSkeleton } from '@/components/shared/Skeleton';
@@ -14,8 +15,6 @@ import {
   TrendingDown,
   Users,
   Target,
-  DollarSign,
-  Eye,
   Globe,
   Facebook,
   Instagram,
@@ -29,7 +28,6 @@ import {
   PeriodoRastreamento,
   fontesSomadas,
   nomeDaLoja,
-  taxaDeConversao,
   variacao,
 } from '@/lib/rastreamento/resumo';
 
@@ -120,7 +118,8 @@ interface TrackingDashboardProps {
 
 export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
   const { tenantId } = useEscopoDoRastreamento();
-  const { data: resumo, isLoading, error } = useRastreamentoResumo(periodo);
+  const leituraResumo = useRastreamentoResumo(periodo);
+  const { data: resumo, isLoading } = leituraResumo;
 
   // Superadmin sem Conta escolhida: a consulta não roda (precisa de uma Conta
   // ou Loja). Sem este aviso os cartões ficavam carregando para sempre e a
@@ -135,14 +134,20 @@ export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
     );
   }
 
-  if (error) {
+  // O aviso único com "Tentar de novo"; com dado anterior, a releitura que
+  // falhou não tira os números da tela (lote E do checkup 2026-12).
+  if (falhouSemDado(leituraResumo)) {
     return (
-      <Alert variant="destructive">
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>
-          Não foi possível carregar os números do rastreamento. Recarregue a página. Se continuar, fale com o suporte do ConvoFlow.
-        </AlertDescription>
-      </Alert>
+      <Card>
+        <CardContent className="p-0">
+          <ErroAoCarregar
+            oQue="os números do rastreamento"
+            erro={leituraResumo.error}
+            tentando={leituraResumo.isFetching}
+            onTentarDeNovo={() => void leituraResumo.refetch()}
+          />
+        </CardContent>
+      </Card>
     );
   }
 
@@ -150,8 +155,6 @@ export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
   const ant = resumo?.anterior;
   const todas = !!resumo?.todas_lojas;
   const lojasFilhas = resumo?.lojas.filter((l) => l.tipo !== 'account') ?? [];
-  const taxa = t ? taxaDeConversao(t) : 0;
-  const taxaAnterior = ant ? taxaDeConversao(ant) : 0;
 
   return (
     <div className="space-y-6">
@@ -168,14 +171,17 @@ export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
         </Alert>
       )}
 
-      {/* Métricas principais */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+      {/* Métricas principais. Conversões, Receita e Taxa de conversão saíram em
+          2026-12 (checkup, lote C): nada no sistema marca um contato como
+          venda, então os três ficavam sempre em zero. As colunas do banco
+          continuam lá. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {isLoading || !t || !ant ? (
-          [...Array(5)].map((_, i) => <DashboardCardSkeleton key={i} />)
+          [...Array(2)].map((_, i) => <DashboardCardSkeleton key={i} />)
         ) : (
           <>
             <Cartao
-              titulo="Total de contatos"
+              titulo="Contatos com origem rastreada"
               valor={numero.format(t.contatos)}
               icone={<Users className="w-6 h-6 text-info" />}
               fundo="bg-info/10"
@@ -191,27 +197,6 @@ export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
                   {numero.format(t.novos)} novos, {numero.format(t.voltaram)} voltaram
                 </span>
               }
-            />
-            <Cartao
-              titulo="Conversões"
-              valor={numero.format(t.conversoes)}
-              icone={<Target className="w-6 h-6 text-success" />}
-              fundo="bg-success/10"
-              rodape={<Tendencia atual={t.conversoes} anterior={ant.conversoes} />}
-            />
-            <Cartao
-              titulo="Receita gerada"
-              valor={`R$ ${t.receita.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
-              icone={<DollarSign className="w-6 h-6 text-accent" />}
-              fundo="bg-accent/10"
-              rodape={<Tendencia atual={t.receita} anterior={ant.receita} />}
-            />
-            <Cartao
-              titulo="Taxa de conversão"
-              valor={`${taxa.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`}
-              icone={<Eye className="w-6 h-6 text-warning" />}
-              fundo="bg-warning/10"
-              rodape={<Tendencia atual={taxa} anterior={taxaAnterior} />}
             />
           </>
         )}
@@ -233,7 +218,6 @@ export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
                 { key: 'anuncio', header: 'Conversas de anúncio', cell: (l) => <span className="font-semibold">{l.conversas_anuncio}</span>, headClassName: 'text-right', cellClassName: 'text-right' },
                 { key: 'novos', header: 'Novos', cell: (l) => l.novos, headClassName: 'text-right', cellClassName: 'text-right' },
                 { key: 'voltaram', header: 'Voltaram', cell: (l) => l.voltaram, headClassName: 'text-right', cellClassName: 'text-right' },
-                { key: 'conversoes', header: 'Conversões', cell: (l) => l.conversoes, headClassName: 'text-right', cellClassName: 'text-right' },
               ]}
             />
           </CardContent>
@@ -242,14 +226,7 @@ export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
 
       <AnunciosConversas resumo={resumo} isLoading={isLoading} />
 
-      {/* Gráficos e Análises */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <TrafficChart data={resumo?.por_dia} isLoading={isLoading} />
-        <ConversionFunnel
-          metrics={t ? { totalLeads: t.contatos, totalConversions: t.conversoes } : undefined}
-          isLoading={isLoading}
-        />
-      </div>
+      <TrafficChart data={resumo?.por_dia} isLoading={isLoading} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
@@ -269,7 +246,6 @@ export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
                 {(resumo?.por_fonte ?? []).slice(0, todas ? 8 : 5).map((source) => {
                   const IconComponent = getSourceIcon(source.tipo || 'organic');
                   const colorClass = getSourceColor(source.tipo || 'organic');
-                  const rate = source.contatos > 0 ? (source.conversoes / source.contatos) * 100 : 0;
 
                   return (
                     <div key={`${source.tenant_id}|${source.fonte_id ?? 'sem'}`} className="flex items-center justify-between gap-3">
@@ -282,14 +258,11 @@ export const TrackingDashboard = ({ periodo }: TrackingDashboardProps) => {
                           {todas && resumo && (
                             <p className="text-xs text-muted-foreground">{nomeDaLoja(resumo.lojas, source.tenant_id)}</p>
                           )}
-                          <p className="text-xs text-muted-foreground">
-                            {source.contatos} contatos • {source.conversoes} conversões
-                          </p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <Badge variant="outline">
-                          {rate.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
+                      <div className="shrink-0 text-right">
+                        <Badge variant="outline" className="whitespace-nowrap" data-testid="contatos-da-fonte">
+                          {numero.format(source.contatos)} {source.contatos === 1 ? 'contato' : 'contatos'}
                         </Badge>
                       </div>
                     </div>

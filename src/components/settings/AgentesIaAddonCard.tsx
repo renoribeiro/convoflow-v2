@@ -3,6 +3,8 @@
  * e desligar o complemento. Escondido enquanto AGENTES_IA_ADDON_RELEASED for
  * false, e enquanto o preço não estiver salvo em Admin › Ajustes de IA.
  */
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Loader2 } from 'lucide-react';
@@ -45,7 +47,7 @@ export function AgentesIaAddonCard({ status, liberado = AGENTES_IA_ADDON_RELEASE
 }) {
   const qc = useQueryClient();
   const [confirmando, setConfirmando] = useState<boolean | null>(null);
-  const { data } = useQuery({
+  const leitura = useQuery({
     queryKey: CHAVE,
     enabled: liberado,
     queryFn: async (): Promise<MeuComplemento | null> => {
@@ -54,6 +56,7 @@ export function AgentesIaAddonCard({ status, liberado = AGENTES_IA_ADDON_RELEASE
       return (r as unknown as MeuComplemento | null) ?? null;
     },
   });
+  const { data } = leitura;
   const mudar = useMutation({
     mutationFn: async (ligar: boolean) => {
       const { data: r, error } = await supabase.functions.invoke('agentes-ia-complemento', { body: { ligar } });
@@ -67,6 +70,28 @@ export function AgentesIaAddonCard({ status, liberado = AGENTES_IA_ADDON_RELEASE
     onError: (e: Error) => toast.error('O complemento não mudou', { description: e.message }),
     onSettled: () => qc.invalidateQueries({ queryKey: CHAVE }),
   });
+
+  // Leitura que falhou não some com o cartão: quem contratou continuaria sem
+  // ver o complemento (lote E do checkup 2026-12).
+  if (liberado && falhouSemDado(leitura)) {
+    return (
+      <Card data-testid="cartao-agentes-ia">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Bot className="h-5 w-5" aria-hidden="true" /> Agentes de IA
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ErroAoCarregar
+            compacto
+            oQue="o complemento Agentes de IA"
+            tentando={leitura.isFetching}
+            onTentarDeNovo={() => void leitura.refetch()}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (!liberado || !data || data.preco_centavos === null) return null;
 

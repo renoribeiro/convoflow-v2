@@ -392,6 +392,7 @@ describe('degradação quando a RPC não responde', () => {
 describe('sem tenant', () => {
   it('perfil sem Conta fica trancado e não consulta', () => {
     tenant = null;
+    profile = { tenant_id: null };
 
     const { result } = renderHook(() => useTenantAccess(), { wrapper: makeWrapper() });
 
@@ -402,5 +403,39 @@ describe('sem tenant', () => {
       source: 'locked',
     });
     expect(mockRpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('a leitura da Loja falhou (checkup 2026-12, lote B)', () => {
+  it('Gestor: pergunta pela Loja do perfil e, liberado, NÃO vê "Acesso bloqueado"', async () => {
+    tenant = null;
+    mockRpc.mockResolvedValue({ data: [{ unlocked: true, source: 'paid' }], error: null });
+
+    const { result } = renderHook(() => useTenantAccess(), { wrapper: makeWrapper() });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(mockRpc).toHaveBeenCalledWith('tenant_access_state', { p_tenant_id: 'loja-teste' });
+    expect(result.current.locked).toBe(false);
+  });
+
+  it('Atendente com a Conta trancada continua vendo o bloqueio', async () => {
+    role = 'atendente';
+    tenant = null;
+    mockRpc.mockResolvedValue({ data: [{ unlocked: false, source: 'locked' }], error: null });
+
+    const { result } = renderHook(() => useTenantAccess(), { wrapper: makeWrapper() });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.locked).toBe(true);
+  });
+
+  it('Loja e função fora do ar juntas: não inventa bloqueio', async () => {
+    tenant = null;
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
+
+    const { result } = renderHook(() => useTenantAccess(), { wrapper: makeWrapper() });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.locked).toBe(false);
   });
 });

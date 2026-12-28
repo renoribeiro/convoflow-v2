@@ -49,6 +49,9 @@ export const useMyStores = (options?: { superadminAccountId?: string | null }) =
     stores: query.data ?? [],
     isLoading: query.isLoading,
     error: query.error,
+    /** A leitura falhou e não há lista de uma leitura boa (estadoDaLista). */
+    falhou: query.isError && query.data === undefined,
+    relendo: query.isFetching,
     refetch: query.refetch,
   };
 };

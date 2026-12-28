@@ -1,3 +1,4 @@
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -121,7 +122,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
   );
 
   // Contacts: lightweight server-side query, only runs while palette is open.
-  const { data: contacts = [] } = useQuery<ContactRow[]>({
+  const leituraContatos = useQuery<ContactRow[]>({
     queryKey: ['contacts', 'command-palette', tenantId, debouncedSearch],
     enabled: open && !!tenantId,
     staleTime: 30_000,
@@ -144,6 +145,9 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
       return (data ?? []) as ContactRow[];
     },
   });
+  const { data: contacts = [] } = leituraContatos;
+  // Busca de contatos que falhou diz isso, em vez de "Nenhum resultado" (lote E do checkup 2026-12).
+  const contatosFalharam = falhouSemDado(leituraContatos);
 
   const handleSelect = (path: string) => {
     onOpenChange(false);
@@ -258,6 +262,27 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
                   <span>{account.name}</span>
                 </CommandItem>
               ))}
+            </CommandGroup>
+          </>
+        )}
+
+        {contatosFalharam && (
+          <>
+            <CommandSeparator />
+            <CommandGroup heading="Contatos" forceMount>
+              <CommandItem
+                forceMount
+                value="__contatos_falharam"
+                onSelect={() => void leituraContatos.refetch()}
+                className="text-destructive"
+              >
+                <Users className="mr-2 h-4 w-4" />
+                <span>
+                  {leituraContatos.isFetching
+                    ? 'Buscando os contatos…'
+                    : 'Não foi possível buscar os contatos. Tentar de novo'}
+                </span>
+              </CommandItem>
             </CommandGroup>
           </>
         )}

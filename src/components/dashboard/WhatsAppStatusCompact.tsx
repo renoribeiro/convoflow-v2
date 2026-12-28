@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/shared/EmptyState';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useNavigate } from 'react-router-dom';
 import { Smartphone, Settings } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,7 +30,7 @@ const DOT: Record<string, string> = {
 
 export const WhatsAppStatusCompact = () => {
   const navigate = useNavigate();
-  const { instances, isLoading, error } = useWhatsAppInstances();
+  const { instances, isLoading, falhou, tentarDeNovo, tentando } = useWhatsAppInstances();
   // "Gerenciar" e "Conectar WhatsApp" levam a uma tela que exige
   // whatsapp.configure (achado 31 do checkup): o atendente só vê a situação.
   const podeConfigurar = useCan('whatsapp.configure');
@@ -56,10 +57,8 @@ export const WhatsAppStatusCompact = () => {
       <CardContent className="space-y-2">
         {isLoading ? (
           Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-11 w-full rounded-lg" />)
-        ) : error ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
-            Não foi possível carregar os números. Recarregue a página.
-          </p>
+        ) : falhou ? (
+          <ErroAoCarregar compacto oQue="os números" onTentarDeNovo={tentarDeNovo} tentando={tentando} />
         ) : instances.length === 0 ? (
           <EmptyState
             compacto

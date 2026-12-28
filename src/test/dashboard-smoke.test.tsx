@@ -18,6 +18,7 @@ vi.mock('recharts', async (importOriginal) => {
 
 // --- Mock TenantContext: tenant presente ---
 vi.mock('@/contexts/TenantContext', () => ({
+  useIsSuperAdmin: () => false,
   useTenant: () => ({
     tenant: { id: 't1', name: 'Loja Teste' },
     profile: { id: 'p1', role: 'gestor', tenant_id: 't1' },

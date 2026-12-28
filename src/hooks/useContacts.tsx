@@ -44,6 +44,8 @@ export interface Contact {
 export function useContacts() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
+  // A leitura falhou e nunca houve uma boa: a lista diz isso, não "nenhum contato" (lote E do checkup).
+  const [falhou, setFalhou] = useState(false);
   const { toast } = useToast();
 
   const fetchContacts = async () => {
@@ -69,7 +71,9 @@ export function useContacts() {
       })) || [];
 
       setContacts(formattedContacts);
+      setFalhou(false);
     } catch (error: any) {
+      setFalhou(true);
       toast({
         title: 'Não foi possível carregar os contatos',
         description: motivoDoErro(error),
@@ -168,6 +172,8 @@ export function useContacts() {
   return {
     contacts,
     loading,
+    /** Só vale quando não há lista de uma leitura boa anterior. */
+    falhou: falhou && contacts.length === 0,
     fetchContacts,
     createContact,
     updateContact,

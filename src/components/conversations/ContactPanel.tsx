@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -140,6 +142,10 @@ function ContactPanelBody({
   });
   const profileContact: any = mainContactId ? mainContactQuery.data ?? null : contact;
   const profileContactId: string | undefined = mainContactId ?? contactId;
+  // O perfil do contato vinculado não carregou: nada de "Sem etapa", "Nenhuma
+  // etiqueta" nem nota em branco que se grava sozinha por cima da verdadeira
+  // (lote E do checkup 2026-12).
+  const perfilFalhou = !!mainContactId && falhouSemDado(mainContactQuery);
 
   // O salvador do contato aberto. Trocar de contato ou fechar o painel (que
   // desmonta este corpo) descarrega o que faltava gravar: antes, fechar antes
@@ -196,14 +202,17 @@ function ContactPanelBody({
     return () => window.removeEventListener('beforeunload', avisar);
   }, []);
 
-  const { data: funnelStages = [] } = useSupabaseQuery({
+  const leituraEtapas = useSupabaseQuery({
     table: 'funnel_stages',
     select: 'id, name, color',
     filters: tenant?.id ? [{ column: 'tenant_id', operator: 'eq', value: tenant.id }] : [],
     enabled: !!tenant?.id,
   });
+  const funnelStages = leituraEtapas.data ?? [];
 
-  const { data: followups = [], isLoading: followupsLoading } = useContactFollowups(profileContactId);
+  // Follow ups que não carregaram nunca viram "Nenhum follow up pendente" (lote E do checkup).
+  const leituraFollowups = useContactFollowups(profileContactId);
+  const { data: followups = [], isLoading: followupsLoading } = leituraFollowups;
 
   const updateContactMutation = useSupabaseMutation({
     table: 'contacts',
@@ -341,6 +350,18 @@ function ContactPanelBody({
           />
         )}
 
+        {perfilFalhou ? (
+          <div className="p-4">
+            <ErroAoCarregar
+              compacto
+              oQue="o perfil deste contato"
+              erro={mainContactQuery.error}
+              tentando={mainContactQuery.isFetching}
+              onTentarDeNovo={() => void mainContactQuery.refetch()}
+            />
+          </div>
+        ) : (
+        <>
         {/* Funil */}
         <CollapsibleSection title="Funil" icon={<ListChecks className="w-4 h-4 text-muted-foreground" />}>
           <div className="space-y-2">
@@ -370,6 +391,15 @@ function ContactPanelBody({
               </Select>
               <DicaDoCampo rotulo="Etapa" texto="Trocar a etapa aqui vale como arrastar o card no Funil: as automações de Mudança de etapa disparam na hora." />
             </div>
+            {falhouSemDado(leituraEtapas) && (
+              <ErroAoCarregar
+                cartao
+                oQue="a lista"
+                titulo="Não foi possível carregar as etapas do funil."
+                tentando={leituraEtapas.isFetching}
+                onTentarDeNovo={() => void leituraEtapas.refetch()}
+              />
+            )}
           </div>
         </CollapsibleSection>
 
@@ -445,6 +475,14 @@ function ContactPanelBody({
         <CollapsibleSection title="Follow ups pendentes" icon={<CalendarClock className="w-4 h-4 text-muted-foreground" />}>
           {followupsLoading ? (
             <Skeleton className="h-12 w-full" />
+          ) : falhouSemDado(leituraFollowups) ? (
+            <ErroAoCarregar
+              cartao
+              oQue="os follow ups"
+              titulo="Não foi possível carregar os follow ups deste contato."
+              tentando={leituraFollowups.isFetching}
+              onTentarDeNovo={() => void leituraFollowups.refetch()}
+            />
           ) : followups.length === 0 ? (
             <p className="text-xs text-muted-foreground">Nenhum follow up pendente</p>
           ) : (
@@ -487,6 +525,8 @@ function ContactPanelBody({
             </div>
           </dl>
         </CollapsibleSection>
+        </>
+        )}
       </ScrollArea>
 
       {profileContactId && (

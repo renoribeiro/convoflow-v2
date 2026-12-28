@@ -1,6 +1,7 @@
 import { useSupabaseQuery } from './useSupabaseQuery';
 import { useTenant } from '@/contexts/TenantContext';
 import { getChartColor } from '@/lib/chartColors';
+import { erroDasLeituras } from '@/lib/query/estadoDaLista';
 import type { UsePeriodFilterResult } from './usePeriodFilter';
 
 /**
@@ -20,6 +21,10 @@ export interface UseLeadSourcesResult {
   data: LeadSourceDatum[];
   total: number;
   isLoading: boolean;
+  /** Alguma leitura falhou sem dado anterior: o bloco mostra o erro, nunca 0 (lote D do checkup). */
+  falhou: boolean;
+  tentarDeNovo: () => void;
+  tentando: boolean;
 }
 
 type SourceRow = { id: string; name: string };
@@ -32,7 +37,7 @@ export function useLeadSourcesDistribution(period: UsePeriodFilterResult): UseLe
   const enabled = !!tenant?.id;
   const { startISO, endISO } = period;
 
-  const { data: sourcesData = [], isLoading: sourcesLoading } = useSupabaseQuery({
+  const sourcesQ = useSupabaseQuery({
     table: 'lead_sources',
     queryKey: ['dashboard-charts', 'lead-sources'],
     select: 'id, name',
@@ -40,7 +45,7 @@ export function useLeadSourcesDistribution(period: UsePeriodFilterResult): UseLe
     silent: true,
   });
 
-  const { data: contactsData = [], isLoading: contactsLoading } = useSupabaseQuery({
+  const contactsQ = useSupabaseQuery({
     table: 'contacts',
     queryKey: ['dashboard-charts', 'lead-source-contacts', startISO, endISO],
     select: 'lead_source_id',
@@ -53,8 +58,8 @@ export function useLeadSourcesDistribution(period: UsePeriodFilterResult): UseLe
     silent: true,
   });
 
-  const sources = sourcesData as unknown as SourceRow[];
-  const contacts = contactsData as unknown as ContactRow[];
+  const sources = (sourcesQ.data ?? []) as unknown as SourceRow[];
+  const contacts = (contactsQ.data ?? []) as unknown as ContactRow[];
 
   const nameById = new Map(sources.map((s) => [s.id, s.name]));
   const countByKey = new Map<string, number>();
@@ -78,5 +83,5 @@ export function useLeadSourcesDistribution(period: UsePeriodFilterResult): UseLe
     color: getChartColor(i),
   }));
 
-  return { data, total, isLoading: sourcesLoading || contactsLoading };
+  return { data, total, isLoading: sourcesQ.isLoading || contactsQ.isLoading, ...erroDasLeituras([sourcesQ, contactsQ]) };
 }

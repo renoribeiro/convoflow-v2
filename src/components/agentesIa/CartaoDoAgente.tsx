@@ -9,11 +9,13 @@ import { rotuloDaFuncao, textoDosNumeros } from '@/lib/agentesIa/passos';
 interface Props {
   agente: AgenteIa;
   numeros: NumeroDaLoja[];
+  /** Os números da Loja não carregaram: o cartão diz isso, não "nenhum número". */
+  numerosFalharam?: boolean;
   podeEditar: boolean;
   onAbrir: () => void;
 }
 
-export function CartaoDoAgente({ agente, numeros, podeEditar, onAbrir }: Props) {
+export function CartaoDoAgente({ agente, numeros, numerosFalharam = false, podeEditar, onAbrir }: Props) {
   const nomes = (agente.instancias ?? [])
     .map((id) => numeros.find((n) => n.id === id))
     .filter((n): n is NumeroDaLoja => !!n)
@@ -34,7 +36,7 @@ export function CartaoDoAgente({ agente, numeros, podeEditar, onAbrir }: Props) 
         </div>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 truncate">{textoDosNumeros(nomes)}</span>
+          <span className="min-w-0 truncate">{numerosFalharam ? 'Não foi possível carregar os números.' : textoDosNumeros(nomes)}</span>
         </p>
         <div className="mt-auto">
           <Button variant="outline" className="w-full" onClick={onAbrir} aria-label={`${podeEditar ? 'Editar' : 'Ver'} o agente ${agente.nome}`}>

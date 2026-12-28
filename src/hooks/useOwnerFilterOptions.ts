@@ -1,3 +1,4 @@
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useCallback, useMemo } from 'react';
 import { memberDisplayName, useTeamDirectory, type TeamMember } from '@/hooks/useTeamDirectory';
 import { useCanManageRotation, useIneligibleOwners } from '@/hooks/useConversationRotation';
@@ -88,5 +89,9 @@ export const useOwnerFilterOptions = () => {
     options,
     optionFor,
     isLoading: directory.isLoading || (canFilter && ineligible.isLoading),
+    /** O time não carregou: a lista de responsáveis diz isso, não "ninguém no time". */
+    falhou: falhouSemDado(directory),
+    tentarDeNovo: () => void directory.refetch(),
+    tentando: directory.isError && directory.isFetching,
   };
 };

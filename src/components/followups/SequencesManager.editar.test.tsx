@@ -23,6 +23,10 @@ vi.mock('@/hooks/useFollowupSequences', () => ({
   useFollowupSequences: () => ({
     sequences: estado.sequences,
     loading: false,
+    carregou: true,
+    erro: null,
+    relendo: false,
+    refresh: vi.fn(),
     deleteSequence: vi.fn(),
     toggleActive: vi.fn(),
     createSequence: estado.createSequence,

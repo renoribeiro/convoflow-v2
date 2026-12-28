@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { LinhaDeSelos } from '@/components/shared/LinhaDeSelos';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -176,10 +177,11 @@ export const ConversationsList = ({
   onChannelsChange,
   compacto = false,
 }: ConversationsListProps) => {
-  const { instances, isLoading: carregandoNumeros } = useWhatsAppInstancesSafe();
+  const { instances, isLoading: carregandoNumeros, falhou: numerosFalharam } = useWhatsAppInstancesSafe();
   // O vazio da lista muda quando a Loja não tem número (decisão D8). Enquanto
   // os números carregam, nada de "Nenhum número" piscando.
-  const temNumeroDeWhatsApp = carregandoNumeros ? null : instancesOfChannel(instances, 'whatsapp').length > 0;
+  // Números que não carregaram também contam como "não sei" (lote E do checkup).
+  const temNumeroDeWhatsApp = carregandoNumeros || numerosFalharam ? null : instancesOfChannel(instances, 'whatsapp').length > 0;
   // O seletor mostra só as instâncias do canal aberto.
   const channelInstances = useMemo(
     () => (channel ? instancesOfChannel(instances, channel) : instances),
@@ -572,13 +574,15 @@ export const ConversationsList = ({
     );
   };
 
-  if (error) {
+  // Releitura que falha em segundo plano não apaga a lista (lote E do checkup 2026-12).
+  if (error && conversationsQuery.data === undefined) {
     return (
       <div className="bg-card border border-border rounded-lg h-full p-4">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>Não foi possível carregar as conversas. Recarregue a página.</AlertDescription>
-        </Alert>
+        <ErroAoCarregar
+          oQue="as conversas"
+          tentando={conversationsQuery.isFetching}
+          onTentarDeNovo={() => void conversationsQuery.refetch()}
+        />
       </div>
     );
   }

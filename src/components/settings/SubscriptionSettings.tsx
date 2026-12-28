@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -189,6 +191,18 @@ export const SubscriptionSettings = () => {
       <div className="flex justify-center py-12">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
+    );
+  }
+  // A Conta de cobrança não carregou: a aba diz isso em vez de ficar em branco
+  // (lote E do checkup 2026-12).
+  if (buscarConta && falhouSemDado(consultaConta)) {
+    return (
+      <ErroAoCarregar
+        oQue="a assinatura da sua Conta"
+        erro={consultaConta.error}
+        tentando={consultaConta.isFetching}
+        onTentarDeNovo={() => void consultaConta.refetch()}
+      />
     );
   }
   if (!conta) return null;

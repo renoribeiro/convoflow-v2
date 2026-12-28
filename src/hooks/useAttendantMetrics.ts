@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { QUERY_KEYS } from '@/lib/queryClient';
 import { logger } from '@/lib/logger';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useCanManageRotation } from './useConversationRotation';
 import { parseAttendantRow, splitAttendantRows, type AttendantMetricsView } from '@/lib/dashboard/attendantMetrics';
 
@@ -39,6 +40,10 @@ export const useAttendantMetrics = () => {
     view: query.data ?? null,
     isLoading: query.isLoading,
     error: query.error,
+    /** Leitura falhou sem dado anterior: a seção mostra o erro (lote D do checkup). */
+    falhou: falhouSemDado(query),
+    tentarDeNovo: () => void query.refetch(),
+    tentando: query.isFetching,
     canManage,
   };
 };

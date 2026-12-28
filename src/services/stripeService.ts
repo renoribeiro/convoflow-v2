@@ -258,7 +258,8 @@ class StripeService {
       return (data as any) as CommissionPayment[] || [];
     } catch (error) {
       console.error('Error fetching commission payments:', error);
-      return [];
+      // Falha não vira lista vazia (lote E do checkup 2026-12).
+      throw error;
     }
   }
 
@@ -351,7 +352,8 @@ class StripeService {
       return (data as any) as AffiliateStripeAccount[] || [];
     } catch (error) {
       console.error('Error fetching affiliate Stripe accounts:', error);
-      return [];
+      // Falha não vira lista vazia (lote E do checkup 2026-12).
+      throw error;
     }
   }
 

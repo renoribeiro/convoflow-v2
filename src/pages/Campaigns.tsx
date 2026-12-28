@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { CampaignsList } from '@/components/campaigns/CampaignsList';
@@ -18,10 +20,12 @@ export default function Campaigns() {
   const [showReports, setShowReports] = useState(false);
   const podeCriar = useCan('campaigns.dispatch');
 
-  const { data: stats, isLoading: statsLoading } = useCampaignGlobalStats();
+  const leituraNumeros = useCampaignGlobalStats();
+  const { data: stats, isLoading: statsLoading } = leituraNumeros;
 
   // Fetch the full row when editing — the list query only fetches a subset of columns.
-  const { data: editCampaign, isLoading: editLoading } = useCampaignById(editCampaignId);
+  const leituraEdicao = useCampaignById(editCampaignId);
+  const { data: editCampaign, isLoading: editLoading } = leituraEdicao;
 
   const handleEdit = (campaign: Campaign) => {
     setEditCampaignId(campaign.id);
@@ -88,16 +92,40 @@ export default function Campaigns() {
         />
         <StatCard
           label="Taxa de Sucesso"
-          value={stats ? `${stats.successRate.toFixed(1)}%` : undefined}
+          value={stats && stats.successRate !== null ? `${stats.successRate.toFixed(1)}%` : undefined}
           icon={<TrendingUp className="h-8 w-8 text-muted-foreground" />}
           loading={statsLoading}
         />
       </div>
+      {/* Números que não carregaram ficam em "—" e a tela diz por quê (lote E do checkup). */}
+      {falhouSemDado(leituraNumeros) && (
+        <ErroAoCarregar
+          cartao
+          oQue="os números das campanhas"
+          titulo="Não foi possível carregar os números das campanhas."
+          tentando={leituraNumeros.isFetching}
+          onTentarDeNovo={() => void leituraNumeros.refetch()}
+        />
+      )}
 
       {showWizard ? (
         editLoading && editCampaignId ? (
           <div className="flex items-center justify-center py-24">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : editCampaignId && falhouSemDado(leituraEdicao) ? (
+          // Editar com a leitura falhando abria o assistente em branco, como
+          // campanha nova: salvar criaria outra (lote E do checkup 2026-12).
+          <div className="space-y-3">
+            <ErroAoCarregar
+              oQue="esta campanha"
+              erro={leituraEdicao.error}
+              tentando={leituraEdicao.isFetching}
+              onTentarDeNovo={() => void leituraEdicao.refetch()}
+            />
+            <div className="flex justify-center">
+              <Button variant="outline" onClick={handleCloseWizard}>Voltar</Button>
+            </div>
           </div>
         ) : (
           <CampaignWizard

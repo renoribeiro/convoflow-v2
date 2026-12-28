@@ -1,4 +1,5 @@
 
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useState } from 'react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { FollowupsList } from '@/components/followups/FollowupsList'
@@ -25,7 +26,7 @@ export default function Followups() {
     dateFrom: undefined as Date | undefined,
     dateTo: undefined as Date | undefined
   })
-  const { stats, loading } = useFollowups()
+  const { stats, loading, falhou, tentarDeNovo, tentando } = useFollowups()
 
   // Calculate completed today from stats
   const completedToday = stats.completed // This could be enhanced to filter by today's date
@@ -76,7 +77,7 @@ export default function Followups() {
                 {loading ? (
                   <div className="h-8 w-16 bg-muted rounded animate-pulse" />
                 ) : (
-                  <p className="text-2xl font-bold">{stats.total}</p>
+                  <p className="text-2xl font-bold">{falhou ? '—' : stats.total}</p>
                 )}
               </div>
               <Clock className="h-8 w-8 text-info" />
@@ -92,7 +93,7 @@ export default function Followups() {
                 {loading ? (
                   <div className="h-8 w-16 bg-muted rounded animate-pulse" />
                 ) : (
-                  <p className="text-2xl font-bold text-warning">{stats.pending}</p>
+                  <p className="text-2xl font-bold text-warning">{falhou ? '—' : stats.pending}</p>
                 )}
               </div>
               <AlertCircle className="h-8 w-8 text-warning" />
@@ -108,7 +109,7 @@ export default function Followups() {
                 {loading ? (
                   <div className="h-8 w-16 bg-muted rounded animate-pulse" />
                 ) : (
-                  <p className="text-2xl font-bold text-success">{stats.completed}</p>
+                  <p className="text-2xl font-bold text-success">{falhou ? '—' : stats.completed}</p>
                 )}
               </div>
               <CheckCircle className="h-8 w-8 text-success" />
@@ -124,7 +125,7 @@ export default function Followups() {
                 {loading ? (
                   <div className="h-8 w-16 bg-muted rounded animate-pulse" />
                 ) : (
-                  <p className="text-2xl font-bold text-accent">{stats.scheduled}</p>
+                  <p className="text-2xl font-bold text-accent">{falhou ? '—' : stats.scheduled}</p>
                 )}
               </div>
               <Send className="h-8 w-8 text-accent" />
@@ -140,7 +141,7 @@ export default function Followups() {
                 {loading ? (
                   <div className="h-8 w-16 bg-muted rounded animate-pulse" />
                 ) : (
-                  <p className="text-2xl font-bold text-destructive">{stats.overdue}</p>
+                  <p className="text-2xl font-bold text-destructive">{falhou ? '—' : stats.overdue}</p>
                 )}
               </div>
               <AlertCircle className="h-8 w-8 text-destructive" />
@@ -148,6 +149,15 @@ export default function Followups() {
           </CardContent>
         </Card>
       </div>
+      {falhou && (
+        <ErroAoCarregar
+          cartao
+          oQue="os números"
+          titulo="Não foi possível carregar os follow ups. Os números aparecem como —."
+          tentando={tentando}
+          onTentarDeNovo={tentarDeNovo}
+        />
+      )}
 
       {/* Filtros */}
       {showFilters && (

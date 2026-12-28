@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronRight, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ResponsiveTable } from '@/components/shared/ResponsiveTable';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { cn } from '@/lib/utils';
 import { useAttendantMetrics } from '@/hooks/useAttendantMetrics';
 import { attendantLabel, obtainedLabel, unownedNotice } from '@/lib/dashboard/attendantMetrics';
@@ -20,7 +21,7 @@ const numberFmt = new Intl.NumberFormat('pt-BR');
  */
 export const AttendantMetricsSection = () => {
   const navigate = useNavigate();
-  const { view, isLoading, canManage } = useAttendantMetrics();
+  const { view, isLoading, canManage, falhou, tentarDeNovo, tentando } = useAttendantMetrics();
 
   if (!canManage) return null;
 
@@ -50,7 +51,9 @@ export const AttendantMetricsSection = () => {
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
-        {!isLoading && view === null ? (
+        {falhou ? (
+          <ErroAoCarregar compacto oQue="os números por atendente" onTentarDeNovo={tentarDeNovo} tentando={tentando} />
+        ) : !isLoading && view === null ? (
           <p className="text-sm text-muted-foreground" data-testid="attendant-metrics-unavailable">
             Sem números por pessoa para esta Conta.
           </p>

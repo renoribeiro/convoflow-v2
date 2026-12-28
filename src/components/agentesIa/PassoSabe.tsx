@@ -9,6 +9,8 @@
  * ab_agentes_ia_conhecimento_confere), então o contador é só aviso.
  */
 import { useRef, useState } from 'react';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { FileText, Globe, MessageCircleQuestion, Paperclip, Trash2, Type } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,7 +60,8 @@ const dominioDaPagina = (url: string | null): string => {
 };
 
 export function PassoSabe({ agenteId, tenantId, site, podeEditar }: Props) {
-  const { data: todos = [], isLoading } = useConhecimentoDoAgente(agenteId);
+  const leitura = useConhecimentoDoAgente(agenteId);
+  const { data: todos = [], isLoading } = leitura;
   const { adicionar, remover, enviarArquivo } = useGravarConhecimento(agenteId, tenantId);
   const { apagar: apagarSite } = useGravarSite(agenteId);
   // As páginas do site entram na lista como um item só.
@@ -112,6 +115,20 @@ export function PassoSabe({ agenteId, tenantId, site, podeEditar }: Props) {
     setAviso(null);
     enviarArquivo.mutate(arquivo);
   };
+
+  // Sem a lista, o contador diria "0 páginas" e deixaria passar do limite:
+  // nem contador, nem lista, nem formulário de adicionar (lote E do checkup).
+  if (falhouSemDado(leitura)) {
+    return (
+      <ErroAoCarregar
+        compacto
+        oQue="o que o agente já sabe"
+        erro={leitura.error}
+        tentando={leitura.isFetching}
+        onTentarDeNovo={() => void leitura.refetch()}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

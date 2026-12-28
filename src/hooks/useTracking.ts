@@ -72,31 +72,6 @@ export function useEscopoDoRastreamento() {
 }
 
 /**
- * As ids que a aba Análises filtra: a Loja aberta, ou a Conta e as Lojas
- * filhas em "Todas as Lojas". As visões dela deixam o Gerente ler as Lojas
- * filhas (20261112000001); sem este filtro ele veria as Lojas misturadas.
- */
-export function useIdsDoEscopo() {
-  const { tenantId, todasLojas } = useEscopoDoRastreamento();
-  return useQuery({
-    queryKey: ['tracking-escopo', tenantId, todasLojas],
-    queryFn: async (): Promise<string[]> => {
-      if (!tenantId) return [];
-      if (!todasLojas) return [tenantId];
-      const { data, error } = await supabase
-        .from('tenants')
-        .select('id')
-        .eq('parent_tenant_id', tenantId)
-        .eq('kind', 'store');
-      if (error) throw error;
-      return [tenantId, ...(data ?? []).map((t) => t.id)];
-    },
-    enabled: !!tenantId,
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
-/**
  * A aba Resumo inteira: cartões, gráfico por dia, fontes, Lojas e conversas
  * iniciadas por anúncio. Dias de Brasília; o banco confere o acesso (42501).
  */

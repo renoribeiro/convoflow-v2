@@ -2,6 +2,7 @@ import { useTenant } from '@/contexts/TenantContext';
 import { diaEmBrasilia, diaIso, horaEmBrasilia, rotuloDiaCurto, somarDias } from '@/lib/datas/brasilia';
 import type { UsePeriodFilterResult } from './usePeriodFilter';
 import { useLojaMessageCounts } from './useLojaStats';
+import { erroDasLeituras } from '@/lib/query/estadoDaLista';
 
 /**
  * Série diária (ou horária, quando o período é "Hoje") de mensagens enviadas vs.
@@ -25,6 +26,10 @@ export interface ActivityPoint {
 export interface UseActivityChartResult {
   data: ActivityPoint[];
   isLoading: boolean;
+  /** A leitura falhou sem dado anterior: o gráfico mostra o erro, não uma linha de zeros. */
+  falhou: boolean;
+  tentarDeNovo: () => void;
+  tentando: boolean;
 }
 
 export function useActivityChartData(period: UsePeriodFilterResult): UseActivityChartResult {
@@ -32,13 +37,15 @@ export function useActivityChartData(period: UsePeriodFilterResult): UseActivity
   const { startISO, endISO, days } = period;
   const hourly = days <= 1;
 
-  const { data: rows = [], isLoading } = useLojaMessageCounts({
+  const leitura = useLojaMessageCounts({
     from: startISO,
     to: endISO,
     bucket: hourly ? 'hour' : 'day',
     enabled: !!tenant,
     keySuffix: ['activity'],
   });
+  const rows = leitura.data ?? [];
+  const isLoading = leitura.isLoading;
 
   let data: ActivityPoint[];
 
@@ -79,5 +86,5 @@ export function useActivityChartData(period: UsePeriodFilterResult): UseActivity
     data = ordered;
   }
 
-  return { data, isLoading };
+  return { data, isLoading, ...erroDasLeituras([leitura]) };
 }

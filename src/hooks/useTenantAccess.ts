@@ -89,8 +89,15 @@ export function useTenantAccess(): TenantAccess {
   const temBypass = role === 'superadmin';
 
   // Linha que responde pela cobrança deste usuário.
+  // Gestor e Atendente não trocam de Loja: a Loja deles é a do perfil. Se a
+  // leitura da Loja falhou, a pergunta vai com a Loja do perfil mesmo (checkup
+  // 2026-12, lote B): antes, Loja não lida = "Acesso bloqueado", e a pessoa
+  // lia que a Conta não está ativa quando só a leitura tinha falhado. O
+  // servidor continua decidindo; o layout mostra o erro com "Tentar de novo".
   const contaDeCobranca =
-    role === 'gerente' ? ((profile?.tenant_id as string | null) ?? tenantId) : tenantId;
+    role === 'gerente'
+      ? ((profile?.tenant_id as string | null) ?? tenantId)
+      : (tenantId ?? (profile?.tenant_id as string | null) ?? null);
 
   // A pergunta sai assim que o PERFIL chega, junto com a leitura da Loja, e
   // não depois dela (lote 6f, B14). Para quem não troca de Loja (Gestor,

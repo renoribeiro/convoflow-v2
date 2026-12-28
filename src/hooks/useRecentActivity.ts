@@ -2,6 +2,7 @@ import { useSupabaseQuery } from './useSupabaseQuery';
 import { useTenant } from '@/contexts/TenantContext';
 import { subDays } from 'date-fns';
 import { contactChannel, contactLabel, instagramNameWithHandle } from '@/lib/contacts/identity';
+import { erroDasLeituras, falhouSemDado } from '@/lib/query/estadoDaLista';
 
 interface RecentActivityItem {
   id: string;
@@ -27,6 +28,14 @@ interface RecentActivityData {
   activities: RecentActivityItem[];
   isLoading: boolean;
   error: any;
+  /**
+   * Alguma das quatro leituras falhou sem dado anterior (lote D do checkup).
+   * Sem nenhuma atividade lida, o cartão mostra o erro; com alguma, mostra o
+   * que veio e avisa que falta parte.
+   */
+  algumaFalhou: boolean;
+  tentarDeNovo: () => void;
+  tentando: boolean;
 }
 
 export const useRecentActivity = (limit: number = 10): RecentActivityData => {
@@ -34,7 +43,7 @@ export const useRecentActivity = (limit: number = 10): RecentActivityData => {
   const last7Days = subDays(new Date(), 7);
   
   // Buscar mensagens recentes
-  const { data: recentMessages = [], isLoading: messagesLoading } = useSupabaseQuery({
+  const messagesQ = useSupabaseQuery({
     table: 'messages',
     queryKey: ['recent-messages'],
     select: `
@@ -61,7 +70,7 @@ export const useRecentActivity = (limit: number = 10): RecentActivityData => {
   });
   
   // Buscar contatos recentes
-  const { data: recentContacts = [], isLoading: contactsLoading } = useSupabaseQuery({
+  const contactsQ = useSupabaseQuery({
     table: 'contacts',
     queryKey: ['recent-contacts'],
     select: `
@@ -87,7 +96,7 @@ export const useRecentActivity = (limit: number = 10): RecentActivityData => {
   });
   
   // Buscar campanhas recentes
-  const { data: recentCampaigns = [], isLoading: campaignsLoading } = useSupabaseQuery({
+  const campaignsQ = useSupabaseQuery({
     table: 'mass_message_campaigns',
     queryKey: ['recent-campaigns'],
     select: `
@@ -109,7 +118,7 @@ export const useRecentActivity = (limit: number = 10): RecentActivityData => {
   });
   
   // Buscar automações recentes
-  const { data: recentAutomations = [], isLoading: automationsLoading } = useSupabaseQuery({
+  const automationsQ = useSupabaseQuery({
     table: 'chatbots',
     queryKey: ['recent-automations'],
     select: `
@@ -128,6 +137,12 @@ export const useRecentActivity = (limit: number = 10): RecentActivityData => {
     silent: true
   });
   
+  const recentMessages = messagesQ.data ?? [];
+  const recentContacts = contactsQ.data ?? [];
+  const recentCampaigns = campaignsQ.data ?? [];
+  const recentAutomations = automationsQ.data ?? [];
+  const leituras = [messagesQ, contactsQ, campaignsQ, automationsQ];
+
   // Processar e combinar todas as atividades
   const processActivities = (): RecentActivityItem[] => {
     const activities: RecentActivityItem[] = [];
@@ -221,12 +236,16 @@ export const useRecentActivity = (limit: number = 10): RecentActivityData => {
   };
   
   const activities = processActivities();
-  const isLoading = messagesLoading || contactsLoading || campaignsLoading || automationsLoading;
+  const isLoading = leituras.some((q) => q.isLoading);
+  const erro = erroDasLeituras(leituras);
   
   return {
     activities,
     isLoading,
-    error: null // TODO: Implementar tratamento de erro consolidado
+    error: leituras.find(falhouSemDado)?.error ?? null,
+    algumaFalhou: erro.falhou,
+    tentarDeNovo: erro.tentarDeNovo,
+    tentando: erro.tentando,
   };
 };
 

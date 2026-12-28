@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -96,7 +97,7 @@ export const MaintenanceSettings = () => {
     return () => clearInterval(id);
   }, []);
 
-  const { data: config, isLoading } = useQuery({
+  const leitura = useQuery({
     queryKey: ['maintenance', 'config'],
     staleTime: 15_000,
     queryFn: async (): Promise<MaintenanceConfig> => {
@@ -111,6 +112,7 @@ export const MaintenanceSettings = () => {
       return parseMaintenanceConfig(data?.value) ?? VAZIO;
     },
   });
+  const { data: config, isLoading } = leitura;
 
   // Preenche o formulário com o que está gravado, para "esticar a janela" ser
   // editar o que já existe em vez de redigitar tudo.
@@ -201,6 +203,23 @@ export const MaintenanceSettings = () => {
         <CardContent className="space-y-3">
           <Skeleton className="h-20 w-full" />
           <Skeleton className="h-10 w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Sem ler o que está gravado, nada de "Nenhuma manutenção ligada" com o
+  // "Ligar agora": ligar às cegas trocaria uma janela já marcada (lote E do checkup).
+  if (leitura.isError && leitura.data === undefined) {
+    return (
+      <Card>
+        <CardContent className="p-0">
+          <ErroAoCarregar
+            oQue="a manutenção"
+            erro={leitura.error}
+            tentando={leitura.isFetching}
+            onTentarDeNovo={() => void leitura.refetch()}
+          />
         </CardContent>
       </Card>
     );

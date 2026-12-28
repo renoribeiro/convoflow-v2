@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Loader2 } from 'lucide-react';
@@ -52,6 +54,29 @@ export function ApiAddonCard({ contaId, status, temAssinatura, acessoManual, lib
   const [ocupado, setOcupado] = useState(false);
 
   if (!liberado) return null;
+
+  // Estado que não carregou não vira "Desligada" com "Ligar a API": ligar às
+  // cegas poderia cobrar o que já está ligado (lote E do checkup 2026-12).
+  if (falhouSemDado(consulta)) {
+    return (
+      <Card data-testid="cartao-api">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <KeyRound className="h-5 w-5" /> API e integrações
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ErroAoCarregar
+            cartao
+            oQue="a API"
+            titulo="Não foi possível ver se a API está ligada nesta Conta."
+            tentando={consulta.isFetching}
+            onTentarDeNovo={() => void consulta.refetch()}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
 
   const estado = consulta.data ?? null;
   const situacao = situacaoDoCartao({ estado, status, temAssinatura, acessoManual });

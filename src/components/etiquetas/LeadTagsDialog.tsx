@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -28,7 +29,8 @@ interface LeadTagsDialogProps {
 export const LeadTagsDialog = ({
   open, onOpenChange, contactId, currentTagIds,
 }: LeadTagsDialogProps) => {
-  const { tags, isLoading } = useTags();
+  const etiquetas = useTags();
+  const { tags, isLoading } = etiquetas;
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string[]>(currentTagIds);
   const [isSaving, setIsSaving] = useState(false);
@@ -102,6 +104,14 @@ export const LeadTagsDialog = ({
               <Skeleton className="h-9 w-full" />
               <Skeleton className="h-9 w-full" />
             </>
+          ) : etiquetas.falhou ? (
+            <ErroAoCarregar
+              compacto
+              oQue="as etiquetas desta Loja"
+              erro={etiquetas.error}
+              tentando={etiquetas.tentando}
+              onTentarDeNovo={etiquetas.tentarDeNovo}
+            />
           ) : tags.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-4">
               Nenhuma etiqueta criada ainda. Use o botão "Etiquetas" no topo das Conversas.

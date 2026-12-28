@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import React, { useState, useEffect } from 'react';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -13,12 +15,13 @@ interface Props {
 const MoveFunnelPanel: React.FC<Props> = ({ data, onChange }) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const { data: stages = [] } = useSupabaseQuery({
+  const leituraEtapas = useSupabaseQuery({
     table: 'funnel_stages',
     queryKey: ['funnel_stages', 'list'],
     select: 'id, name',
     order: { column: 'order', ascending: true },
   });
+  const stages = leituraEtapas.data ?? [];
 
   const validate = (d: MoveFunnelNodeData) => {
     const r = validateNodeData('move_funnel', d);
@@ -54,6 +57,16 @@ const MoveFunnelPanel: React.FC<Props> = ({ data, onChange }) => {
           </SelectContent>
         </Select>
         {errors.stage_id && <p className="text-xs text-destructive">{errors.stage_id}</p>}
+        {/* Lista que não carregou diz isso, em vez de abrir vazia (lote E do checkup). */}
+        {falhouSemDado(leituraEtapas) && (
+          <ErroAoCarregar
+            cartao
+            oQue="as etapas"
+            titulo="Não foi possível carregar as etapas do funil."
+            tentando={leituraEtapas.isFetching}
+            onTentarDeNovo={() => void leituraEtapas.refetch()}
+          />
+        )}
       </div>
     </div>
   );

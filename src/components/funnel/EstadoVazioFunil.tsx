@@ -11,6 +11,7 @@
  *                         prontas" (cria as cinco de uma vez, uma vez só).
  *   sem-etapas-atendente  Atendente: pedir a quem pode.
  */
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -53,7 +54,8 @@ export function EstadoVazioFunil({ situacao, acaoDepoisDaLoja, onConfigurarEtapa
 
 function EscolherLoja({ acao }: { acao: AcaoFunil | null }) {
   const { setActiveTenant } = useTenant();
-  const { stores, isLoading } = useMyStores();
+  const lojas = useMyStores();
+  const { stores, isLoading } = lojas;
 
   const abrir = (loja: { id: string; name: string }) => {
     if (acao) pedirAcaoFunil(acao);
@@ -68,6 +70,15 @@ function EscolherLoja({ acao }: { acao: AcaoFunil | null }) {
       </p>
       {isLoading ? (
         <p className="text-muted-foreground">Carregando as Lojas...</p>
+      ) : lojas.falhou ? (
+        // Nunca "A Conta ainda não tem Loja" quando a leitura falhou (lote E do checkup).
+        <ErroAoCarregar
+          cartao
+          oQue="as Lojas"
+          titulo="Não foi possível carregar as Lojas da Conta."
+          tentando={lojas.relendo}
+          onTentarDeNovo={() => void lojas.refetch()}
+        />
       ) : stores.length === 0 ? (
         <div className="space-y-2">
           <p className="text-muted-foreground">A Conta ainda não tem Loja. Crie a primeira em Equipe.</p>

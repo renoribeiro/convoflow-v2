@@ -14,7 +14,6 @@ import {
   nomeDaLoja,
   periodoPersonalizado,
   periodoRapido,
-  taxaDeConversao,
   tituloDoAnuncio,
   variacao,
 } from './resumo';
@@ -113,7 +112,5 @@ describe('leitura do resumo', () => {
   it('variação sem base não inventa número', () => {
     expect(variacao(10, 0)).toBeNull();
     expect(variacao(15, 10)).toBe(50);
-    expect(taxaDeConversao({ contatos: 0, conversoes: 0 })).toBe(0);
-    expect(taxaDeConversao({ contatos: 4, conversoes: 1 })).toBe(25);
   });
 });

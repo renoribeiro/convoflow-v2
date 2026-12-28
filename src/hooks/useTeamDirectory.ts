@@ -67,11 +67,14 @@ export const useTeamDirectory = () => {
         p_tenant_id: tenant.id,
       });
 
+      // O erro sobe (lote E do checkup): a janela "Transferir conversa"
+      // mostrava "Nenhum membro ativo". Os chips continuam sem nome, porque
+      // o lookup trata diretório sem dado como "não sei quem é".
       if (error) {
         logger.warn('Diretório do time indisponível; chips de responsável saem sem nome.', {
           code: error.code,
         });
-        return [];
+        throw error;
       }
 
       return (data ?? []) as TeamMember[];

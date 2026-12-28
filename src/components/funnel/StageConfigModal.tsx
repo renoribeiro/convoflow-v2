@@ -15,6 +15,8 @@ import { useSupabaseQuery } from '@/hooks/useSupabaseQuery';
 import { useSupabaseMutation } from '@/hooks/useSupabaseMutation';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { estadoDaLista } from '@/lib/query/estadoDaLista';
 import { useTenant } from '@/contexts/TenantContext';
 import { supabase } from '@/integrations/supabase/client';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
@@ -95,13 +97,19 @@ export const StageConfigModal = ({ isOpen, onClose }: StageConfigModalProps) => 
   const [apagarAlvo, setApagarAlvo] = useState<{ stage: Stage; contatos: number | null } | null>(null);
 
   // Buscar estágios do Supabase
-  const { data: stagesData = [], isLoading, refetch } = useSupabaseQuery({
+  const etapasQ = useSupabaseQuery({
     table: 'funnel_stages',
     select: 'id, name, color, order',
     orderBy: [{ column: 'order', ascending: true }],
     enabled: isOpen
     // Select de texto livre: a linha vem de Tables<>, conferida com o banco.
   }) as unknown as UseQueryResult<Pick<Tables<'funnel_stages'>, 'id' | 'name' | 'color' | 'order'>[]>;
+  const { isLoading, refetch } = etapasQ;
+  const stagesData = etapasQ.data ?? [];
+  // Leitura falhou (checkup 2026-12, lote B): nem a lista nem o "Adicionar
+  // etapa". Sem as etapas lidas, a ordem da etapa nova sairia errada e a
+  // pessoa criaria de novo etapas que já existem.
+  const leituraFalhou = estadoDaLista(etapasQ) === 'erro';
 
   // Mutation para criar estágio
   const createStageMutation = useSupabaseMutation({
@@ -250,6 +258,22 @@ export const StageConfigModal = ({ isOpen, onClose }: StageConfigModalProps) => 
           <DialogTitle>Configurar etapas do funil</DialogTitle>
         </DialogHeader>
 
+        {leituraFalhou ? (
+          <div className="space-y-4">
+            <ErroAoCarregar
+              compacto
+              oQue="as etapas do funil"
+              erro={etapasQ.error}
+              tentando={etapasQ.isFetching}
+              onTentarDeNovo={() => void refetch()}
+            />
+            <div className="flex justify-end">
+              <Button variant="outline" onClick={onClose}>
+                Fechar
+              </Button>
+            </div>
+          </div>
+        ) : (
         <div className="space-y-6">
           {/* Lista de estágios com drag & drop */}
           <div>
@@ -376,6 +400,7 @@ export const StageConfigModal = ({ isOpen, onClose }: StageConfigModalProps) => 
             </Button>
           </div>
         </div>
+        )}
 
         <ConfirmationDialog
           isOpen={!!apagarAlvo}

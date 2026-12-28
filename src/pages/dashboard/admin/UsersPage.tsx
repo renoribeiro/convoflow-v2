@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -24,7 +26,8 @@ export default function UsersPage() {
   const [search, setSearch] = useState('');
   const [inviteOpen, setInviteOpen] = useState(false);
 
-  const { data: users = [], isLoading } = useUsers({ ...filters, search });
+  const leituraPessoas = useUsers({ ...filters, search });
+  const { data: users = [], isLoading } = leituraPessoas;
   // Uma chamada para todo mundo (admin_users_activity): entrada, visto por
   // último, mensagens, Loja/Conta, IP e navegador. Só o superadmin executa.
   const atividade = useAdminUsersActivity();
@@ -133,6 +136,15 @@ export default function UsersPage() {
                 <Skeleton key={i} className="h-10 w-full rounded-md" />
               ))}
             </div>
+          ) : falhouSemDado(leituraPessoas) ? (
+            // Nunca "nenhum usuário" quando a leitura falhou (lote E do checkup).
+            <ErroAoCarregar
+              compacto
+              oQue="os usuários"
+              erro={leituraPessoas.error}
+              tentando={leituraPessoas.isFetching}
+              onTentarDeNovo={() => void leituraPessoas.refetch()}
+            />
           ) : (
             <UsersTable rows={users} tenantNames={tenantNames} activity={atividade.data} />
           )}

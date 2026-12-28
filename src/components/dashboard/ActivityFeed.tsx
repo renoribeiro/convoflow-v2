@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/shared/EmptyState';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { MessageCircle, UserPlus, Megaphone, Bot, Target, Inbox } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -23,7 +24,7 @@ const STATUS_TINT: Record<string, string> = {
 };
 
 export const ActivityFeed = () => {
-  const { activities, isLoading } = useRecentActivity(10);
+  const { activities, isLoading, algumaFalhou, tentarDeNovo, tentando } = useRecentActivity(10);
 
   return (
     <Card>
@@ -43,6 +44,8 @@ export const ActivityFeed = () => {
               </div>
             ))}
           </div>
+        ) : algumaFalhou && activities.length === 0 ? (
+          <ErroAoCarregar compacto oQue="as atividades recentes" onTentarDeNovo={tentarDeNovo} tentando={tentando} />
         ) : activities.length === 0 ? (
           <EmptyState
             compacto
@@ -51,6 +54,17 @@ export const ActivityFeed = () => {
             description="As ações dos últimos 7 dias aparecerão aqui."
           />
         ) : (
+          <>
+          {algumaFalhou && (
+            <ErroAoCarregar
+              cartao
+              className="mb-2"
+              oQue="parte das atividades"
+              titulo="Parte das atividades não carregou."
+              onTentarDeNovo={tentarDeNovo}
+              tentando={tentando}
+            />
+          )}
           <ScrollArea className="h-[340px] pr-3">
             <ul className="space-y-1">
               {activities.map((a) => {
@@ -73,6 +87,7 @@ export const ActivityFeed = () => {
               })}
             </ul>
           </ScrollArea>
+          </>
         )}
       </CardContent>
     </Card>

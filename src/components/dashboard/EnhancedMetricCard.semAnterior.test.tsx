@@ -11,7 +11,7 @@ import type { KpiMetric } from '@/hooks/useDashboardKpis';
 // no código), e a dica do período dizia que valia para todos os cartões.
 
 function metrica(atual: number, anterior: number): KpiMetric {
-  return { value: atual, previousValue: anterior, deltaPct: variacaoPct(atual, anterior), sparkline: [], loading: false };
+  return { value: atual, previousValue: anterior, deltaPct: variacaoPct(atual, anterior), sparkline: [], loading: false, falhou: false, tentarDeNovo: () => {}, tentando: false };
 }
 
 function cartao(m: KpiMetric) {

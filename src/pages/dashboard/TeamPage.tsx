@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,13 +48,15 @@ export default function TeamPage() {
   // Superadmin com uma Conta em foco vê as Lojas dela (para poder renomeá-las).
   const contaDoSuperadmin = isSuperadmin && tenantKind === 'account' ? tenant?.id ?? null : null;
 
-  const { data: users = [], isLoading } = useUsers({ search });
+  const leituraPessoas = useUsers({ search });
+  const { data: users = [], isLoading } = leituraPessoas;
   // Os dois hooks abaixo só consultam para o gerente (e a lista de Lojas, para
   // o superadmin com uma Conta em foco); para os demais não sai query nenhuma.
-  const { stores, isLoading: lojasCarregando } = useMyStores({
+  const lojasDaConta = useMyStores({
     superadminAccountId: contaDoSuperadmin,
   });
-  const { capacity, isLoading: vagasCarregando } = useAccountStoreSlots();
+  const { stores, isLoading: lojasCarregando } = lojasDaConta;
+  const { capacity, isLoading: vagasCarregando, falhou: vagasFalharam } = useAccountStoreSlots();
 
   /**
    * O cartão de Lojas, por cargo:
@@ -116,7 +120,8 @@ export default function TeamPage() {
   }, [stores, tenant?.id, tenant?.name]);
 
   const lojasUsadas = stores.length;
-  const dadosDeVagaProntos = isGerente && !lojasCarregando && !vagasCarregando;
+  // Leitura que falhou não vira "0 de 0 Lojas" (lote E do checkup).
+  const dadosDeVagaProntos = isGerente && !lojasCarregando && !vagasCarregando && !vagasFalharam && !lojasDaConta.falhou;
   /**
    * Só bloqueia quando temos certeza de que não cabe. Capacidade zero é quase
    * sempre consulta que falhou — nesse caso o botão continua clicável e quem
@@ -207,6 +212,15 @@ export default function TeamPage() {
                   <Skeleton key={i} className="h-11 w-full rounded-md" />
                 ))}
               </div>
+            ) : cartaoDeLojas.lista && lojasDaConta.falhou ? (
+              // Nunca "Nenhuma Loja" com o "Nova Loja" quando a leitura falhou (lote E do checkup).
+              <ErroAoCarregar
+                compacto
+                oQue="as Lojas da Conta"
+                erro={lojasDaConta.error}
+                tentando={lojasDaConta.relendo}
+                onTentarDeNovo={() => void lojasDaConta.refetch()}
+              />
             ) : cartaoDeLojas.lojas.length === 0 ? (
               <EmptyState
                 compacto
@@ -322,6 +336,14 @@ export default function TeamPage() {
                 <Skeleton key={i} className="h-10 w-full rounded-md" />
               ))}
             </div>
+          ) : falhouSemDado(leituraPessoas) ? (
+            <ErroAoCarregar
+              compacto
+              oQue="as pessoas da equipe"
+              erro={leituraPessoas.error}
+              tentando={leituraPessoas.isFetching}
+              onTentarDeNovo={() => void leituraPessoas.refetch()}
+            />
           ) : (
             <UsersTable rows={users} tenantNames={tenantNames} />
           )}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Bug, Info, RefreshCw, Save } from 'lucide-react';
+import { AlertTriangle, Bug, Info, Save } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { supabase } from '@/integrations/supabase/client';
@@ -16,7 +16,9 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { fraseDoErro, motivoDoErro } from '@/lib/errors/mensagemDoErro';
+import { fraseDoErro } from '@/lib/errors/mensagemDoErro';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { estadoDaLista } from '@/lib/query/estadoDaLista';
 
 /** Chave em public.system_settings. Lida pela Edge Function send-report. */
 const BUG_RECIPIENTS_KEY = 'bug_report_recipients';
@@ -61,9 +63,12 @@ export const BugReportSettings = () => {
 
   // A lista só existe depois de uma leitura que deu certo. Sem ela (carregando
   // ou falhou) o campo e o Salvar não aparecem: salvar um campo vazio trocaria
-  // a lista inteira (o upsert grava a lista toda).
-  const saved = lista.isError ? undefined : lista.data;
-  const pronta = saved !== undefined;
+  // a lista inteira (o upsert grava a lista toda). Uma releitura que falha
+  // depois de uma boa não tira o formulário: a lista na tela é a verdadeira.
+  // Formulário nunca conta como "vazio": lista vazia também se edita.
+  const estado = estadoDaLista(lista, () => false);
+  const saved = lista.data;
+  const pronta = estado === 'pronto';
 
   useEffect(() => {
     if (saved !== undefined) setValue(saved.join('\n'));
@@ -110,26 +115,14 @@ export const BugReportSettings = () => {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {lista.isError ? (
-          <Alert variant="destructive" data-testid="erro-lista-relatos">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription className="space-y-3">
-              <p>
-                Não foi possível carregar a lista de quem recebe os relatos. A lista salva continua
-                guardada: nada foi apagado. {motivoDoErro(lista.error)}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void lista.refetch()}
-                disabled={lista.isFetching}
-                className="gap-2"
-              >
-                <RefreshCw className={`w-4 h-4 ${lista.isFetching ? 'animate-spin' : ''}`} />
-                {lista.isFetching ? 'Tentando...' : 'Tentar de novo'}
-              </Button>
-            </AlertDescription>
-          </Alert>
+        {estado === 'erro' ? (
+          <ErroAoCarregar
+            compacto
+            oQue="a lista de quem recebe os relatos"
+            erro={lista.error}
+            onTentarDeNovo={() => void lista.refetch()}
+            tentando={lista.isFetching}
+          />
         ) : !pronta ? (
           <Skeleton className="h-28 w-full" />
         ) : (

@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
 import { Check, ChevronsUpDown, Building2, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -43,14 +45,17 @@ export const TenantSwitcher = () => {
 
   // `tenants` é tenant-agnostic no useSupabaseQuery; para superadmin o RLS
   // retorna todas as Contas (policy "tenants_super_admin_all").
-  const { data, isLoading } = useSupabaseQuery({
+  const leituraContas = useSupabaseQuery({
     table: 'tenants',
     select: 'id, name',
     orderBy: [{ column: 'name', ascending: true }],
     enabled: isSuperAdmin && onDashboard,
     staleTime: 5 * 60 * 1000,
   });
+  const { data, isLoading } = leituraContas;
   const tenants = (data ?? []) as unknown as TenantRow[];
+  // Leitura que falhou não vira "Nenhuma Conta encontrada." (lote E do checkup 2026-12).
+  const contasFalharam = falhouSemDado(leituraContas);
 
   if (!isSuperAdmin || !onDashboard) return null;
 
@@ -83,9 +88,20 @@ export const TenantSwitcher = () => {
         <Command>
           <CommandInput placeholder="Buscar Conta..." className="h-9" />
           <CommandList>
-            <CommandEmpty>
-              {isLoading ? 'Carregando...' : 'Nenhuma Conta encontrada.'}
-            </CommandEmpty>
+            {contasFalharam ? (
+              <div className="p-2">
+                <ErroAoCarregar
+                  compacto
+                  oQue="as Contas"
+                  tentando={leituraContas.isFetching}
+                  onTentarDeNovo={() => void leituraContas.refetch()}
+                />
+              </div>
+            ) : (
+              <CommandEmpty>
+                {isLoading ? 'Carregando...' : 'Nenhuma Conta encontrada.'}
+              </CommandEmpty>
+            )}
 
             {isImpersonating && (
               <CommandGroup>

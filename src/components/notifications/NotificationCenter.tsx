@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import React, { useEffect, useState } from 'react';
 import { Bell, X, AlertTriangle, Info, CheckCircle } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,7 +46,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ classNam
   // então NÃO filtramos por tenant (uma notificação de plataforma pode ter
   // tenant_id nulo). Consulta direta em vez de useSupabaseQuery (que forçaria
   // o filtro tenant_id e quebraria isso).
-  const { data: notifications = [] } = useQuery({
+  const leituraNotificacoes = useQuery({
     queryKey: ['notifications', user?.id],
     enabled: !!user?.id,
     queryFn: async (): Promise<Notification[]> => {
@@ -58,6 +60,9 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ classNam
     },
   });
 
+  const { data: notifications = [] } = leituraNotificacoes;
+  // Leitura que falhou não vira "Nenhuma notificação" (lote E do checkup 2026-12).
+  const notificacoesFalharam = falhouSemDado(leituraNotificacoes);
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   const invalidate = () =>
@@ -182,7 +187,16 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ classNam
 
             {/* Lista de notificações */}
             <div className="max-h-80 overflow-y-auto">
-              {notifications.length === 0 ? (
+              {notificacoesFalharam ? (
+                <div className="p-4">
+                  <ErroAoCarregar
+                    compacto
+                    oQue="as notificações"
+                    tentando={leituraNotificacoes.isFetching}
+                    onTentarDeNovo={() => void leituraNotificacoes.refetch()}
+                  />
+                </div>
+              ) : notifications.length === 0 ? (
                 <div className="p-8 text-center text-muted-foreground">
                   <Bell className="h-12 w-12 mx-auto mb-4 text-muted-foreground/40" />
                   <p>Nenhuma notificação</p>

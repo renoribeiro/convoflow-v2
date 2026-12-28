@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/shared/EmptyState';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { Activity } from 'lucide-react';
 import {
   Area,
@@ -50,7 +51,7 @@ const ChartTooltip = ({
 };
 
 export const ActivityChart = ({ period }: ActivityChartProps) => {
-  const { data, isLoading } = useActivityChartData(period);
+  const { data, isLoading, falhou, tentarDeNovo, tentando } = useActivityChartData(period);
   const hasData = data.some((d) => d.enviadas > 0 || d.recebidas > 0);
 
   return (
@@ -65,6 +66,14 @@ export const ActivityChart = ({ period }: ActivityChartProps) => {
       <CardContent>
         {isLoading ? (
           <Skeleton className="h-[280px] w-full rounded-lg" />
+        ) : falhou ? (
+          <ErroAoCarregar
+            compacto
+            className="h-[280px]"
+            oQue="a atividade de mensagens"
+            onTentarDeNovo={tentarDeNovo}
+            tentando={tentando}
+          />
         ) : !hasData ? (
           <EmptyState
             compacto
@@ -126,7 +135,7 @@ export const ActivityChart = ({ period }: ActivityChartProps) => {
             </AreaChart>
           </ResponsiveContainer>
         )}
-        {hasData && !isLoading && (
+        {hasData && !isLoading && !falhou && (
           <div className="mt-3 flex items-center justify-center gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: BRAND_CHART.primary }} />

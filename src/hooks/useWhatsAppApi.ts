@@ -61,6 +61,8 @@ export function useWhatsAppInstancesSafe() {
     instances: items,
     isLoading: query.isLoading,
     error: query.error,
+    /** A lista não carregou e não há leitura boa anterior: "não sei", nunca "nenhum número". */
+    falhou: query.isError && query.data === undefined,
     refetch: query.refetch,
   };
 }

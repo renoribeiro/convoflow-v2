@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -118,9 +120,8 @@ interface CampaignsListProps {
 // ─────────────────────────────────────────────
 
 export const CampaignsList = ({ status, onEdit, onNova }: CampaignsListProps) => {
-  const { data: campaigns = [], isLoading } = useCampaignsByStatus(
-    status as CampaignStatus
-  );
+  const leitura = useCampaignsByStatus(status as CampaignStatus);
+  const { data: campaigns = [], isLoading } = leitura;
   const { setCampaignStatus, duplicateCampaign, deleteCampaign, scheduleCampaign } =
     useCampaignMutations();
 
@@ -154,6 +155,19 @@ export const CampaignsList = ({ status, onEdit, onNova }: CampaignsListProps) =>
           <CampaignCardSkeleton key={i} />
         ))}
       </div>
+    );
+  }
+
+  // Erro sem leitura boa: nunca "Nenhuma campanha" com o botão de criar
+  // (lote E do checkup 2026-12).
+  if (falhouSemDado(leitura)) {
+    return (
+      <ErroAoCarregar
+        oQue="as campanhas"
+        erro={leitura.error}
+        tentando={leitura.isFetching}
+        onTentarDeNovo={() => void leitura.refetch()}
+      />
     );
   }
 

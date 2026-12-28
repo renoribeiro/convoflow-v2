@@ -311,7 +311,8 @@ describe('useCampaignGlobalStats', () => {
     expect(result.current.data?.successRate).toBe(70);
   });
 
-  it('falls back to successRate=0 when metrics query errors', async () => {
+  // Lote E do checkup 2026-12: leitura que falhou não vira 0%; a tela mostra "—".
+  it('returns successRate=null (not 0) when metrics query errors', async () => {
     const campaignRows = [{ status: 'active', sent_count: 50 }];
     makeGlobalStatsChain(campaignRows, [], null, new Error('table missing'));
 
@@ -320,7 +321,7 @@ describe('useCampaignGlobalStats', () => {
     });
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.data?.successRate).toBe(0);
+    expect(result.current.data?.successRate).toBeNull();
   });
 
   it('is disabled when tenantId is null', async () => {

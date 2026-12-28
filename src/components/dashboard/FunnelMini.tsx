@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/shared/EmptyState';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useNavigate } from 'react-router-dom';
 import { Filter, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,7 +11,7 @@ const numberFmt = new Intl.NumberFormat('pt-BR');
 
 export const FunnelMini = () => {
   const navigate = useNavigate();
-  const { stages, total, isLoading } = useFunnelDistribution();
+  const { stages, total, isLoading, falhou, tentarDeNovo, tentando } = useFunnelDistribution();
 
   const populated = stages.filter((s) => s.count > 0);
   const maxCount = Math.max(1, ...stages.map((s) => s.count));
@@ -39,6 +40,8 @@ export const FunnelMini = () => {
               <Skeleton key={i} className="h-9 w-full rounded-md" />
             ))}
           </div>
+        ) : falhou ? (
+          <ErroAoCarregar compacto oQue="o funil" onTentarDeNovo={tentarDeNovo} tentando={tentando} />
         ) : populated.length === 0 ? (
           <EmptyState
             compacto

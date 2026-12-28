@@ -10,6 +10,7 @@ import { useRole, useTenant } from '@/contexts/TenantContext';
 import { MaintenanceBanner } from '@/components/maintenance/MaintenanceBanner';
 import { TourHost } from '@/components/onboarding/TourHost';
 import { AvisoDosTermos } from '@/components/legal/AvisoDosTermos';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 
 export const DashboardLayout = () => {
   // Barra fixa expandida/recolhida (desktop). No mobile quem manda é o drawer.
@@ -27,7 +28,20 @@ export const DashboardLayout = () => {
   // Paywall, manutenção, sessão e cadastro pendente são decididos antes, na
   // PortaDeEntrada (App.tsx), com um esqueleto só (lote 6f, B14). Quem chega
   // aqui já pode usar o painel.
-  const { tenantId, trocandoLoja } = useTenant();
+  const { tenant, tenantId, trocandoLoja, error: erroDaConta, refreshTenant } = useTenant();
+  // A leitura da Conta/Loja falhou (checkup 2026-12, lote B): sem ela cada
+  // tela mostraria listas vazias e configurações no padrão, como se a Conta
+  // não tivesse nada. Mostra o erro no lugar da tela, com Tentar de novo.
+  const contaFalhou = !!erroDaConta && !tenant;
+  const [relendoConta, setRelendoConta] = useState(false);
+  const lerContaDeNovo = async () => {
+    setRelendoConta(true);
+    try {
+      await refreshTenant();
+    } finally {
+      setRelendoConta(false);
+    }
+  };
 
   // Navegou? O drawer do mobile fecha sozinho.
   useEffect(() => {
@@ -128,7 +142,13 @@ export const DashboardLayout = () => {
           {/* A chave leva a Loja: trocar de Loja monta de novo só a tela do
               meio (com os dados e a seleção da Loja nova); menu e topo ficam. */}
           <PageErrorBoundary key={`${location.pathname}|${tenantId ?? ''}`} pageName={pageName}>
-            {blockedForSuperadmin ? <LojaOnlyNotice /> : <Outlet />}
+            {contaFalhou ? (
+              <ErroAoCarregar oQue="sua Conta" onTentarDeNovo={() => void lerContaDeNovo()} tentando={relendoConta} />
+            ) : blockedForSuperadmin ? (
+              <LojaOnlyNotice />
+            ) : (
+              <Outlet />
+            )}
           </PageErrorBoundary>
         </main>
       </div>

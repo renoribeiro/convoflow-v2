@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Zap } from 'lucide-react';
@@ -48,7 +49,7 @@ export function QuickRepliesPopover({
   contact,
   disabled,
 }: QuickRepliesPopoverProps) {
-  const { quickReplies, isLoading } = useQuickReplies();
+  const { quickReplies, isLoading, falhou, tentarDeNovo, tentando } = useQuickReplies();
 
   // Um contexto por abertura basta: {date}/{time} não precisam de precisão de
   // segundo, e recalcular a cada tecla da busca só geraria lixo.
@@ -93,6 +94,16 @@ export function QuickRepliesPopover({
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-5/6" />
+          </div>
+        ) : falhou ? (
+          <div className="p-3">
+            <ErroAoCarregar
+              cartao
+              oQue="as respostas rápidas"
+              titulo="Não foi possível carregar as respostas rápidas."
+              tentando={tentando}
+              onTentarDeNovo={tentarDeNovo}
+            />
           </div>
         ) : resolvidas.length === 0 ? (
           // Loja sem nenhuma resposta ainda. Uma caixa vazia aqui só faz o

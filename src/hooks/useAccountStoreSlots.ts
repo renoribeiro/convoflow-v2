@@ -56,5 +56,7 @@ export const useAccountStoreSlots = () => {
     /** True enquanto a consulta roda. Falso quando ela nem chega a rodar. */
     isLoading: enabled && query.isLoading,
     error: query.error,
+    /** A leitura falhou sem dado anterior: capacidade 0 não é verdade, é falta de leitura. */
+    falhou: query.isError && query.data === undefined,
   };
 };

@@ -1,3 +1,4 @@
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useMemo } from 'react';
 import { useSupabaseQuery } from '@/hooks/useSupabaseQuery';
 
@@ -15,19 +16,21 @@ import { useSupabaseQuery } from '@/hooks/useSupabaseQuery';
  */
 export function useTenantVariables() {
   // Variáveis usadas de fato nos nós (ask_question / set_variable).
-  const { data: nodeRows = [], isLoading: loadingNodes } = useSupabaseQuery({
+  const leituraNos = useSupabaseQuery({
     table: 'chatbot_nodes',
     queryKey: ['tenant-variable-nodes'],
     select: 'node_type, data',
     filters: [{ column: 'node_type', operator: 'in', value: ['ask_question', 'set_variable'] }],
   });
+  const nodeRows = leituraNos.data ?? [];
 
   // Registro opcional (caso algum bot tenha gravado lá).
-  const { data: regRows = [], isLoading: loadingReg } = useSupabaseQuery({
+  const leituraRegistro = useSupabaseQuery({
     table: 'chatbot_variables',
     queryKey: ['tenant-variables-registry'],
     select: 'name',
   });
+  const regRows = leituraRegistro.data ?? [];
 
   const customVariables = useMemo(() => {
     const set = new Set<string>();
@@ -45,5 +48,17 @@ export function useTenantVariables() {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [nodeRows, regRows]);
 
-  return { customVariables, isLoading: loadingNodes || loadingReg };
+  // As variáveis vêm dos nós: sem eles a lista sairia incompleta, então a
+  // falha dos nós conta como lista que não carregou (lote E do checkup).
+  const falhou = falhouSemDado(leituraNos);
+  return {
+    customVariables,
+    isLoading: leituraNos.isLoading || leituraRegistro.isLoading,
+    falhou,
+    tentarDeNovo: () => {
+      if (leituraNos.isError) void leituraNos.refetch();
+      if (leituraRegistro.isError) void leituraRegistro.refetch();
+    },
+    tentando: (leituraNos.isError && leituraNos.isFetching) || (leituraRegistro.isError && leituraRegistro.isFetching),
+  };
 }

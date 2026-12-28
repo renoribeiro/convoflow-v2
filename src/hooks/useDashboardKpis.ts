@@ -1,4 +1,5 @@
 import { useSupabaseQuery, useSupabaseCount } from './useSupabaseQuery';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useTenant } from '@/contexts/TenantContext';
 import { diaEmBrasilia, diaIso, inicioDoDiaEmBrasilia, rotuloDiaCurto, somarDias } from '@/lib/datas/brasilia';
 import { variacaoPct } from '@/lib/dashboard/variacao';
@@ -40,6 +41,14 @@ export interface KpiMetric {
   /** Série de 7 pontos para o mini-gráfico. */
   sparkline: SparkPoint[];
   loading: boolean;
+  /**
+   * A leitura do número principal falhou e não há leitura boa anterior: o
+   * cartão mostra o erro, nunca 0 (checkup 2026-12, lote D).
+   */
+  falhou: boolean;
+  /** Lê de novo o que falhou neste cartão. */
+  tentarDeNovo: () => void;
+  tentando: boolean;
 }
 
 export interface SparkPoint {
@@ -108,6 +117,28 @@ function dailyBucketSpark(rows: Array<{ bucket: string | null; n: number }>): Sp
   }));
 }
 
+/** Uma leitura do TanStack Query, só o que os cartões usam. */
+type Leitura = { isError: boolean; data: unknown; isFetching: boolean; refetch: () => unknown };
+
+/**
+ * Estado de erro de um cartão: `principais` são as leituras sem as quais o
+ * número não existe; `extras` (período anterior, sparkline) só tiram a seta e
+ * o mini gráfico quando falham.
+ */
+function erroDoCartao(principais: Leitura[], extras: Leitura[]) {
+  const todas = [...principais, ...extras];
+  return {
+    falhou: principais.some(falhouSemDado),
+    extrasFalharam: extras.some(falhouSemDado),
+    tentarDeNovo: () => {
+      todas.forEach((q) => {
+        if (q.isError) void q.refetch();
+      });
+    },
+    tentando: todas.some((q) => q.isError && q.isFetching),
+  };
+}
+
 export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
   const { tenant } = useTenant();
   const enabled = !!tenant?.id;
@@ -116,34 +147,17 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
   const spark7dISO = inicioDoDiaEmBrasilia(somarDias(diaEmBrasilia(new Date()), -(SPARK_DAYS - 1))).toISOString();
 
   // ===== Conversas Ativas (snapshot) + variação por conversas criadas =====
-  const { data: convAll = [], isLoading: activeLoading } = useLojaConversationCounts({
-    enabled,
-    keySuffix: ['snapshot'],
-  });
+  const convAllQ = useLojaConversationCounts({ enabled, keySuffix: ['snapshot'] });
+  const convAll = convAllQ.data ?? [];
   const activeConversations = sumCounts(convAll, (r) => !r.is_archived);
-  const { data: convPeriodRows = [] } = useLojaConversationCounts({
-    from: startISO,
-    to: endISO,
-    enabled,
-    keySuffix: ['period'],
-  });
-  const { data: convPrevRows = [] } = useLojaConversationCounts({
-    from: prevStartISO,
-    to: prevEndISO,
-    enabled,
-    keySuffix: ['prev'],
-  });
-  const convCreatedPeriod = sumCounts(convPeriodRows);
-  const convCreatedPrev = sumCounts(convPrevRows);
-  const { data: convSparkRows = [] } = useLojaConversationCounts({
-    from: spark7dISO,
-    bucket: 'day',
-    enabled,
-    keySuffix: ['spark'],
-  });
+  const convPeriodQ = useLojaConversationCounts({ from: startISO, to: endISO, enabled, keySuffix: ['period'] });
+  const convPrevQ = useLojaConversationCounts({ from: prevStartISO, to: prevEndISO, enabled, keySuffix: ['prev'] });
+  const convCreatedPeriod = sumCounts(convPeriodQ.data ?? []);
+  const convCreatedPrev = sumCounts(convPrevQ.data ?? []);
+  const convSparkQ = useLojaConversationCounts({ from: spark7dISO, bucket: 'day', enabled, keySuffix: ['spark'] });
 
   // ===== Novos Contatos (período) =====
-  const { data: contactsPeriod = 0, isLoading: contactsLoading } = useSupabaseCount(
+  const contactsPeriodQ = useSupabaseCount(
     'contacts',
     [
       { column: 'created_at', operator: 'gte', value: startISO },
@@ -151,7 +165,8 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
     ],
     { silent: true, enabled },
   );
-  const { data: contactsPrev = 0 } = useSupabaseCount(
+  const contactsPeriod = contactsPeriodQ.data ?? 0;
+  const contactsPrevQ = useSupabaseCount(
     'contacts',
     [
       { column: 'created_at', operator: 'gte', value: prevStartISO },
@@ -159,7 +174,8 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
     ],
     { silent: true, enabled },
   );
-  const { data: contactsSparkRows = [] } = useSupabaseQuery({
+  const contactsPrev = contactsPrevQ.data ?? 0;
+  const contactsSparkQ = useSupabaseQuery({
     table: 'contacts',
     queryKey: ['dashboard-charts', 'contacts-spark'],
     select: 'created_at',
@@ -170,34 +186,32 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
   });
 
   // ===== Taxa de Conversão (snapshot) =====
-  const { data: stagesData = [], isLoading: stagesLoading } = useSupabaseQuery({
+  const stagesQ = useSupabaseQuery({
     table: 'funnel_stages',
     queryKey: ['dashboard-metrics', 'funnel-stages-kpi'],
     select: 'id, order, is_final',
     enabled,
     silent: true,
   });
-  const stages = stagesData as unknown as FunnelStageRow[];
+  const stages = (stagesQ.data ?? []) as unknown as FunnelStageRow[];
   const flagged = stages.filter((s) => s.is_final);
   const maxOrder = stages.length > 0 ? Math.max(...stages.map((s) => s.order)) : -1;
   const finalStageIds = (flagged.length > 0 ? flagged : stages.filter((s) => s.order === maxOrder)).map(
     (s) => s.id,
   );
 
-  const { data: convertedCount = 0, isLoading: convertedLoading } = useSupabaseCount(
+  const convertedQ = useSupabaseCount(
     'contacts',
     [{ column: 'current_stage_id', operator: 'in', value: finalStageIds }],
     { silent: true, enabled: enabled && finalStageIds.length > 0 },
   );
-  const { data: totalContacts = 0, isLoading: totalLoading } = useSupabaseCount(
-    'contacts',
-    [],
-    { silent: true, enabled },
-  );
+  const convertedCount = convertedQ.data ?? 0;
+  const totalContactsQ = useSupabaseCount('contacts', [], { silent: true, enabled });
+  const totalContacts = totalContactsQ.data ?? 0;
   const conversionRateValue = totalContacts > 0 ? (convertedCount / totalContacts) * 100 : 0;
 
   // Variação da conversão: contatos que ENTRARAM em estágio final no período.
-  const { data: convertedPeriod = 0 } = useSupabaseCount(
+  const convertedPeriodQ = useSupabaseCount(
     'contacts',
     [
       { column: 'current_stage_id', operator: 'in', value: finalStageIds },
@@ -206,7 +220,7 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
     ],
     { silent: true, enabled: enabled && finalStageIds.length > 0 },
   );
-  const { data: convertedPrev = 0 } = useSupabaseCount(
+  const convertedPrevQ = useSupabaseCount(
     'contacts',
     [
       { column: 'current_stage_id', operator: 'in', value: finalStageIds },
@@ -215,7 +229,9 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
     ],
     { silent: true, enabled: enabled && finalStageIds.length > 0 },
   );
-  const { data: convSpark = [] } = useSupabaseQuery({
+  const convertedPeriod = convertedPeriodQ.data ?? 0;
+  const convertedPrev = convertedPrevQ.data ?? 0;
+  const convSparkContactsQ = useSupabaseQuery({
     table: 'contacts',
     queryKey: ['dashboard-charts', 'conversion-spark'],
     select: 'stage_entered_at',
@@ -229,57 +245,66 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
   });
 
   // ===== Mensagens Enviadas (outbound no período) =====
-  const { data: msgsPeriodRows = [], isLoading: sentLoading } = useLojaMessageCounts({
-    from: startISO,
-    to: endISO,
-    enabled,
-    keySuffix: ['period'],
-  });
-  const { data: msgsPrevRows = [] } = useLojaMessageCounts({
-    from: prevStartISO,
-    to: prevEndISO,
-    enabled,
-    keySuffix: ['prev'],
-  });
-  const sentPeriod = sumCounts(msgsPeriodRows, (r) => r.direction === 'outbound');
-  const sentPrev = sumCounts(msgsPrevRows, (r) => r.direction === 'outbound');
+  const msgsPeriodQ = useLojaMessageCounts({ from: startISO, to: endISO, enabled, keySuffix: ['period'] });
+  const msgsPrevQ = useLojaMessageCounts({ from: prevStartISO, to: prevEndISO, enabled, keySuffix: ['prev'] });
+  const sentPeriod = sumCounts(msgsPeriodQ.data ?? [], (r) => r.direction === 'outbound');
+  const sentPrev = sumCounts(msgsPrevQ.data ?? [], (r) => r.direction === 'outbound');
   // Últimos 7 dias, por dia: sparkline de enviadas.
-  const { data: msgs7dRows = [] } = useLojaMessageCounts({
-    from: spark7dISO,
-    bucket: 'day',
-    enabled,
-    keySuffix: ['spark'],
+  const msgs7dQ = useLojaMessageCounts({ from: spark7dISO, bucket: 'day', enabled, keySuffix: ['spark'] });
+  const sentSparkRows = (msgs7dQ.data ?? []).filter((r) => r.direction === 'outbound');
+
+  // ===== Erros: um cartão com leitura falha nunca mostra 0 =====
+  const erroAtivas = erroDoCartao([convAllQ], [convPeriodQ, convPrevQ, convSparkQ]);
+  const erroContatos = erroDoCartao([contactsPeriodQ], [contactsPrevQ, contactsSparkQ]);
+  const erroConversao = erroDoCartao(
+    [stagesQ, convertedQ, totalContactsQ],
+    [convertedPeriodQ, convertedPrevQ, convSparkContactsQ],
+  );
+  const erroEnviadas = erroDoCartao([msgsPeriodQ], [msgsPrevQ, msgs7dQ]);
+
+  const montar = (
+    erro: ReturnType<typeof erroDoCartao>,
+    m: Omit<KpiMetric, 'falhou' | 'tentarDeNovo' | 'tentando'>,
+  ): KpiMetric => ({
+    ...m,
+    // Sem o período anterior ou a série de 7 dias, não há seta nem mini gráfico
+    // (seria comparar com 0 ou desenhar uma linha de zeros que não existe).
+    previousValue: erro.extrasFalharam ? null : m.previousValue,
+    deltaPct: erro.extrasFalharam ? null : m.deltaPct,
+    sparkline: erro.extrasFalharam ? [] : m.sparkline,
+    falhou: erro.falhou,
+    tentarDeNovo: erro.tentarDeNovo,
+    tentando: erro.tentando,
   });
-  const sentSparkRows = msgs7dRows.filter((r) => r.direction === 'outbound');
 
   return {
-    activeConversations: {
+    activeConversations: montar(erroAtivas, {
       value: activeConversations,
       previousValue: convCreatedPrev,
       deltaPct: deltaPct(convCreatedPeriod, convCreatedPrev),
-      sparkline: dailyBucketSpark(convSparkRows),
-      loading: activeLoading,
-    },
-    newContacts: {
+      sparkline: dailyBucketSpark(convSparkQ.data ?? []),
+      loading: convAllQ.isLoading,
+    }),
+    newContacts: montar(erroContatos, {
       value: contactsPeriod,
       previousValue: contactsPrev,
       deltaPct: deltaPct(contactsPeriod, contactsPrev),
-      sparkline: dailyCountSpark(contactsSparkRows as any[], 'created_at'),
-      loading: contactsLoading,
-    },
-    conversionRate: {
+      sparkline: dailyCountSpark((contactsSparkQ.data ?? []) as any[], 'created_at'),
+      loading: contactsPeriodQ.isLoading,
+    }),
+    conversionRate: montar(erroConversao, {
       value: conversionRateValue,
       previousValue: convertedPrev,
       deltaPct: deltaPct(convertedPeriod, convertedPrev),
-      sparkline: dailyCountSpark(convSpark as any[], 'stage_entered_at'),
-      loading: stagesLoading || convertedLoading || totalLoading,
-    },
-    messagesSent: {
+      sparkline: dailyCountSpark((convSparkContactsQ.data ?? []) as any[], 'stage_entered_at'),
+      loading: stagesQ.isLoading || convertedQ.isLoading || totalContactsQ.isLoading,
+    }),
+    messagesSent: montar(erroEnviadas, {
       value: sentPeriod,
       previousValue: sentPrev,
       deltaPct: deltaPct(sentPeriod, sentPrev),
       sparkline: dailyBucketSpark(sentSparkRows),
-      loading: sentLoading,
-    },
+      loading: msgsPeriodQ.isLoading,
+    }),
   };
 }

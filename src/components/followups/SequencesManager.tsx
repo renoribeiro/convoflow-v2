@@ -10,6 +10,8 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { estadoDaLista } from '@/lib/query/estadoDaLista';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import { Plus, Trash2, Workflow, MessageSquare, Hand, Loader2, GripVertical, Edit, Info } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -365,7 +367,11 @@ function SequenceBuilderModal({
 }
 
 export function SequencesManager() {
-  const { sequences, loading, deleteSequence, toggleActive, createSequence, updateSequence } = useFollowupSequences();
+  const { sequences, loading, carregou, erro, relendo, refresh, deleteSequence, toggleActive, createSequence, updateSequence } =
+    useFollowupSequences();
+  // Carregando, erro, vazio, lista (checkup 2026-12, lote B): leitura que
+  // falhou não vira "Nenhuma sequência criada".
+  const estado = estadoDaLista({ data: carregou ? sequences : undefined, isError: !!erro, isLoading: loading });
   const acoes = { createSequence, updateSequence };
   // Excluir sequência pede a confirmação do sistema e diz o que acontece com
   // quem está nela (antes, a caixa do navegador só perguntava o nome).
@@ -388,11 +394,13 @@ export function SequencesManager() {
         </Button>
       </div>
 
-      {loading ? (
+      {estado === 'carregando' ? (
         <div className="flex items-center gap-2 text-muted-foreground text-sm py-6">
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando sequências...
         </div>
-      ) : sequences.length === 0 ? (
+      ) : estado === 'erro' ? (
+        <ErroAoCarregar oQue="as sequências" erro={erro} tentando={relendo} onTentarDeNovo={() => void refresh()} />
+      ) : estado === 'vazio' ? (
         <EmptyState
           icon={<Workflow className="w-full h-full" />}
           title="Nenhuma sequência criada"

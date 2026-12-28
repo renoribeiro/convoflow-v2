@@ -1,4 +1,5 @@
 
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useState, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,7 +19,7 @@ interface FollowupCalendarModalProps {
 
 
 export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModalProps) => {
-  const { followups, loading } = useFollowups();
+  const { followups, loading, falhou, tentarDeNovo, tentando } = useFollowups();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [viewType, setViewType] = useState<'month' | 'week'>('month');
@@ -286,6 +287,8 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
                         </div>
                       ))}
                     </div>
+                  ) : falhou ? (
+                    <ErroAoCarregar compacto oQue="os follow ups" tentando={tentando} onTentarDeNovo={tentarDeNovo} />
                   ) : (
                     <div className="text-center py-8 text-muted-foreground">
                       <CalendarIcon className="w-12 h-12 mx-auto mb-2 opacity-50" />

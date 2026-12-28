@@ -57,7 +57,9 @@ export function useLojasDosAvisos() {
   const role = useRole();
   const ehConta = (tenant as { kind?: string | null } | null)?.kind === 'account';
   const superadminNaConta = role === 'superadmin' && ehConta;
-  const { stores, isLoading } = useMyStores({ superadminAccountId: superadminNaConta ? tenant?.id ?? null : null });
+  const { stores, isLoading, falhou, relendo, refetch, error } = useMyStores({
+    superadminAccountId: superadminNaConta ? tenant?.id ?? null : null,
+  });
 
   return useMemo(() => {
     const escolhe = role === 'gerente' || superadminNaConta;
@@ -67,8 +69,18 @@ export function useLojasDosAvisos() {
         ? [{ id: tenant.id, name: tenant.name }]
         : [];
     const lojaAberta = tenant && lojas.some((l) => l.id === tenant.id) ? tenant.id : null;
-    return { lojas, escolhe, lojaAberta, carregando: escolhe && isLoading };
-  }, [role, superadminNaConta, stores, tenant, isLoading]);
+    return {
+      lojas,
+      escolhe,
+      lojaAberta,
+      carregando: escolhe && isLoading,
+      // Lojas que não carregaram não são "a Conta não tem Loja" (lote B).
+      falhou: escolhe && falhou,
+      erro: error,
+      relendo,
+      recarregar: refetch,
+    };
+  }, [role, superadminNaConta, stores, tenant, isLoading, falhou, error, relendo, refetch]);
 }
 
 export function useAvisos(lojas: LojaDoAviso[]) {

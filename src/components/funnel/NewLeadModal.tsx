@@ -11,6 +11,8 @@
  * EstadoVazioFunil do caso, e "Criar lead" fica desabilitado: ninguém
  * preenche o formulário à toa.
  */
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -58,12 +60,13 @@ export const NewLeadModal = ({ isOpen, onClose, etapaInicialId, onConfigurarEtap
   const [etapaId, setEtapaId] = useState('');
   const [erros, setErros] = useState<ErrosNovoLead>({});
 
-  const { data: etapasData = [], isLoading: carregandoEtapas } = useSupabaseQuery({
+  const leituraEtapas = useSupabaseQuery({
     table: 'funnel_stages',
     select: 'id, name, order',
     orderBy: [{ column: 'order', ascending: true }],
     enabled: isOpen,
   });
+  const { data: etapasData = [], isLoading: carregandoEtapas } = leituraEtapas;
   // useSupabaseQuery tipa o select de texto livre como GenericStringError[].
   const etapas = etapasData as unknown as Etapa[];
 
@@ -144,6 +147,15 @@ export const NewLeadModal = ({ isOpen, onClose, etapaInicialId, onConfigurarEtap
 
         {aguardando ? (
           <p className="text-sm text-muted-foreground">Carregando as etapas...</p>
+        ) : falhouSemDado(leituraEtapas) && situacao !== 'conta' ? (
+          // Etapas que não carregaram não viram "funil sem etapas" (lote E do checkup).
+          <ErroAoCarregar
+            compacto
+            oQue="as etapas do funil"
+            erro={leituraEtapas.error}
+            tentando={leituraEtapas.isFetching}
+            onTentarDeNovo={() => void leituraEtapas.refetch()}
+          />
         ) : !pronto ? (
           <EstadoVazioFunil
             situacao={situacao}

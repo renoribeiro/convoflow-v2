@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useTenant } from '@/contexts/TenantContext';
 import { useSupabaseQuery } from './useSupabaseQuery';
+import { logger } from '@/lib/logger';
 
 // Sem fallback para dados mockados, de propósito.
 //
@@ -423,29 +424,26 @@ export function useReportExecutions(templateId?: string) {
         return [];
       }
 
-      try {
-        let query = supabase
-          .from('report_executions')
-          .select('*, report_templates(name, type)')
-          .eq('tenant_id', tenant.id);
+      let query = supabase
+        .from('report_executions')
+        .select('*, report_templates(name, type)')
+        .eq('tenant_id', tenant.id);
 
-        if (templateId) {
-          query = query.eq('template_id', templateId);
-        }
-
-        // A coluna correta é executed_at (não existe created_at nesta tabela).
-        const { data, error } = await query.order('executed_at', { ascending: false });
-
-        if (error) {
-          console.warn('Erro ao buscar execuções:', error);
-          return [];
-        }
-
-        return data || [];
-      } catch (error) {
-        console.warn('Erro na consulta de execuções:', error);
-        return [];
+      if (templateId) {
+        query = query.eq('template_id', templateId);
       }
+
+      // A coluna correta é executed_at (não existe created_at nesta tabela).
+      const { data, error } = await query.order('executed_at', { ascending: false });
+
+      // Erro sobe para a tela (checkup 2026-12, lote E): antes virava "nenhuma
+      // entrega" e os quatro números em 0.
+      if (error) {
+        logger.warn('Histórico de entregas não carregou', { code: error.code });
+        throw error;
+      }
+
+      return data || [];
     },
     enabled: !!tenant?.id,
   });

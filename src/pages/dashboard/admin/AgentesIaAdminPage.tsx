@@ -5,6 +5,7 @@
  * (complemento, repasse, liberação e limite por mês) e o gasto do mês.
  * A chave do Vercel mora só no servidor: aqui a tela só sabe se ela existe.
  */
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Power } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -512,7 +513,11 @@ export default function AgentesIaAdminPage() {
           <Skeleton className="h-56 w-full rounded-md" />
         </div>
       ) : !ajustes.data ? (
-        <p className="text-sm text-muted-foreground">Não foi possível carregar os ajustes. Recarregue a página.</p>
+        <ErroAoCarregar
+          oQue="os ajustes de IA"
+          tentando={ajustes.isFetching}
+          onTentarDeNovo={() => void ajustes.refetch()}
+        />
       ) : (
         <>
           {/* Erro ao perguntar pela chave: mostra como "ainda não sei", com Ligar travado. */}

@@ -1,9 +1,11 @@
 /**
  * Estatísticas de automação agregadas por fluxo, em UMA query (execuções do
- * tenant). Usado pela lista e pelo cabeçalho do construtor. Best-effort: se a
- * RLS/consulta falhar, retorna vazio sem quebrar a UI.
+ * tenant). Usado pela lista e pelo cabeçalho do construtor. Se a leitura
+ * falhar, `falhou` liga e a tela mostra "—" no lugar dos números, nunca 0
+ * (lote E do checkup 2026-12).
  */
 import { useMemo } from 'react';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useSupabaseQuery } from '@/hooks/useSupabaseQuery';
 
 export interface FlowStat {
@@ -18,12 +20,13 @@ export interface FlowStat {
 const EMPTY: FlowStat = { executions: 0, completed: 0, failed: 0, running: 0, successRate: 0, lastRun: null };
 
 export function useAutomationStats() {
-  const { data: rows = [], isLoading } = useSupabaseQuery({
+  const leitura = useSupabaseQuery({
     table: 'automation_executions',
     queryKey: ['automation-stats'],
     select: 'flow_id, status, started_at',
     silent: true,
   });
+  const rows = leitura.data ?? [];
 
   const byFlow = useMemo(() => {
     const map = new Map<string, FlowStat>();
@@ -43,7 +46,13 @@ export function useAutomationStats() {
     return map;
   }, [rows]);
 
-  return { byFlow, isLoading };
+  return {
+    byFlow,
+    isLoading: leitura.isLoading,
+    falhou: falhouSemDado(leitura),
+    tentarDeNovo: () => void leitura.refetch(),
+    tentando: leitura.isError && leitura.isFetching,
+  };
 }
 
 /** "há 2h", "há 3 dias", "—" */

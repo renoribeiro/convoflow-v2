@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -103,6 +105,28 @@ export function BillingDashboard() {
   const resumo = summarizeContas(contasQuery.data ?? [], legacyIds);
   const mesAtual = currentMonthRevenue(overview);
   const carregandoContas = contasQuery.isLoading;
+  // Leitura que falhou nunca vira 0 nem "Nenhuma Conta" (lote E do checkup 2026-12).
+  const contasFalharam = falhouSemDado(contasQuery);
+  const lojasFalharam = falhouSemDado(lojasQuery);
+  const stripeFalhou = falhouSemDado(stripeQuery);
+  const valorDasContas = (n: number) => (carregandoContas ? null : contasFalharam ? '—' : n);
+  const erroDasContas = contasFalharam ? (
+    <ErroAoCarregar
+      compacto
+      oQue="as Contas"
+      tentando={contasQuery.isFetching}
+      onTentarDeNovo={() => void contasQuery.refetch()}
+    />
+  ) : undefined;
+  const erroDoStripe = stripeFalhou ? (
+    <ErroAoCarregar
+      compacto
+      titulo="O Stripe não respondeu."
+      oQue="os dados do Stripe"
+      tentando={stripeQuery.isFetching}
+      onTentarDeNovo={() => void stripeQuery.refetch()}
+    />
+  ) : undefined;
   const carregandoStripe = stripeQuery.isLoading;
   const valorStripe = (v: string) => (carregandoStripe ? <Skeleton className="h-8 w-20" /> : overview ? v : '—');
 
@@ -117,15 +141,15 @@ export function BillingDashboard() {
           <Cartao
             titulo="Contas pagantes"
             icone={<CreditCard className="h-4 w-4 text-muted-foreground" />}
-            valor={carregandoContas ? null : resumo.pagantes.length}
+            valor={valorDasContas(resumo.pagantes.length)}
             nota="Assinatura ativa na conta do Stripe atual"
           />
           <Cartao
             titulo="Em teste"
             icone={<FlaskConical className="h-4 w-4 text-muted-foreground" />}
-            valor={carregandoContas ? null : resumo.emTeste.length}
+            valor={valorDasContas(resumo.emTeste.length)}
             nota={
-              carregandoContas
+              carregandoContas || contasFalharam
                 ? ''
                 : resumo.emTeste[0]?.trial_ends_at
                   ? `O próximo termina em ${formatDate(resumo.emTeste[0].trial_ends_at)}`
@@ -135,22 +159,17 @@ export function BillingDashboard() {
           <Cartao
             titulo="Pagamento pendente"
             icone={<AlertTriangle className="h-4 w-4 text-muted-foreground" />}
-            valor={carregandoContas ? null : resumo.pendentes.length}
+            valor={valorDasContas(resumo.pendentes.length)}
             nota="O Stripe ainda está tentando cobrar"
           />
           <Cartao
             titulo="Cancelamento agendado"
             icone={<CalendarClock className="h-4 w-4 text-muted-foreground" />}
-            valor={carregandoContas ? null : resumo.cancelamentos.length}
+            valor={valorDasContas(resumo.cancelamentos.length)}
             nota="Pagam até o fim do período e saem"
           />
         </div>
-        {contasQuery.error ? (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>Não foi possível ler as Contas: {(contasQuery.error as Error).message}</AlertDescription>
-          </Alert>
-        ) : null}
+        {erroDasContas ?? null}
       </section>
 
       {/* ---- No Stripe, ao vivo ---- */}
@@ -247,6 +266,7 @@ export function BillingDashboard() {
             descricao="Filtradas pelo status do teste no Stripe, com a data em que o teste termina e a cobrança começa."
             linhas={resumo.emTeste}
             vazio="Nenhuma Conta em teste"
+            erro={erroDasContas}
             carregando={carregandoContas}
             detalhe={{ header: 'Termina em', cell: (c) => formatDate(c.trial_ends_at) }}
           />
@@ -255,6 +275,7 @@ export function BillingDashboard() {
             descricao="O cartão foi recusado e o Stripe está tentando de novo. A Conta continua liberada enquanto isso."
             linhas={resumo.pendentes}
             vazio="Nenhum pagamento pendente"
+            erro={erroDasContas}
             carregando={carregandoContas}
             detalhe={{ header: 'Situação', cell: (c) => statusLabel(c.subscription_status) }}
           />
@@ -263,6 +284,7 @@ export function BillingDashboard() {
             descricao="A assinatura termina nesta data e não renova."
             linhas={resumo.cancelamentos}
             vazio="Nenhum cancelamento agendado"
+            erro={erroDasContas}
             carregando={carregandoContas}
             detalhe={{ header: 'Cancela em', cell: (c) => formatDate(c.subscription_cancel_at) }}
           />
@@ -271,21 +293,38 @@ export function BillingDashboard() {
             descricao="Assinatura ativa. Lojas extras contratadas ao lado."
             linhas={resumo.pagantes}
             vazio="Nenhuma Conta pagante"
+            erro={erroDasContas}
             carregando={carregandoContas}
             detalhe={{ header: 'Lojas extras', cell: (c) => String(c.store_slots_extra ?? 0) }}
           />
-          <AtendentesPorConta
-            contas={contasQuery.data ?? []}
-            carregando={carregandoContas || lojasQuery.isLoading}
-            concedidosPorConta={grantedAttendantsByConta(lojasQuery.data)}
-            legacyIds={legacyIds}
-          />
+          {contasFalharam || lojasFalharam ? (
+            <Card>
+              <CardContent className="pt-6">
+                <ErroAoCarregar
+                  compacto
+                  oQue="as vagas de atendente das Contas"
+                  tentando={contasQuery.isFetching || lojasQuery.isFetching}
+                  onTentarDeNovo={() => {
+                    if (contasFalharam) void contasQuery.refetch();
+                    if (lojasFalharam) void lojasQuery.refetch();
+                  }}
+                />
+              </CardContent>
+            </Card>
+          ) : (
+            <AtendentesPorConta
+              contas={contasQuery.data ?? []}
+              carregando={carregandoContas || lojasQuery.isLoading}
+              concedidosPorConta={grantedAttendantsByConta(lojasQuery.data)}
+              legacyIds={legacyIds}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="stripe" className="space-y-4">
-          <ProximasCobrancas linhas={overview?.upcoming ?? []} carregando={carregandoStripe} />
-          <ReceitaPorMes linhas={overview?.revenueByMonth ?? []} carregando={carregandoStripe} />
-          <Falhas linhas={overview?.failedPayments ?? []} carregando={carregandoStripe} />
+          <ProximasCobrancas linhas={overview?.upcoming ?? []} carregando={carregandoStripe} erro={erroDoStripe} />
+          <ReceitaPorMes linhas={overview?.revenueByMonth ?? []} carregando={carregandoStripe} erro={erroDoStripe} />
+          <Falhas linhas={overview?.failedPayments ?? []} carregando={carregandoStripe} erro={erroDoStripe} />
         </TabsContent>
 
         <TabsContent value="cobrancas" className="space-y-4">
@@ -382,6 +421,7 @@ function ListaDeContas({
   descricao,
   linhas,
   vazio,
+  erro,
   carregando,
   detalhe,
 }: {
@@ -389,6 +429,7 @@ function ListaDeContas({
   descricao: string;
   linhas: ContaBillingRow[];
   vazio: string;
+  erro?: ReactNode;
   carregando: boolean;
   detalhe: { header: string; cell: (c: ContaBillingRow) => ReactNode };
 }) {
@@ -399,6 +440,7 @@ function ListaDeContas({
         <CardDescription>{descricao}</CardDescription>
       </CardHeader>
       <CardContent>
+        {erro ?? (
         <ResponsiveTable
           ariaLabel={titulo}
           rows={linhas}
@@ -410,6 +452,7 @@ function ListaDeContas({
             { key: 'detalhe', header: detalhe.header, cell: detalhe.cell },
           ]}
         />
+        )}
       </CardContent>
     </Card>
   );
@@ -514,7 +557,7 @@ function AtendentesPorConta({
   );
 }
 
-function ProximasCobrancas({ linhas, carregando }: { linhas: UpcomingCharge[]; carregando: boolean }) {
+function ProximasCobrancas({ linhas, carregando, erro }: { linhas: UpcomingCharge[]; carregando: boolean; erro?: ReactNode }) {
   return (
     <Card>
       <CardHeader>
@@ -525,6 +568,7 @@ function ProximasCobrancas({ linhas, carregando }: { linhas: UpcomingCharge[]; c
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {erro ?? (
         <ResponsiveTable
           ariaLabel="Próximas cobranças"
           rows={linhas}
@@ -538,12 +582,13 @@ function ProximasCobrancas({ linhas, carregando }: { linhas: UpcomingCharge[]; c
             { key: 'status', header: 'Situação', card: 'badge', cell: (u) => <Badge variant="secondary">{statusLabel(u.status)}</Badge> },
           ]}
         />
+        )}
       </CardContent>
     </Card>
   );
 }
 
-function ReceitaPorMes({ linhas, carregando }: { linhas: MonthRevenue[]; carregando: boolean }) {
+function ReceitaPorMes({ linhas, carregando, erro }: { linhas: MonthRevenue[]; carregando: boolean; erro?: ReactNode }) {
   const recentes = [...linhas].reverse();
   return (
     <Card>
@@ -554,6 +599,7 @@ function ReceitaPorMes({ linhas, carregando }: { linhas: MonthRevenue[]; carrega
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {erro ?? (
         <ResponsiveTable
           ariaLabel="Receita recebida por mês"
           rows={recentes}
@@ -566,12 +612,13 @@ function ReceitaPorMes({ linhas, carregando }: { linhas: MonthRevenue[]; carrega
             { key: 'faturas', header: 'Faturas pagas', cell: (m) => String(m.invoices) },
           ]}
         />
+        )}
       </CardContent>
     </Card>
   );
 }
 
-function Falhas({ linhas, carregando }: { linhas: FailedPayment[]; carregando: boolean }) {
+function Falhas({ linhas, carregando, erro }: { linhas: FailedPayment[]; carregando: boolean; erro?: ReactNode }) {
   return (
     <Card>
       <CardHeader>
@@ -581,6 +628,7 @@ function Falhas({ linhas, carregando }: { linhas: FailedPayment[]; carregando: b
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {erro ?? (
         <ResponsiveTable
           ariaLabel="Pagamentos que falharam"
           rows={linhas}
@@ -601,6 +649,7 @@ function Falhas({ linhas, carregando }: { linhas: FailedPayment[]; carregando: b
             },
           ]}
         />
+        )}
       </CardContent>
     </Card>
   );

@@ -1,4 +1,5 @@
 
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, useEffect } from 'react';
 import { DndContext, rectIntersection, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent, DragStartEvent, DragOverEvent } from '@dnd-kit/core';
 import { DroppableStage } from './DroppableStage';
@@ -10,6 +11,8 @@ import { useRole, useTenant } from '@/contexts/TenantContext';
 import { podeConfigurarEtapas } from '@/lib/funnel/permissoes';
 import { situacaoDoFunil } from '@/lib/funnel/estadoVazio';
 import { EstadoVazioFunil } from './EstadoVazioFunil';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { estadoDaLista } from '@/lib/query/estadoDaLista';
 import { useToast } from '@/hooks/use-toast';
 import { useSupabaseQuery } from '@/hooks/useSupabaseQuery';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -66,31 +69,41 @@ export const FunnelBoard = () => {
   const [novoLeadEtapa, setNovoLeadEtapa] = useState<string | null>(null);
 
   // Buscar estágios do funil
-  const { data: stagesData = [], isLoading: stagesLoading } = useSupabaseQuery({
+  const etapasQ = useSupabaseQuery({
     table: 'funnel_stages',
     select: 'id, name, color, order',
     orderBy: [{ column: 'order', ascending: true }],
     staleTime: 5 * 60 * 1000
   }) as unknown as UseQueryResult<EtapaDoFunil[]>;
+  const stagesData = etapasQ.data ?? [];
+  const stagesLoading = etapasQ.isLoading;
 
   // Buscar contatos simples primeiro
-  const { data: contactsData = [], isLoading: contactsLoading } = useSupabaseQuery({
+  const contatosQ = useSupabaseQuery({
     table: 'contacts',
     select: 'id, name, email, phone, channel, username, lead_source_id, current_stage_id, created_at'
   }) as unknown as UseQueryResult<ContatoDoFunil[]>;
+  const contactsData = contatosQ.data ?? [];
+  const contactsLoading = contatosQ.isLoading;
 
   // Buscar lead_sources separadamente
-  const { data: leadSourcesData = [] } = useSupabaseQuery({
+  const origensQ = useSupabaseQuery({
     table: 'lead_sources',
     select: 'id, name'
   }) as unknown as UseQueryResult<OrigemDoFunil[]>;
+  const leadSourcesData = origensQ.data ?? [];
+  // Leitura de apoio que falhou: o cartão diz "—" (não sei), nunca
+  // "Desconhecido" nem "Nunca", que afirmam algo (lote E do checkup 2026-12).
+  const origensFalharam = falhouSemDado(origensQ);
 
   // Último contato por lead: só o INSTANTE da última mensagem, por contato, da
   // Loja inteira (loja_contact_last_message, migração 20260914000001). Antes
   // vinha das 100 mensagens mais recentes de `messages`, o que (a) deixava
   // "Nunca" em quem estava fora dessa janela e (b) passaria a esconder o
   // último contato de conversas que um atendente restrito não vê.
-  const { data: lastMessages = [] } = useLojaContactLastMessage();
+  const ultimasQ = useLojaContactLastMessage();
+  const lastMessages = ultimasQ.data ?? [];
+  const ultimasFalharam = falhouSemDado(ultimasQ);
   const linkIndex = useContactLinkIndex();
   const lastMessageByContact = new Map(lastMessages.map((r) => [r.contact_id, r.last_at]));
 
@@ -125,13 +138,15 @@ export const FunnelBoard = () => {
           : contact.name || 'Contato sem nome',
         email: contact.email || '',
         phone: contactIdentifier(identity),
-        source: leadSource?.name || 'Desconhecido',
+        source: leadSource?.name || (origensFalharam ? '—' : 'Desconhecido'),
         // Sem valor em R$ nem responsável: os dois eram fixos ("R$ 0" e "Não
         // atribuído") em todo cartão (achado 57 do checkup). O contato não tem
         // campo de valor, e o responsável mora na conversa, não no contato.
         lastContact: lastMessageAt
           ? new Date(lastMessageAt).toLocaleDateString('pt-BR')
-          : 'Nunca',
+          : ultimasFalharam
+            ? '—'
+            : 'Nunca',
       };
     }) || []
   }));
@@ -352,6 +367,27 @@ export const FunnelBoard = () => {
             </div>
           </div>
         ))}
+      </div>
+    );
+  }
+
+  // Leitura das etapas ou dos contatos falhou (checkup 2026-12, lote B): antes
+  // aparecia "funil vazio" com o botão de criar etapas, ou colunas sem nenhum
+  // lead. Dado que já estava na tela fica (estadoDaLista).
+  const falhouEtapas = estadoDaLista(etapasQ) === 'erro';
+  const falhouContatos = estadoDaLista(contatosQ) === 'erro';
+  if (falhouEtapas || falhouContatos) {
+    return (
+      <div className="rounded-lg border border-dashed border-border bg-card p-6">
+        <ErroAoCarregar
+          oQue="o funil"
+          erro={falhouEtapas ? etapasQ.error : contatosQ.error}
+          tentando={etapasQ.isFetching || contatosQ.isFetching}
+          onTentarDeNovo={() => {
+            if (falhouEtapas) void etapasQ.refetch();
+            if (falhouContatos) void contatosQ.refetch();
+          }}
+        />
       </div>
     );
   }

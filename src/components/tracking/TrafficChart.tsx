@@ -21,14 +21,13 @@ export const TrafficChart = ({ data, isLoading }: TrafficChartProps) => {
       .map((item) => ({
         date: rotuloDiaCurto(item.dia),
         leads: item.contatos || 0,
-        conversions: item.conversoes || 0,
         ads: item.conversas_anuncio || 0,
       })) || [];
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Contatos, conversões e conversas de anúncio por dia</CardTitle>
+        <CardTitle>Contatos e conversas de anúncio por dia</CardTitle>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -48,13 +47,6 @@ export const TrafficChart = ({ data, isLoading }: TrafficChartProps) => {
                 stroke="hsl(var(--primary))"
                 strokeWidth={2}
                 name="Contatos"
-              />
-              <Line
-                type="monotone"
-                dataKey="conversions"
-                stroke="hsl(var(--success))"
-                strokeWidth={2}
-                name="Conversões"
               />
               <Line
                 type="monotone"

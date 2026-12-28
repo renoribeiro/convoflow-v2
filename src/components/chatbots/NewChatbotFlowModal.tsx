@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -147,21 +149,24 @@ const NewChatbotFlowModal: React.FC<Props> = ({ open, onClose, initial, onSaved 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial?.id]);
 
-  const { data: allInstances = [] } = useSupabaseQuery({
+  // Lista de escolha que não carregou diz isso (lote E do checkup 2026-12).
+  const leituraNumeros = useSupabaseQuery({
     table: 'whatsapp_instances',
     queryKey: ['whatsapp_instances', 'active'],
     select: 'id, name, status, provider',
     filter: [{ column: 'is_active', operator: 'eq', value: true }],
   });
+  const allInstances = leituraNumeros.data ?? [];
   // O chatbot não roda no Instagram: a conta do Instagram fica fora do seletor.
   const instances = onlyWhatsApp(allInstances as unknown as { id: string; name: string; provider?: string | null }[]);
 
-  const { data: funnelStages = [] } = useSupabaseQuery({
+  const leituraEtapas = useSupabaseQuery({
     table: 'funnel_stages',
     queryKey: ['funnel_stages', 'list'],
     select: 'id, name',
     order: { column: 'order', ascending: true },
   });
+  const funnelStages = leituraEtapas.data ?? [];
 
   const setTrigger = (type: ChatbotTriggerType, patch: Partial<TriggerConfig>) => {
     setTriggerConfigs((prev) => ({ ...prev, [type]: { ...prev[type], ...patch } }));
@@ -338,6 +343,15 @@ const NewChatbotFlowModal: React.FC<Props> = ({ open, onClose, initial, onSaved 
                 ))}
               </SelectContent>
             </Select>
+            {falhouSemDado(leituraNumeros) && (
+              <ErroAoCarregar
+                cartao
+                oQue="a lista"
+                titulo="Não foi possível carregar os números desta Loja."
+                tentando={leituraNumeros.isFetching}
+                onTentarDeNovo={() => void leituraNumeros.refetch()}
+              />
+            )}
           </div>
 
           {/* Prioridade */}
@@ -424,6 +438,15 @@ const NewChatbotFlowModal: React.FC<Props> = ({ open, onClose, initial, onSaved 
                             ))}
                           </SelectContent>
                         </Select>
+                        {falhouSemDado(leituraEtapas) && (
+                          <ErroAoCarregar
+                            cartao
+                            oQue="a lista"
+                            titulo="Não foi possível carregar as etapas do funil."
+                            tentando={leituraEtapas.isFetching}
+                            onTentarDeNovo={() => void leituraEtapas.refetch()}
+                          />
+                        )}
                         {errors.trigger_funnel_stage && (
                           <p className="text-xs text-destructive">{errors.trigger_funnel_stage}</p>
                         )}

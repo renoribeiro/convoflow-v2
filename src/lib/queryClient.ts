@@ -176,9 +176,16 @@ function getCacheConfig(queryKey: unknown): typeof CACHE_TIMES.realtime {
 /**
  * Custom retry logic based on error type
  */
-function shouldRetry(failureCount: number, error: unknown): boolean {
+export function shouldRetry(failureCount: number, error: unknown): boolean {
     // Max 3 retries
     if (failureCount >= 3) return false;
+
+    // Recusa por permissão do banco (PostgREST devolve o código do PostgreSQL,
+    // sem status HTTP): a resposta seria a mesma, e a tela ficaria uns 7
+    // segundos carregando à toa (checkup 2026-12, painel do Superadmin).
+    if (error && typeof error === 'object' && (error as { code?: unknown }).code === '42501') {
+        return false;
+    }
 
     // Check if error is an HTTP error
     if (error && typeof error === 'object' && 'status' in error) {

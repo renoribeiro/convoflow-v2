@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { Smartphone, Wifi, WifiOff, Loader2, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,7 +10,7 @@ import { LojaWideHint } from '@/components/shared/LojaWideHint';
 
 export const WhatsAppStatus = () => {
   const navigate = useNavigate();
-  const { instances, isLoading, error } = useWhatsAppInstances();
+  const { instances, isLoading, falhou, tentarDeNovo, tentando } = useWhatsAppInstances();
   
   const handleManage = () => {
     navigate('/dashboard/whatsapp-numbers');
@@ -95,10 +96,13 @@ export const WhatsAppStatus = () => {
               </div>
             </div>
           ))
-        ) : error ? (
-          <div className="text-center py-4 text-muted-foreground">
-            Não foi possível carregar os números de WhatsApp. Recarregue a página.
-          </div>
+        ) : falhou ? (
+          <ErroAoCarregar
+            compacto
+            oQue="os números de WhatsApp"
+            tentando={tentando}
+            onTentarDeNovo={tentarDeNovo}
+          />
         ) : instances.length === 0 ? (
           <div className="text-center py-4 text-muted-foreground">
             Nenhum número de WhatsApp conectado

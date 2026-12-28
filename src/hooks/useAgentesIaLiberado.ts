@@ -18,7 +18,15 @@ import { AGENTES_IA_LIGADO } from '@/lib/agentesIa/chave';
 
 export const CHAVE_DA_LIBERACAO = 'agentes-ia-liberado';
 
-export function useAgentesIaLiberado(tenantId: string | null | undefined): { liberado: boolean; carregando: boolean } {
+export interface LiberacaoDosAgentes {
+  liberado: boolean;
+  carregando: boolean;
+  falhou?: boolean;
+  tentarDeNovo?: () => void;
+  tentando?: boolean;
+}
+
+export function useAgentesIaLiberado(tenantId: string | null | undefined): LiberacaoDosAgentes {
   const papel = useRole();
   const ehSuperadmin = papel === 'superadmin';
   const consultar = AGENTES_IA_LIGADO && papel !== null && !ehSuperadmin && !!tenantId;
@@ -38,5 +46,12 @@ export function useAgentesIaLiberado(tenantId: string | null | undefined): { lib
   if (!AGENTES_IA_LIGADO) return { liberado: false, carregando: false };
   if (ehSuperadmin) return { liberado: true, carregando: false };
   if (!consultar) return { liberado: false, carregando: papel === null };
-  return { liberado: q.data === true, carregando: q.isLoading };
+  // Leitura que falhou não vira "Ainda não disponível nesta Loja" (lote E do checkup).
+  return {
+    liberado: q.data === true,
+    carregando: q.isLoading,
+    falhou: q.isError && q.data === undefined,
+    tentarDeNovo: () => void q.refetch(),
+    tentando: q.isError && q.isFetching,
+  };
 }

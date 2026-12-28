@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { estadoDaLista } from '@/lib/query/estadoDaLista';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DicaDoCampo } from '@/components/shared/DicaDoCampo';
 import { CLASSES_DE_SITUACAO } from '@/components/shared/StatusBadge';
@@ -51,8 +53,24 @@ function frase(err: unknown): string {
 export const IntegrationSettings = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { lojas, escolhe, lojaAberta, carregando: lojasCarregando } = useLojasDosAvisos();
-  const { data: avisos = [], isLoading: avisosCarregando } = useAvisos(lojas);
+  const {
+    lojas,
+    escolhe,
+    lojaAberta,
+    carregando: lojasCarregando,
+    falhou: lojasFalharam,
+    erro: erroDasLojas,
+    relendo: relendoLojas,
+    recarregar: recarregarLojas,
+  } = useLojasDosAvisos();
+  const avisosQ = useAvisos(lojas);
+  const avisos = avisosQ.data ?? [];
+  const avisosCarregando = avisosQ.isLoading;
+  // Leitura falhou (checkup 2026-12, lote B): antes saía "A Conta ainda não
+  // tem Loja" ou "Nenhum aviso cadastrado ainda", e a pessoa cadastrava de
+  // novo um aviso que já existia. Sem a leitura, nem formulário nem lista.
+  const avisosFalharam = estadoDaLista(avisosQ) === 'erro';
+  const leituraFalhou = lojasFalharam || avisosFalharam;
   const { criar, salvar, remover, testar } = useMexerNosAvisos();
 
   const [form, setForm] = useState<FormDoAviso>(FORM_VAZIO);
@@ -138,7 +156,7 @@ export const IntegrationSettings = () => {
   };
 
   const salvando = criar.isPending || salvar.isPending;
-  const semLoja = escolhe && !lojasCarregando && lojas.length === 0;
+  const semLoja = escolhe && !lojasCarregando && !lojasFalharam && lojas.length === 0;
 
   return (
     <Card>
@@ -156,7 +174,15 @@ export const IntegrationSettings = () => {
             outro sistema e escolhe quais acontecimentos ele recebe.
           </div>
 
-          {semLoja ? (
+          {leituraFalhou ? (
+            <ErroAoCarregar
+              compacto
+              oQue={lojasFalharam ? 'as Lojas da Conta' : 'os avisos cadastrados'}
+              erro={lojasFalharam ? erroDasLojas : avisosQ.error}
+              tentando={lojasFalharam ? relendoLojas : avisosQ.isFetching}
+              onTentarDeNovo={() => void (lojasFalharam ? recarregarLojas() : avisosQ.refetch())}
+            />
+          ) : semLoja ? (
             <EmptyState
               compacto
               icon={<Store />}
@@ -289,6 +315,7 @@ export const IntegrationSettings = () => {
             </Card>
           )}
 
+          {!leituraFalhou && (
           <div>
             <h3 className="text-lg font-semibold mb-3">Avisos cadastrados</h3>
             {avisosCarregando || lojasCarregando ? (
@@ -390,6 +417,7 @@ export const IntegrationSettings = () => {
               </div>
             )}
           </div>
+          )}
 
           <div className="bg-muted/50 p-4 rounded-lg space-y-2">
             <h4 className="font-medium">Como o aviso chega</h4>

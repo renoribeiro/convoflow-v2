@@ -10,6 +10,8 @@
  * Gerente e Gestor criam e mudam; o Atendente só vê. Quem garante é o banco.
  * Runbook: docs/RUNBOOK_agentes_ia.md.
  */
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, type ReactNode } from 'react';
 import { BrainCircuit, Plus, Store } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -59,6 +61,14 @@ const AgentesIa = () => {
     );
   } else if (liberacao.carregando) {
     corpo = <Skeleton className="h-40 w-full rounded-md" />;
+  } else if (liberacao.falhou) {
+    corpo = (
+      <ErroAoCarregar
+        oQue="os Agentes de IA desta Loja"
+        tentando={liberacao.tentando}
+        onTentarDeNovo={() => liberacao.tentarDeNovo?.()}
+      />
+    );
   } else if (!liberadaNaLoja) {
     corpo = (
       <EmptyState
@@ -87,6 +97,16 @@ const AgentesIa = () => {
         ))}
       </div>
     );
+  } else if (falhouSemDado(agentes)) {
+    // Nunca "Nenhum Agente de IA ainda" com o botão de criar quando a leitura falhou (lote E do checkup).
+    corpo = (
+      <ErroAoCarregar
+        oQue="os Agentes de IA desta Loja"
+        erro={agentes.error}
+        tentando={agentes.isFetching}
+        onTentarDeNovo={() => void agentes.refetch()}
+      />
+    );
   } else if (lista.length === 0) {
     corpo = (
       <EmptyState
@@ -104,7 +124,7 @@ const AgentesIa = () => {
     corpo = (
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="lista-de-agentes">
         {lista.map((a) => (
-          <CartaoDoAgente key={a.id} agente={a} numeros={numeros.data ?? []} podeEditar={podeEditar} onAbrir={() => setAberto(a.id)} />
+          <CartaoDoAgente key={a.id} agente={a} numeros={numeros.data ?? []} numerosFalharam={falhouSemDado(numeros)} podeEditar={podeEditar} onAbrir={() => setAberto(a.id)} />
         ))}
       </div>
     );

@@ -11,6 +11,8 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { FeatureHelp } from '@/components/shared/FeatureHelp';
 import { DicaDoCampo } from '@/components/shared/DicaDoCampo';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useTenant, useCan } from '@/contexts/TenantContext';
 import { supabase } from '@/integrations/supabase/client';
 import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
@@ -130,7 +132,7 @@ function CartaoNomeDoLead({ fluxos }: Props) {
   }, [salvo.nome.ligado, salvo.nome.variavel]);
 
   const duplicadas = useMemo(() => automacoesQueTrocamONome(fluxos), [fluxos]);
-  const { data: sugestoes = [] } = useQuery({
+  const leituraSugestoes = useQuery({
     queryKey: ['chatbot-question-variables', tenant?.id],
     enabled: !!tenant?.id && podeMudar && !ehConta,
     queryFn: async () => {
@@ -139,11 +141,13 @@ function CartaoNomeDoLead({ fluxos }: Props) {
         .select('data')
         .eq('tenant_id', tenant!.id)
         .eq('node_type', 'ask_question');
-      if (error) return [];
+      // Erro sobe: sugestão que não carregou é dita na tela (lote E do checkup).
+      if (error) throw error;
       return variaveisDasPerguntas(data as Array<{ data?: unknown }>);
     },
   });
 
+  const sugestoes = leituraSugestoes.data ?? [];
   const cartao = { ligado, variavel };
   const erro = erroDoNome(cartao);
   const mudou = ligado !== salvo.nome.ligado || variavel.trim() !== salvo.nome.variavel;
@@ -231,6 +235,15 @@ function CartaoNomeDoLead({ fluxos }: Props) {
               <option key={v} value={v} />
             ))}
           </datalist>
+          {falhouSemDado(leituraSugestoes) && (
+            <ErroAoCarregar
+              cartao
+              oQue="as sugestões"
+              titulo="Não foi possível carregar as variáveis dos seus chatbots. Você pode escrever o nome assim mesmo."
+              tentando={leituraSugestoes.isFetching}
+              onTentarDeNovo={() => void leituraSugestoes.refetch()}
+            />
+          )}
           {erro && <p className="text-sm text-destructive">{erro}</p>}
         </div>
 

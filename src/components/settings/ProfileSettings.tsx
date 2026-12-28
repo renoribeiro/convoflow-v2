@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -27,13 +29,14 @@ export function ProfileSettings() {
   const [avatarUrl, setAvatarUrl] = useState('');
 
   // Buscar dados do perfil (um único registro) somente quando houver usuário
-  const { data: profile, isLoading, refetch } = useSupabaseQuerySingle({
+  const leituraPerfil = useSupabaseQuerySingle({
     table: 'profiles',
     select: '*',
     filters: [{ column: 'user_id', operator: 'eq', value: user?.id }],
     enabled: !!user?.id,
     // select '*': a linha inteira de profiles, conferida com o banco.
   }) as unknown as UseQueryResult<Tables<'profiles'>>;
+  const { data: profile, isLoading, refetch } = leituraPerfil;
 
   // Mutação para atualizar perfil
   const updateProfileMutation = useSupabaseMutation({
@@ -124,6 +127,30 @@ export function ProfileSettings() {
           <CardTitle>Perfil</CardTitle>
           <CardDescription>Carregando informações do perfil...</CardDescription>
         </CardHeader>
+      </Card>
+    );
+  }
+
+  // Perfil que não carregou: sem formulário vazio e sem "Salvar Alterações",
+  // que gravaria nome e telefone em branco por cima (lote E do checkup 2026-12).
+  if (falhouSemDado(leituraPerfil)) {
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-1.5">
+            <CardTitle>Perfil</CardTitle>
+            <FeatureHelp helpKey="page:settings-profile" />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <ErroAoCarregar
+            compacto
+            oQue="seu perfil"
+            erro={leituraPerfil.error}
+            tentando={leituraPerfil.isFetching}
+            onTentarDeNovo={() => void refetch()}
+          />
+        </CardContent>
       </Card>
     );
   }

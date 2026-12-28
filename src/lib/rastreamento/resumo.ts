@@ -204,10 +204,6 @@ export function variacao(atual: number, anterior: number): number | null {
   return ((atual - anterior) / anterior) * 100;
 }
 
-export function taxaDeConversao(t: Pick<Totais, 'contatos' | 'conversoes'>): number {
-  return t.contatos > 0 ? (t.conversoes / t.contatos) * 100 : 0;
-}
-
 /** Nome da Loja para a linha da tabela (em "Todas as Lojas"). A Conta aparece como tal. */
 export function nomeDaLoja(lojas: LojaDoResumo[], tenantId: string): string {
   const l = lojas.find((x) => x.id === tenantId);

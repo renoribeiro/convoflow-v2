@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -309,6 +310,15 @@ export const CampaignWizard = ({
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [contactCount, setContactCount] = useState(0);
   const [loadingContacts, setLoadingContacts] = useState(false);
+  // Leitura que falhou nunca vira "nenhum número", "nenhuma etiqueta",
+  // "nenhum contato" ou "0 contatos" (lote E do checkup 2026-12).
+  const [refFalhou, setRefFalhou] = useState(false);
+  const [refTentando, setRefTentando] = useState(false);
+  const [refTentativa, setRefTentativa] = useState(0);
+  const [contatosFalharam, setContatosFalharam] = useState(false);
+  const [contatosTentativa, setContatosTentativa] = useState(0);
+  const [contagemFalhou, setContagemFalhou] = useState(false);
+  const [contagemTentativa, setContagemTentativa] = useState(0);
 
   const selectedInstance = instances.find((i) => i.id === state.whatsapp_instance_id) ?? null;
   const isOfficialProvider = selectedInstance?.provider === 'official';
@@ -324,7 +334,8 @@ export const CampaignWizard = ({
   useEffect(() => {
     if (!tenantId) return;
     void (async () => {
-      const [{ data: inst }, { data: tgs }, { data: stgs }] = await Promise.all([
+      setRefTentando(true);
+      const [{ data: inst, error: e1 }, { data: tgs, error: e2 }, { data: stgs, error: e3 }] = await Promise.all([
         supabase
           .from('whatsapp_instances')
           .select('id, name, status, provider')
@@ -345,8 +356,12 @@ export const CampaignWizard = ({
       setInstances(onlyWhatsApp(inst ?? []).map((i) => ({ ...i, status: i.status ?? '', provider: i.provider ?? null })));
       setTags((tgs ?? []).map((t) => ({ ...t, color: t.color ?? '' })));
       setStages((stgs ?? []).map((s) => ({ ...s, color: s.color ?? '' })));
+      const falhou = !!(e1 || e2 || e3);
+      if (falhou) logger.warn('Assistente de campanha: listas não carregaram', { code: (e1 ?? e2 ?? e3)?.code });
+      setRefFalhou(falhou);
+      setRefTentando(false);
     })();
-  }, [tenantId]);
+  }, [tenantId, refTentativa]);
 
   // ── Load contacts (contact_list audience) ──
   useEffect(() => {
@@ -357,16 +372,18 @@ export const CampaignWizard = ({
       // tem telefone (decisão do dono, 2026-09-25: nem é oferecido aqui). A rede
       // de segurança continua no servidor — schedule_campaign_messages só
       // agenda quem tem phone, e process-campaign-dispatch falha sem telefone.
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('contacts')
         .select('id, name, phone, current_stage_id')
         .eq('tenant_id', tenantId)
         .eq('channel', 'whatsapp')
         .order('name');
-      setContacts(data ?? []);
+      if (error) logger.warn('Assistente de campanha: contatos não carregaram', { code: error.code });
+      setContatosFalharam(!!error);
+      if (!error) setContacts(data ?? []);
       setLoadingContacts(false);
     })();
-  }, [state.audience_type, tenantId]);
+  }, [state.audience_type, tenantId, contatosTentativa]);
 
   // ── Tag audience contact count ─────────────
   useEffect(() => {
@@ -378,15 +395,20 @@ export const CampaignWizard = ({
       }
       // A contagem é de quem a campanha alcança: contato do Instagram com a
       // mesma etiqueta não entra (o servidor também não o agenda).
-      const { data: ctRows } = await supabase
+      const { data: ctRows, error } = await supabase
         .from('contact_tags')
         .select('contact_id, contacts!inner(channel)')
         .in('tag_id', state.selectedTagIds)
         .eq('contacts.channel', 'whatsapp');
+      setContagemFalhou(!!error);
+      if (error) {
+        logger.warn('Assistente de campanha: contagem por etiqueta falhou', { code: error.code });
+        return;
+      }
       const ids = [...new Set((ctRows ?? []).map((r: { contact_id: string }) => r.contact_id))];
       setContactCount(ids.length);
     })();
-  }, [state.selectedTagIds, state.audience_type, tenantId]);
+  }, [state.selectedTagIds, state.audience_type, tenantId, contagemTentativa]);
 
   // ── Helpers ────────────────────────────────
 
@@ -706,7 +728,15 @@ export const CampaignWizard = ({
             )}
           </SelectContent>
         </Select>
-        {instances.length === 0 && (
+        {refFalhou ? (
+          <ErroAoCarregar
+            cartao
+            oQue="as listas"
+            titulo="Não foi possível carregar os números, as etiquetas e as etapas desta Loja."
+            tentando={refTentando}
+            onTentarDeNovo={() => setRefTentativa((n) => n + 1)}
+          />
+        ) : instances.length === 0 && (
           <p className="text-xs text-muted-foreground">Nenhum número de WhatsApp conectado. Conecte um em Números de WhatsApp.</p>
         )}
       </div>
@@ -1082,7 +1112,15 @@ export const CampaignWizard = ({
                   </button>
                 );
               })}
-              {tags.length === 0 && (
+              {refFalhou ? (
+                <ErroAoCarregar
+            cartao
+            oQue="as listas"
+            titulo="Não foi possível carregar os números, as etiquetas e as etapas desta Loja."
+            tentando={refTentando}
+            onTentarDeNovo={() => setRefTentativa((n) => n + 1)}
+          />
+              ) : tags.length === 0 && (
                 <p className="text-sm text-muted-foreground">Nenhuma etiqueta cadastrada.</p>
               )}
             </div>
@@ -1091,7 +1129,16 @@ export const CampaignWizard = ({
             <Alert>
               <Users className="h-4 w-4" />
               <AlertDescription>
-                <strong>{contactCount}</strong> contatos encontrados para as etiquetas selecionadas.
+                {contagemFalhou ? (
+                  <ErroAoCarregar
+                    cartao
+                    oQue="a contagem"
+                    titulo="Não foi possível contar os contatos dessas etiquetas."
+                    onTentarDeNovo={() => setContagemTentativa((n) => n + 1)}
+                  />
+                ) : (
+                  <><strong>{contactCount}</strong> contatos encontrados para as etiquetas selecionadas.</>
+                )}
               </AlertDescription>
             </Alert>
           )}
@@ -1117,6 +1164,9 @@ export const CampaignWizard = ({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos os estágios</SelectItem>
+                {refFalhou && (
+                  <SelectItem value="__erro__" disabled>Não foi possível carregar as etapas.</SelectItem>
+                )}
                 {stages.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
@@ -1150,6 +1200,12 @@ export const CampaignWizard = ({
           </div>
           {loadingContacts ? (
             <p className="text-sm text-muted-foreground">Carregando contatos...</p>
+          ) : contatosFalharam ? (
+            <ErroAoCarregar
+              compacto
+              oQue="os contatos"
+              onTentarDeNovo={() => setContatosTentativa((n) => n + 1)}
+            />
           ) : (
             <div className="max-h-64 overflow-y-auto border rounded-md divide-y">
               {filteredContacts.map((c) => {
@@ -1360,7 +1416,7 @@ export const CampaignWizard = ({
       state.audience_type === 'csv_import'
         ? `Planilha: ${state.csvRows.length} contatos`
         : state.audience_type === 'tags'
-        ? `Etiquetas: ${contactCount} contatos`
+        ? contagemFalhou ? 'Etiquetas: a contagem não carregou' : `Etiquetas: ${contactCount} contatos`
         : `Lista: ${state.selectedContactIds.length} contatos`;
 
     return (

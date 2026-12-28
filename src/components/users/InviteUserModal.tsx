@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useEffect, useState } from 'react';
 import {
   Dialog,
@@ -68,7 +69,8 @@ export function InviteUserModal({
 }: InviteUserModalProps) {
   const callerRole = useRole();
   const { tenant } = useTenant();
-  const { stores, isLoading: lojasCarregando } = useMyStores();
+  const lojas = useMyStores();
+  const { stores, isLoading: lojasCarregando } = lojas;
   const allowed = allowedRolesFor(callerRole);
   const invite = useInviteUser();
 
@@ -153,7 +155,9 @@ export function InviteUserModal({
     onOpenChange(false);
   };
 
-  const semLojas = callerRole === 'gerente' && !lojasCarregando && stores.length === 0;
+  // Lojas que não carregaram não viram "você ainda não tem nenhuma Loja" (lote E do checkup).
+  const lojasFalharam = callerRole === 'gerente' && lojas.falhou;
+  const semLojas = callerRole === 'gerente' && !lojasCarregando && !lojasFalharam && stores.length === 0;
 
   /** O que ainda falta, na ordem da tela: o botão cinza diz o porquê. */
   const faltando = [
@@ -275,7 +279,15 @@ export function InviteUserModal({
                   texto="Cada Loja tem 1 Gestor e 2 vagas de Atendente. Gestor suspenso ou com convite pendente ainda ocupa o lugar: exclua ou cancele o convite antes de trocar."
                 />
               </div>
-              {semLojas ? (
+              {lojasFalharam ? (
+                <ErroAoCarregar
+                  cartao
+                  oQue="as Lojas"
+                  titulo="Não foi possível carregar as Lojas da Conta."
+                  tentando={lojas.relendo}
+                  onTentarDeNovo={() => void lojas.refetch()}
+                />
+              ) : semLojas ? (
                 <Alert className="mt-1">
                   <AlertDescription>
                     Você ainda não tem nenhuma Loja. Crie uma em "Nova Loja" antes de

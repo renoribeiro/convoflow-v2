@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, useEffect, useRef } from 'react';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -22,7 +24,7 @@ import { cn } from '@/lib/utils';
 import { AutomationAnalytics } from './AutomationAnalytics';
 import { StepCard } from './StepCard';
 import { FlowConnector } from './FlowConnector';
-import { StepConfigPanel } from './StepConfigPanel';
+import { StepConfigPanel, type FonteDeOpcoes, type LeituraQueFalhou } from './StepConfigPanel';
 import { BuilderHeader } from './BuilderHeader';
 import { EmptyBuilder } from './EmptyBuilder';
 import { logger } from '@/lib/logger';
@@ -136,27 +138,31 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
   const [showHistory, setShowHistory] = useState(false);
 
   const { toast } = useToast();
-  const { customVariables } = useTenantVariables();
+  const variaveis = useTenantVariables();
+  const { customVariables } = variaveis;
   const { byFlow } = useAutomationStats();
 
-  const { data: existingFlowData } = useSupabaseQuery({
+  const leituraDoFluxo = useSupabaseQuery({
     table: 'automation_flows',
     queryKey: ['automation-flow', flowId],
     select: '*',
     filters: flowId ? [{ column: 'id', operator: 'eq', value: flowId }] : [],
     enabled: !!flowId,
   });
+  const existingFlowData = leituraDoFluxo.data;
 
   // Mesma fonte do popover do compositor e da aba de Configurações: uma resposta
   // criada em qualquer um dos três aparece aqui sem recarregar a página.
-  const { quickReplies } = useQuickReplies();
+  const respostas = useQuickReplies();
+  const { quickReplies } = respostas;
 
-  const { data: funnelStages = [] } = useSupabaseQuery({
+  const leituraEtapas = useSupabaseQuery({
     table: 'funnel_stages',
     queryKey: ['funnel-stages'],
     select: 'id, name, color',
     // Select de texto livre: a linha vem de Tables<>, conferida com o banco.
   }) as unknown as UseQueryResult<Pick<Tables<'funnel_stages'>, 'id' | 'name' | 'color'>[]>;
+  const funnelStages = leituraEtapas.data ?? [];
 
   const saveFlowMutation = useSupabaseMutation({
     table: 'automation_flows',
@@ -281,6 +287,13 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
   // ---- dados derivados ----
   const triggerEntry = getCatalogEntry(flow.trigger_type);
   const ctx = { funnelStages, quickReplies };
+  // Listas de escolha que não carregaram: o campo diz isso (lote E do checkup).
+  const listasQueFalharam: Partial<Record<FonteDeOpcoes, LeituraQueFalhou>> = {};
+  if (falhouSemDado(leituraEtapas)) {
+    listasQueFalharam.funnelStages = { tentarDeNovo: () => void leituraEtapas.refetch(), tentando: leituraEtapas.isFetching };
+  }
+  if (respostas.falhou) listasQueFalharam.quickReplies = { tentarDeNovo: respostas.tentarDeNovo, tentando: respostas.tentando };
+  if (variaveis.falhou) listasQueFalharam.variaveis = { tentarDeNovo: variaveis.tentarDeNovo, tentando: variaveis.tentando };
   const stat = flowId ? byFlow.get(flowId) : undefined;
 
   // painel: gatilho ou etapa selecionada
@@ -316,6 +329,7 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
               quickReplies={quickReplies}
               customVariables={customVariables}
               attemptedSave={attemptedSave}
+              listasQueFalharam={listasQueFalharam}
             />
           </div>
         </div>
@@ -332,6 +346,7 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
           quickReplies={quickReplies}
           customVariables={customVariables}
           attemptedSave={attemptedSave}
+          listasQueFalharam={listasQueFalharam}
         />
       );
     }
@@ -342,6 +357,31 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
       </div>
     );
   };
+
+  // Editando: enquanto a automação não chega, nada de desenho vazio com
+  // Salvar; se a leitura falhou, só o aviso e Voltar. Salvar por cima de um
+  // desenho vazio apagaria os passos que existem (lote E do checkup 2026-12).
+  if (flowId && existingFlowData === undefined) {
+    return (
+      <div className="flex h-[calc(100vh-7rem)] flex-col gap-3">
+        <div className="flex justify-end">
+          <Button variant="outline" size="sm" onClick={onClose}>Voltar</Button>
+        </div>
+        <div className="flex flex-1 items-start justify-center rounded-xl border">
+          {leituraDoFluxo.isError ? (
+            <ErroAoCarregar
+              oQue="esta automação"
+              erro={leituraDoFluxo.error}
+              tentando={leituraDoFluxo.isFetching}
+              onTentarDeNovo={() => void leituraDoFluxo.refetch()}
+            />
+          ) : (
+            <p className="py-16 text-sm text-muted-foreground">Carregando a automação…</p>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-[calc(100vh-7rem)] flex-col gap-3">

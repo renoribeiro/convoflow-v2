@@ -1,6 +1,7 @@
 import { useSupabaseQuery, useSupabaseCount } from './useSupabaseQuery';
 import { useTenant } from '@/contexts/TenantContext';
 import type { UsePeriodFilterResult } from './usePeriodFilter';
+import { erroDasLeituras } from '@/lib/query/estadoDaLista';
 
 /**
  * Resumo de automações para o Dashboard: total de fluxos ativos + execuções no
@@ -22,6 +23,10 @@ export interface AutomationsSummary {
   /** Taxa de sucesso = completed / (completed + failed) * 100. */
   successRate: number;
   isLoading: boolean;
+  /** Alguma leitura falhou sem dado anterior: o bloco mostra o erro, nunca 0 (lote D do checkup). */
+  falhou: boolean;
+  tentarDeNovo: () => void;
+  tentando: boolean;
 }
 
 type ExecRow = { status: string | null };
@@ -31,13 +36,13 @@ export function useAutomationsSummary(period: UsePeriodFilterResult): Automation
   const enabled = !!tenant?.id;
   const { startISO, endISO } = period;
 
-  const { data: activeFlows = 0, isLoading: flowsLoading } = useSupabaseCount(
+  const flowsQ = useSupabaseCount(
     'automation_flows',
     [{ column: 'active', operator: 'eq', value: true }],
     { silent: true, enabled },
   );
 
-  const { data: execData = [], isLoading: execLoading } = useSupabaseQuery({
+  const execQ = useSupabaseQuery({
     table: 'automation_executions',
     queryKey: ['dashboard-charts', 'automation-execs', startISO, endISO],
     select: 'status',
@@ -50,7 +55,8 @@ export function useAutomationsSummary(period: UsePeriodFilterResult): Automation
     silent: true,
   });
 
-  const execs = execData as unknown as ExecRow[];
+  const activeFlows = flowsQ.data ?? 0;
+  const execs = (execQ.data ?? []) as unknown as ExecRow[];
   const byStatus = { completed: 0, failed: 0, running: 0, other: 0 };
   for (const e of execs) {
     switch (e.status) {
@@ -77,6 +83,7 @@ export function useAutomationsSummary(period: UsePeriodFilterResult): Automation
     totalExecutions: execs.length,
     byStatus,
     successRate,
-    isLoading: flowsLoading || execLoading,
+    isLoading: flowsQ.isLoading || execQ.isLoading,
+    ...erroDasLeituras([flowsQ, execQ]),
   };
 }

@@ -16,7 +16,7 @@ export interface WhatsAppInstance {
 export const useWhatsAppInstances = () => {
   const { tenant } = useTenant();
 
-  const { data: instances = [], isLoading, error } = useQuery({
+  const query = useQuery({
     queryKey: ['whatsapp-instances-summary', tenant?.id],
     queryFn: async () => {
       if (!tenant?.id) return [];
@@ -87,9 +87,14 @@ export const useWhatsAppInstances = () => {
     refetchInterval: 1000 * 30, // Refresh every 30s
   });
 
+  const instances = query.data ?? [];
   return {
     instances,
-    isLoading,
-    error
+    isLoading: query.isLoading,
+    error: query.error,
+    /** Falhou sem lista anterior. Releitura de 30 s que falha não apaga a lista (lote D do checkup). */
+    falhou: query.isError && query.data === undefined,
+    tentarDeNovo: () => void query.refetch(),
+    tentando: query.isFetching,
   };
 };

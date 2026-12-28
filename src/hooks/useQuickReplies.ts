@@ -19,6 +19,7 @@
  * carimbada pelo gatilho `stamp_quick_reply_authorship` no banco. Não mande
  * esses campos daqui: o gatilho sobrescreve, de propósito.
  */
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useCallback, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -65,16 +66,19 @@ export function useQuickReplies() {
   const { tenant } = useTenant();
   const queryClient = useQueryClient();
 
-  const {
-    data = [],
-    isLoading,
-    error,
-  } = useSupabaseQuery({
+  const leitura = useSupabaseQuery({
     table: 'quick_replies',
     queryKey: [QUERY_KEYS.QUICK_REPLIES],
     select: SELECT,
     order: { column: 'name', ascending: true },
   });
+  const { data = [], isLoading, error } = leitura;
+  // A lista não carregou e não há leitura boa anterior: a tela diz isso, nunca
+  // "nenhuma resposta rápida" (lote E do checkup 2026-12).
+  const falhou = falhouSemDado(leitura);
+  const tentando = leitura.isError && leitura.isFetching;
+  const refetch = leitura.refetch;
+  const tentarDeNovo = useCallback(() => void refetch(), [refetch]);
 
   // Via `unknown` porque `useSupabaseQuery` recebe o nome da tabela como string
   // solta: o PostgREST não consegue inferir a linha e devolve o tipo largo de
@@ -155,11 +159,14 @@ export function useQuickReplies() {
       quickReplies,
       isLoading,
       error,
+      falhou,
+      tentarDeNovo,
+      tentando,
       criar,
       atualizar,
       remover,
       invalidar,
     }),
-    [quickReplies, isLoading, error, criar, atualizar, remover, invalidar],
+    [quickReplies, isLoading, error, falhou, tentarDeNovo, tentando, criar, atualizar, remover, invalidar],
   );
 }

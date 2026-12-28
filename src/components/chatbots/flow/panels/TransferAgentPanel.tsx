@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import React, { useState, useEffect, useMemo } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Label } from '@/components/ui/label';
@@ -67,7 +69,7 @@ const TransferAgentPanel: React.FC<Props> = ({ data, onChange }) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const { tenant } = useTenant();
 
-  const { data: eligible = [], isLoading: eligibleLoading } = useSupabaseQuery({
+  const leituraTime = useSupabaseQuery({
     table: 'profiles',
     queryKey: ['profiles', 'transfer-agent-eligible', tenant?.id],
     select: 'user_id, first_name, last_name, role',
@@ -79,6 +81,10 @@ const TransferAgentPanel: React.FC<Props> = ({ data, onChange }) => {
     order: { column: 'first_name', ascending: true },
     enabled: !!tenant?.id,
   });
+  const { data: eligible = [], isLoading: eligibleLoading } = leituraTime;
+  // Time que não carregou: a lista diz isso, e a pessoa guardada não vira
+  // "não pode mais receber conversas" por engano (lote E do checkup).
+  const timeFalhou = falhouSemDado(leituraTime);
   const profiles = eligible as unknown as EligibleProfile[];
 
   const storedId = data.assign_to === 'specific_user' ? data.user_id ?? null : null;
@@ -88,9 +94,9 @@ const TransferAgentPanel: React.FC<Props> = ({ data, onChange }) => {
   );
   // Só vale a pena procurar a pessoa guardada quando ela NÃO está na lista —
   // e só depois de a lista chegar, para o aviso não piscar no primeiro render.
-  const lookupStored = !!storedId && !eligibleLoading && !storedIsEligible;
+  const lookupStored = !!storedId && !eligibleLoading && !timeFalhou && !storedIsEligible;
 
-  const { data: storedRows = [] } = useSupabaseQuery({
+  const leituraGuardada = useSupabaseQuery({
     table: 'profiles',
     queryKey: ['profiles', 'transfer-agent-stored', storedId],
     select: 'user_id, first_name, last_name, role, status, tenant_id',
@@ -98,6 +104,9 @@ const TransferAgentPanel: React.FC<Props> = ({ data, onChange }) => {
     enabled: lookupStored,
     silent: true,
   });
+  // Se esta leitura falhar, o aviso continua (a pessoa não está na lista do
+  // time, que carregou), só sem o motivo: "Pessoa não encontrada".
+  const storedRows = leituraGuardada.data ?? [];
   const stored = (storedRows as unknown as StoredProfile[]).find((p) => p.tenant_id === tenant?.id)
     ?? (storedRows as unknown as StoredProfile[])[0];
   const storedUnavailable = lookupStored;
@@ -176,7 +185,12 @@ const TransferAgentPanel: React.FC<Props> = ({ data, onChange }) => {
                   {p.role && p.role !== 'atendente' ? ` (${ROLE_LABELS[p.role]})` : ''}
                 </SelectItem>
               ))}
-              {!eligibleLoading && profiles.length === 0 && (
+              {timeFalhou && (
+                <SelectItem value="__erro__" disabled>
+                  Não foi possível carregar o time desta Loja.
+                </SelectItem>
+              )}
+              {!eligibleLoading && !timeFalhou && profiles.length === 0 && (
                 <SelectItem value="__none__" disabled>
                   Nenhuma pessoa ativa nesta Loja
                 </SelectItem>
@@ -184,6 +198,15 @@ const TransferAgentPanel: React.FC<Props> = ({ data, onChange }) => {
             </SelectContent>
           </Select>
           {errors.user_id && <p className="text-xs text-destructive">{errors.user_id}</p>}
+          {timeFalhou && (
+            <ErroAoCarregar
+              cartao
+              oQue="o time"
+              titulo="Não foi possível carregar o time desta Loja."
+              tentando={leituraTime.isFetching}
+              onTentarDeNovo={() => void leituraTime.refetch()}
+            />
+          )}
           {storedUnavailable && (
             <p className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />

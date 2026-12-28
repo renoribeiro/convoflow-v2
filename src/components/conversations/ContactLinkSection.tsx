@@ -1,3 +1,4 @@
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link2, MessageCircle, Unlink } from 'lucide-react';
@@ -50,6 +51,9 @@ export function ContactLinkSection({ contact, link, onOpenConversation }: Contac
         // RLS normal: só volta se a pessoa enxerga a conversa.
         supabase.from('conversations').select('id').eq('contact_id', otherId as string).maybeSingle(),
       ]);
+      // Erro sobe: não vira "sem conversa" nem o nome do canal no lugar da pessoa (lote E do checkup).
+      if (contactRes.error) throw contactRes.error;
+      if (convRes.error) throw convRes.error;
       return {
         contact: contactRes.data as { id: string; channel: string | null; name: string | null; phone: string | null; username: string | null } | null,
         conversationId: (convRes.data as { id: string } | null)?.id ?? null,
@@ -60,8 +64,9 @@ export function ContactLinkSection({ contact, link, onOpenConversation }: Contac
   const conversationId = counterpart.data?.conversationId ?? null;
   const { data: hiddenExists } = useContactHasConversation(
     otherId,
-    !!otherId && !counterpart.isLoading && !conversationId,
+    !!otherId && !counterpart.isLoading && !counterpart.isError && !conversationId,
   );
+  const outroFalhou = falhouSemDado(counterpart);
 
   if (!link) {
     // Loja só de WhatsApp: não há com quem vincular, e o botão seria ruído.
@@ -98,6 +103,14 @@ export function ContactLinkSection({ contact, link, onOpenConversation }: Contac
           <span className="sr-only">{CHANNEL_LABEL[other]}: </span>
           {counterpart.isLoading ? (
             <Skeleton className="h-3 w-24" />
+          ) : outroFalhou ? (
+            <button
+              type="button"
+              className="truncate text-left text-destructive underline-offset-2 hover:underline"
+              onClick={() => void counterpart.refetch()}
+            >
+              Não carregou. Tentar de novo
+            </button>
           ) : (
             <span className="truncate text-foreground">
               {otherContact ? contactIdentifier(otherContact) : CHANNEL_LABEL[other]}
@@ -114,7 +127,7 @@ export function ContactLinkSection({ contact, link, onOpenConversation }: Contac
                 <MessageCircle className="mr-1 h-3 w-3" />
                 Abrir conversa
               </Button>
-            ) : !counterpart.isLoading && !conversationId ? (
+            ) : !counterpart.isLoading && !outroFalhou && !conversationId ? (
               <span className="text-muted-foreground">{hiddenExists ? 'conversa de outra pessoa' : 'sem conversa'}</span>
             ) : null}
           </span>

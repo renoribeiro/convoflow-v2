@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, FileText, Loader2 } from 'lucide-react';
@@ -147,7 +149,12 @@ export function NotaFiscalConfig() {
         {config.isLoading ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
         ) : config.error || !dados ? (
-          <p className="text-sm text-destructive">Não foi possível carregar a configuração da nota fiscal.</p>
+          <ErroAoCarregar
+            compacto
+            oQue="a configuração da nota fiscal"
+            tentando={config.isFetching}
+            onTentarDeNovo={() => void config.refetch()}
+          />
         ) : (
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
             <div data-testid="nfse-ambiente">
@@ -283,7 +290,15 @@ export function NotaFiscalConfig() {
 
         <div data-testid="nfse-historico">
           <h4 className="text-sm font-medium">Últimas mudanças</h4>
-          {historico.data?.length ? (
+          {falhouSemDado(historico) ? (
+            <ErroAoCarregar
+              cartao
+              oQue="as últimas mudanças"
+              tentando={historico.isFetching}
+              onTentarDeNovo={() => void historico.refetch()}
+              className="mt-1"
+            />
+          ) : historico.data?.length ? (
             <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
               {historico.data.map((h) => (
                 <li key={h.id}>

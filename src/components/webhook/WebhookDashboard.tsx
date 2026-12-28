@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -7,7 +8,6 @@ import { ResponsiveTable, type ResponsiveColumn } from '@/components/shared/Resp
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { RefreshCw, Activity, AlertTriangle, CheckCircle, Clock, Zap } from 'lucide-react';
 import { useSupabase } from '@/hooks/useSupabase';
-import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 
 // Tipo do aviso como o provedor manda (em inglês) → o que a pessoa lê.
@@ -65,6 +65,14 @@ export function WebhookDashboard() {
   const [instanceStatuses, setInstanceStatuses] = useState<InstanceStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  // Leitura que falhou sem nada antes na tela: o quadro diz isso, nunca 0 nem
+  // lista vazia. Releitura de 30 s que falha mantém o que já estava (lote E do
+  // checkup 2026-12). Sem aviso flutuante: ele repetiria a cada 30 s.
+  const [falhou, setFalhou] = useState({ stats: false, logs: false, numeros: false });
+  const marcar = (parte: keyof typeof falhou, valor: boolean) =>
+    setFalhou((atual) => (atual[parte] === valor ? atual : { ...atual, [parte]: valor }));
+  const [numerosCarregados, setNumerosCarregados] = useState(false);
+  const [logsCarregados, setLogsCarregados] = useState(false);
 
   const fetchWebhookStats = async () => {
     try {
@@ -93,9 +101,10 @@ export function WebhookDashboard() {
         error_count: errorEvents,
         events_last_hour: eventsLastHour
       });
+      marcar('stats', false);
     } catch (error) {
       logger.error('Erro ao carregar as estatísticas dos avisos', { error: error instanceof Error ? error.message : String(error) });
-      toast.error('Não foi possível carregar os avisos dos números. Recarregue a página.');
+      marcar('stats', true);
     }
   };
 
@@ -109,9 +118,11 @@ export function WebhookDashboard() {
 
       if (error) throw error;
       setLogs((data || []) as WebhookLog[]);
+      setLogsCarregados(true);
+      marcar('logs', false);
     } catch (error) {
       logger.error('Erro ao carregar os últimos avisos', { error: error instanceof Error ? error.message : String(error) });
-      toast.error('Não foi possível carregar os últimos avisos. Recarregue a página.');
+      marcar('logs', true);
     }
   };
 
@@ -160,9 +171,11 @@ export function WebhookDashboard() {
       });
 
       setInstanceStatuses(Array.from(instanceMap.values()));
+      setNumerosCarregados(true);
+      marcar('numeros', false);
     } catch (error) {
-      console.error('Error fetching instance statuses:', error);
-      toast.error('Não foi possível carregar o estado dos números. Recarregue a página.');
+      logger.error('Erro ao carregar o estado dos números', { error: error instanceof Error ? error.message : String(error) });
+      marcar('numeros', true);
     }
   };
 
@@ -228,6 +241,8 @@ export function WebhookDashboard() {
     return date.toLocaleDateString('pt-BR');
   };
 
+  const semStats = falhou.stats && stats === null;
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -252,6 +267,14 @@ export function WebhookDashboard() {
       </div>
 
       {/* Stats Cards */}
+      {semStats && (
+        <ErroAoCarregar
+          cartao
+          oQue="os números dos avisos"
+          tentando={refreshing}
+          onTentarDeNovo={() => void refreshData()}
+        />
+      )}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -259,7 +282,7 @@ export function WebhookDashboard() {
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.total_events || 0}</div>
+            <div className="text-2xl font-bold">{semStats ? '—' : stats?.total_events || 0}</div>
             <p className="text-xs text-muted-foreground">Últimas 24h</p>
           </CardContent>
         </Card>
@@ -270,7 +293,7 @@ export function WebhookDashboard() {
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.success_rate.toFixed(1) || 0}%</div>
+            <div className="text-2xl font-bold">{semStats ? '—' : `${stats?.success_rate.toFixed(1) || 0}%`}</div>
             <p className="text-xs text-muted-foreground">Dos avisos recebidos</p>
           </CardContent>
         </Card>
@@ -281,7 +304,7 @@ export function WebhookDashboard() {
             <Zap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{formatDuration(stats?.avg_processing_time || 0)}</div>
+            <div className="text-2xl font-bold">{semStats ? '—' : formatDuration(stats?.avg_processing_time || 0)}</div>
             <p className="text-xs text-muted-foreground">Para registrar cada aviso</p>
           </CardContent>
         </Card>
@@ -292,7 +315,7 @@ export function WebhookDashboard() {
             <AlertTriangle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.error_count || 0}</div>
+            <div className="text-2xl font-bold">{semStats ? '—' : stats?.error_count || 0}</div>
             <p className="text-xs text-muted-foreground">Últimas 24h</p>
           </CardContent>
         </Card>
@@ -303,7 +326,7 @@ export function WebhookDashboard() {
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats?.events_last_hour || 0}</div>
+            <div className="text-2xl font-bold">{semStats ? '—' : stats?.events_last_hour || 0}</div>
             <p className="text-xs text-muted-foreground">Avisos recebidos</p>
           </CardContent>
         </Card>
@@ -324,6 +347,14 @@ export function WebhookDashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {falhou.logs && !logsCarregados ? (
+                <ErroAoCarregar
+                  compacto
+                  oQue="os últimos avisos"
+                  tentando={refreshing}
+                  onTentarDeNovo={() => void refreshData()}
+                />
+              ) : (
               <ScrollArea className="h-96">
                 <ResponsiveTable
                   ariaLabel="Últimos avisos dos números"
@@ -339,6 +370,7 @@ export function WebhookDashboard() {
                   ]}
                 />
               </ScrollArea>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -352,6 +384,16 @@ export function WebhookDashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {falhou.numeros && !numerosCarregados ? (
+                <ErroAoCarregar
+                  compacto
+                  oQue="o estado dos números"
+                  tentando={refreshing}
+                  onTentarDeNovo={() => void refreshData()}
+                />
+              ) : instanceStatuses.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhum número mandou aviso nas últimas 24 horas.</p>
+              ) : (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {instanceStatuses.map((instance) => (
                   <Card key={instance.instance_name}>
@@ -382,6 +424,7 @@ export function WebhookDashboard() {
                   </Card>
                 ))}
               </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

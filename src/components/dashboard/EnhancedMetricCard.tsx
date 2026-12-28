@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { BRAND_CHART } from '@/lib/chartColors';
 import { LojaWideHint } from '@/components/shared/LojaWideHint';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import type { KpiMetric } from '@/hooks/useDashboardKpis';
 
 interface EnhancedMetricCardProps {
@@ -46,6 +47,26 @@ export const EnhancedMetricCard = ({
 
   if (metric.loading) {
     return <Skeleton className="h-[150px] w-full rounded-lg" />;
+  }
+
+  // Leitura falhou sem dado anterior: o aviso no lugar do número, nunca 0
+  // (checkup 2026-12, lote D). O cartão não leva a outra tela neste estado.
+  if (metric.falhou) {
+    return (
+      <Card className="relative overflow-hidden p-4" data-testid="cartao-com-erro">
+        <div className="flex items-start justify-between gap-2">
+          <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-muted-foreground">{title}</p>
+          <span className="text-muted-foreground [&>svg]:h-5 [&>svg]:w-5">{icon}</span>
+        </div>
+        <ErroAoCarregar
+          cartao
+          className="mt-2"
+          oQue="este número"
+          onTentarDeNovo={metric.tentarDeNovo}
+          tentando={metric.tentando}
+        />
+      </Card>
+    );
   }
 
   const delta = metric.deltaPct;
@@ -105,6 +126,7 @@ export const EnhancedMetricCard = ({
           {/* Sparkline 7 dias */}
           {/* basis 48 + grow até 96: num flex que quebra linha, a quebra olha
               o tamanho-base do item, então a base precisa ser o mínimo. */}
+          {metric.sparkline.length > 0 && (
           <div className="h-[44px] grow basis-[48px] max-w-[96px]">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={metric.sparkline} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
@@ -127,6 +149,7 @@ export const EnhancedMetricCard = ({
               </AreaChart>
             </ResponsiveContainer>
           </div>
+          )}
         </div>
       </Card>
     </motion.div>

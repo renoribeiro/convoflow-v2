@@ -1,4 +1,6 @@
 
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, useEffect, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -127,7 +129,7 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
   };
 
   // Query para buscar dados do contato (se editando)
-  const { data: contactData, isLoading: contactLoading, error: contactError } = useSupabaseQuery({
+  const leituraContato = useSupabaseQuery({
     table: 'contacts',
     select: `
       *,
@@ -144,6 +146,7 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
     filters: contactId ? [{ column: 'id', operator: 'eq', value: contactId }] : [],
     enabled: !!contactId && isOpen,
   }) as unknown as UseQueryResult<ContatoDoModal[]>;
+  const { data: contactData, isLoading: contactLoading } = leituraContato;
 
   const contact = contactData?.[0];
   // As etiquetas que o contato tem agora: a comparação do salvar parte daqui.
@@ -158,31 +161,34 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
   const handle = channel === 'instagram' ? instagramHandle(contactChannelInfo?.username) : null;
 
   // Query para buscar estágios do funil
-  const { data: stages = [], isLoading: stagesLoading } = useSupabaseQuery({
+  const leituraEtapas = useSupabaseQuery({
     table: 'funnel_stages',
     queryKey: ['funnel-stages'],
     select: 'id, name, color',
     orderBy: [{ column: 'order', ascending: true }],
     enabled: isOpen,
   }) as unknown as UseQueryResult<EtapaDaLista[]>;
+  const { data: stages = [], isLoading: stagesLoading } = leituraEtapas;
 
   // Query para buscar fontes de lead
-  const { data: leadSources = [], isLoading: leadSourcesLoading } = useSupabaseQuery({
+  const leituraFontes = useSupabaseQuery({
     table: 'lead_sources',
     queryKey: ['lead-sources'],
     select: 'id, name',
     orderBy: [{ column: 'name', ascending: true }],
     enabled: isOpen,
   }) as unknown as UseQueryResult<OrigemDaLista[]>;
+  const { data: leadSources = [], isLoading: leadSourcesLoading } = leituraFontes;
 
   // Query para buscar todas as tags
-  const { data: allTags = [], isLoading: tagsLoading } = useSupabaseQuery({
+  const leituraEtiquetas = useSupabaseQuery({
     table: 'tags',
     queryKey: ['tags'],
     select: 'id, name, color',
     orderBy: [{ column: 'name', ascending: true }],
     enabled: isOpen,
   }) as unknown as UseQueryResult<EtiquetaDaLista[]>;
+  const { data: allTags = [], isLoading: tagsLoading } = leituraEtiquetas;
 
   // Mutation para criar/atualizar contato. Sem inputSchema: o formulário já
   // validou, e o payload leva NULL em campo vazio, que os schemas de entidade
@@ -353,18 +359,23 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
   };
 
   const isLoading = saveMutation.isPending;
-  const hasError = contactError;
-
-  if (hasError) {
+  // Contato que não carregou: só o aviso, sem formulário nem Salvar (salvar
+  // um formulário vazio por cima apagaria os dados). Com dado anterior, a
+  // releitura que falhou não tira nada da tela (lote E do checkup).
+  if (falhouSemDado(leituraContato)) {
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
-          <Alert>
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-              Não foi possível carregar o contato. Feche e abra de novo.
-            </AlertDescription>
-          </Alert>
+          <DialogHeader>
+            <DialogTitle>Editar Contato</DialogTitle>
+          </DialogHeader>
+          <ErroAoCarregar
+            compacto
+            oQue="o contato"
+            erro={leituraContato.error}
+            tentando={leituraContato.isFetching}
+            onTentarDeNovo={() => void leituraContato.refetch()}
+          />
         </DialogContent>
       </Dialog>
     );
@@ -495,6 +506,14 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
                 <Label>Etapa do funil</Label>
                 {stagesLoading ? (
                   <Skeleton className="h-10 w-full" />
+                ) : falhouSemDado(leituraEtapas) ? (
+                  <ErroAoCarregar
+                    cartao
+                    oQue="a lista"
+                    titulo="Não foi possível carregar as etapas do funil."
+                    tentando={leituraEtapas.isFetching}
+                    onTentarDeNovo={() => void leituraEtapas.refetch()}
+                  />
                 ) : (
                   <Select 
                     value={formData.current_stage_id} 
@@ -521,6 +540,14 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
                 <Label>Fonte do contato</Label>
                 {leadSourcesLoading ? (
                   <Skeleton className="h-10 w-full" />
+                ) : falhouSemDado(leituraFontes) ? (
+                  <ErroAoCarregar
+                    cartao
+                    oQue="a lista"
+                    titulo="Não foi possível carregar as fontes."
+                    tentando={leituraFontes.isFetching}
+                    onTentarDeNovo={() => void leituraFontes.refetch()}
+                  />
                 ) : (
                   <Select 
                     value={formData.lead_source_id} 
@@ -550,6 +577,14 @@ export const ContactModal = ({ isOpen, onClose, contactId }: ContactModalProps) 
               </div>
               {tagsLoading ? (
                 <Skeleton className="h-20 w-full" />
+              ) : falhouSemDado(leituraEtiquetas) ? (
+                <ErroAoCarregar
+                  cartao
+                  oQue="a lista"
+                  titulo="Não foi possível carregar as etiquetas. As etiquetas do contato ficam como estão."
+                  tentando={leituraEtiquetas.isFetching}
+                  onTentarDeNovo={() => void leituraEtiquetas.refetch()}
+                />
               ) : (
                 <div className="space-y-3">
                   {/* Tags selecionadas */}

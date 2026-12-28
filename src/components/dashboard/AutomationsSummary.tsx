@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAutomationsSummary } from '@/hooks/useAutomationsSummary';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import type { UsePeriodFilterResult } from '@/hooks/usePeriodFilter';
 
 interface AutomationsSummaryProps {
@@ -15,7 +16,7 @@ const numberFmt = new Intl.NumberFormat('pt-BR');
 
 export const AutomationsSummary = ({ period }: AutomationsSummaryProps) => {
   const navigate = useNavigate();
-  const { activeFlows, totalExecutions, byStatus, successRate, isLoading } =
+  const { activeFlows, totalExecutions, byStatus, successRate, isLoading, falhou, tentarDeNovo, tentando } =
     useAutomationsSummary(period);
 
   return (
@@ -38,6 +39,8 @@ export const AutomationsSummary = ({ period }: AutomationsSummaryProps) => {
       <CardContent>
         {isLoading ? (
           <Skeleton className="h-[180px] w-full rounded-lg" />
+        ) : falhou ? (
+          <ErroAoCarregar compacto oQue="o resumo das automações" onTentarDeNovo={tentarDeNovo} tentando={tentando} />
         ) : (
           <div className="space-y-4">
             <div className="flex items-end justify-between">

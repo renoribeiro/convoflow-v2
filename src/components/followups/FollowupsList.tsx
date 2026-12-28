@@ -1,4 +1,5 @@
 
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useState, useMemo, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -39,7 +40,7 @@ interface FollowupsListProps {
 
 
 export const FollowupsList = ({ status, filters, onNovo }: FollowupsListProps) => {
-  const { followups, loading, completeFollowup, getFollowupsByStatus, getOverdueFollowups } = useFollowups()
+  const { followups, loading, falhou, tentarDeNovo, tentando, completeFollowup, getFollowupsByStatus, getOverdueFollowups } = useFollowups()
   const [selectedFollowup, setSelectedFollowup] = useState<IndividualFollowup | null>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [completingFollowupId, setCompletingFollowupId] = useState<string | null>(null)
@@ -280,6 +281,11 @@ export const FollowupsList = ({ status, filters, onNovo }: FollowupsListProps) =
         ))}
       </div>
     )
+  }
+
+  // Erro sem leitura boa: nunca "Nenhum follow up" com o botão de criar (lote E do checkup).
+  if (falhou) {
+    return <ErroAoCarregar oQue="os follow ups" tentando={tentando} onTentarDeNovo={tentarDeNovo} />;
   }
 
   if (filteredFollowups.length === 0) {

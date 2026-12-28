@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -198,18 +200,23 @@ const AdminDashboard = () => {
 
   // Usuários: logins com o perfil, pela função só do superadmin
   // (admin_users_list, que já vem do mais novo para o mais antigo).
-  const { data: usersWithEmails = [], isLoading: usersLoading, refetch: refetchUsers, error: usersError } =
-    useAdminUsersList(!!user && !authLoading && isSuperAdmin);
+  const leituraUsuarios = useAdminUsersList(!!user && !authLoading && isSuperAdmin);
+  const { data: usersWithEmails = [], isLoading: usersLoading, refetch: refetchUsers, error: usersError } = leituraUsuarios;
+  // Leitura que falhou: contadores em "—" e a lista diz o que houve, nunca 0
+  // nem "Nenhum usuário encontrado" (lote E do checkup 2026-12).
+  const usuariosFalharam = falhouSemDado(leituraUsuarios);
 
   // A lista de usuários não traz colunas de acesso da Conta; carregamos os
   // tenants à parte (superadmin lê todos via RLS) e cruzamos por tenant_id.
-  const { data: tenantsRows = [], isLoading: tenantsLoading, refetch: refetchTenants } = useSupabaseQuery({
+  const leituraContas = useSupabaseQuery({
     table: 'tenants',
     queryKey: ['admin-tenants-access'],
     select: 'id, name, kind, parent_tenant_id, subscription_status, trial_ends_at, subscription_will_cancel, subscription_cancel_at, manual_access_granted, manual_access_granted_at, api_addon_manual',
     orderBy: [{ column: 'name', ascending: true }],
     enabled: !!user && !authLoading && isSuperAdmin,
   });
+  const { data: tenantsRows = [], isLoading: tenantsLoading, refetch: refetchTenants } = leituraContas;
+  const contasFalharam = falhouSemDado(leituraContas);
   const estrutura = contarEstrutura(tenantsRows as Array<{ kind?: string | null }>);
   const tenantById: Record<string, any> = {};
   for (const t of tenantsRows as any[]) tenantById[t.id] = t;
@@ -822,7 +829,7 @@ const AdminDashboard = () => {
                 <Users className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                {usersLoading ? <Skeleton className="h-8 w-12" /> : <div className="text-2xl font-bold">{usersWithEmails.length}</div>}
+                {usersLoading ? <Skeleton className="h-8 w-12" /> : <div className="text-2xl font-bold">{usuariosFalharam ? '—' : usersWithEmails.length}</div>}
                 <p className="text-xs text-muted-foreground">
                   Todas as pessoas com login
                 </p>
@@ -870,6 +877,15 @@ const AdminDashboard = () => {
                   tabela, E-mail e Criado em somem abaixo de 2xl — oito colunas
                   passavam 153px do cartão a 1280 — e o e-mail passa a morar
                   embaixo do nome enquanto a coluna dele está escondida. */}
+              {usuariosFalharam ? (
+                <ErroAoCarregar
+                  compacto
+                  oQue="os usuários"
+                  erro={usersError}
+                  tentando={leituraUsuarios.isFetching}
+                  onTentarDeNovo={() => void refetchUsers()}
+                />
+              ) : (
               <ResponsiveTable
                 ariaLabel="Usuários do sistema"
                 rows={filteredUsers}
@@ -880,6 +896,7 @@ const AdminDashboard = () => {
                 actionsHeader="Ações"
                 actions={renderUserActions}
               />
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -911,7 +928,7 @@ const AdminDashboard = () => {
                 <Users className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                {usersLoading ? <Skeleton className="h-8 w-12" /> : <div className="text-2xl font-bold">{usersWithEmails.length}</div>}
+                {usersLoading ? <Skeleton className="h-8 w-12" /> : <div className="text-2xl font-bold">{usuariosFalharam ? '—' : usersWithEmails.length}</div>}
                 <p className="text-xs text-muted-foreground">Cadastrados na plataforma</p>
               </CardContent>
             </Card>
@@ -925,7 +942,7 @@ const AdminDashboard = () => {
                   <Skeleton className="h-8 w-12" />
                 ) : (
                   <div className="text-2xl font-bold">
-                    {usersWithEmails.filter((u: any) => u.is_active).length}
+                    {usuariosFalharam ? '—' : usersWithEmails.filter((u: any) => u.is_active).length}
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground">Com conta ativa</p>
@@ -944,11 +961,11 @@ const AdminDashboard = () => {
                 loading={usersLoading || tenantsLoading}
                 loadingRows={4}
                 rows={[
-                  { id: 'usuarios', metrica: 'Usuários Cadastrados', valor: usersWithEmails.length, descricao: 'Todas as pessoas com login' },
-                  { id: 'superadmins', metrica: 'Superadmins', valor: usersWithEmails.filter((u: any) => u.role === 'superadmin').length, descricao: 'Administradores com acesso total' },
+                  { id: 'usuarios', metrica: 'Usuários Cadastrados', valor: usuariosFalharam ? '—' : usersWithEmails.length, descricao: 'Todas as pessoas com login' },
+                  { id: 'superadmins', metrica: 'Superadmins', valor: usuariosFalharam ? '—' : usersWithEmails.filter((u: any) => u.role === 'superadmin').length, descricao: 'Administradores com acesso total' },
                   // Pela estrutura (tenants.kind), não pelos cargos (achado 132).
-                  { id: 'contas', metrica: 'Contas', valor: estrutura.contas, descricao: 'Contas cadastradas, cada uma com a assinatura e as Lojas dela' },
-                  { id: 'lojas', metrica: 'Lojas', valor: estrutura.lojas, descricao: 'Lojas de todas as Contas, com ou sem equipe' },
+                  { id: 'contas', metrica: 'Contas', valor: contasFalharam ? '—' : estrutura.contas, descricao: 'Contas cadastradas, cada uma com a assinatura e as Lojas dela' },
+                  { id: 'lojas', metrica: 'Lojas', valor: contasFalharam ? '—' : estrutura.lojas, descricao: 'Lojas de todas as Contas, com ou sem equipe' },
                 ]}
                 rowKey={(r) => r.id}
                 columns={[
@@ -1073,6 +1090,11 @@ const AdminDashboard = () => {
                     <SelectValue placeholder="Selecione a Loja" />
                   </SelectTrigger>
                   <SelectContent>
+                    {contasFalharam && (
+                      <SelectItem value="__erro" disabled>
+                        Não foi possível carregar as Lojas.
+                      </SelectItem>
+                    )}
                     {(tenantsRows as any[])
                       .filter((t) => t.kind === 'store')
                       .map((t) => (

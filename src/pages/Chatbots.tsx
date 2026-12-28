@@ -1,4 +1,6 @@
 import { EmptyState } from '@/components/shared/EmptyState';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { estadoDaLista } from '@/lib/query/estadoDaLista';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -39,7 +41,12 @@ const TRIGGER_LABELS: Record<ChatbotTriggerType, string> = {
 
 const Chatbots: React.FC = () => {
   const navigate = useNavigate();
-  const { data: chatbots = [], isLoading } = useChatbotList();
+  const listaQ = useChatbotList();
+  const chatbots = listaQ.data ?? [];
+  const { isLoading } = listaQ;
+  // Leitura falhou (checkup 2026-12, lote B): antes saíam os cartões com 0 e
+  // "Nenhum chatbot configurado", e a pessoa criava de novo o que já existia.
+  const leituraFalhou = estadoDaLista(listaQ) === 'erro';
   const deleteChatbot = useDeleteChatbot();
   const toggleActive = useToggleChatbotActive();
 
@@ -102,6 +109,19 @@ const Chatbots: React.FC = () => {
         }
       />
 
+      {leituraFalhou ? (
+        <Card>
+          <CardContent>
+            <ErroAoCarregar
+              oQue="os chatbots"
+              erro={listaQ.error}
+              tentando={listaQ.isFetching}
+              onTentarDeNovo={() => void listaQ.refetch()}
+            />
+          </CardContent>
+        </Card>
+      ) : (
+      <>
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
@@ -245,6 +265,8 @@ const Chatbots: React.FC = () => {
           ))
         )}
       </div>
+      </>
+      )}
 
       {/* Modals */}
       <NewChatbotFlowModal open={showNewModal} onClose={() => setShowNewModal(false)} />

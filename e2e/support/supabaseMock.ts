@@ -307,6 +307,21 @@ export function sessionFor(role: MockRole) {
   return { access_token: token, refresh_token: 'refresh-falso', token_type: 'bearer', expires_in: 30 * 24 * 3600, expires_at: exp, user };
 }
 
+/** O que a função painel_precisa_de_atencao devolve, por tipo (gente inventada). */
+function painelDeAtencao(tipo: string): unknown {
+  const item = (i: number, horas: number, detalhe: string | null) => ({
+    ref_id: uid(i, tipo === 'overdue_followup' ? 'f' : tipo === 'stalled_contact' ? 'c' : 'b'),
+    contato_id: uid(i, 'c'),
+    contato_nome: PEOPLE[i % PEOPLE.length],
+    desde: new Date(NOW - horas * 3_600_000).toISOString(),
+    detalhe,
+  });
+  if (tipo === 'no_reply') return { total: 4, abaixo_do_prazo: 1, itens: [item(1, 26, '2 não lida(s)'), item(2, 5, null), item(3, 3, '1 não lida(s)')] };
+  if (tipo === 'overdue_followup') return { total: 1, abaixo_do_prazo: null, itens: [item(4, 30, 'Ligar para confirmar a visita')] };
+  if (tipo === 'stalled_contact') return { total: 2, abaixo_do_prazo: null, itens: [item(5, 24 * 12, 'em Proposta'), item(6, 24 * 9, 'em Novo')] };
+  return { total: 0, abaixo_do_prazo: null, itens: [] };
+}
+
 function rpcResponse(name: string, role: MockRole): unknown {
   const person = (i: number) => ({ id: i === 0 ? IDS.profile : uid(i, 'p'), first_name: PEOPLE[i].split(' ')[0], last_name: PEOPLE[i].split(' ')[1], avatar_url: null, email: `pessoa${i}@exemplo.com.br`, status: 'active' });
   switch (name) {
@@ -476,6 +491,12 @@ export async function installSupabaseMock(
     if (p.includes('/functions/v1/')) return json(route, functionResponse(p.split('/functions/v1/')[1].split('/')[0]));
 
     if (p.includes('/rest/v1/rpc/agentes_ia_liberado')) return json(route, agentesIa);
+    // Painel "Precisa de Atenção" (20261230000001): uma leitura por tipo, o tipo vem no corpo.
+    if (p.includes('/rest/v1/rpc/painel_precisa_de_atencao')) {
+      let tipo = '';
+      try { tipo = (req.postDataJSON() as { p_tipo?: string })?.p_tipo ?? ''; } catch { /* sem corpo */ }
+      return json(route, painelDeAtencao(tipo));
+    }
     if (p.includes('/rest/v1/rpc/')) return json(route, rpcResponse(p.split('/rest/v1/rpc/')[1].split('/')[0], role));
 
     if (p.includes('/rest/v1/')) {

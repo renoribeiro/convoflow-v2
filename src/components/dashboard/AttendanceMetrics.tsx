@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { LojaWideHint } from '@/components/shared/LojaWideHint';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useAttendanceMetrics } from '@/hooks/useAttendanceMetrics';
 import type { AttendanceCardModel } from '@/lib/dashboard/attendanceMetrics';
 import type { UsePeriodFilterResult } from '@/hooks/usePeriodFilter';
@@ -31,7 +32,7 @@ interface AttendanceMetricsProps {
  */
 export const AttendanceMetrics = ({ period }: AttendanceMetricsProps) => {
   const navigate = useNavigate();
-  const { cards, isLoading, unavailable } = useAttendanceMetrics(period);
+  const { cards, isLoading, unavailable, falhou, tentarDeNovo, tentando } = useAttendanceMetrics(period);
 
   return (
     <section aria-labelledby="attendance-metrics-title" className="space-y-3">
@@ -44,7 +45,15 @@ export const AttendanceMetrics = ({ period }: AttendanceMetricsProps) => {
         </p>
       </div>
 
-      {unavailable ? (
+      {falhou ? (
+        <ErroAoCarregar
+          compacto
+          className="rounded-lg border border-border"
+          oQue="os números de atendimento"
+          onTentarDeNovo={tentarDeNovo}
+          tentando={tentando}
+        />
+      ) : unavailable ? (
         <p className="text-sm text-muted-foreground" data-testid="attendance-unavailable">
           Ainda não há conversas para medir o atendimento aqui. Os números aparecem
           quando as primeiras conversas chegarem.

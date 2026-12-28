@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -225,6 +227,29 @@ export const RotationSettings = () => {
     );
   }
 
+  // A equipe e as fatias não carregaram: sem formulário e sem "Salvar
+  // distribuição", porque salvar uma lista vazia por cima apagaria as fatias
+  // de cada pessoa (lote E do checkup 2026-12).
+  if (falhouSemDado(rotation)) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{TITLE}</CardTitle>
+          <CardDescription>Como as conversas novas da Loja são divididas entre a equipe.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ErroAoCarregar
+            compacto
+            oQue="a distribuição desta Loja"
+            erro={rotation.error}
+            tentando={rotation.isFetching}
+            onTentarDeNovo={() => void rotation.refetch()}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -248,6 +273,15 @@ export const RotationSettings = () => {
         )}
 
         {/* Responsáveis indisponíveis — o gestor precisa saber que essas conversas existem. */}
+        {falhouSemDado(ineligible) && (
+          <ErroAoCarregar
+            cartao
+            oQue="os responsáveis indisponíveis"
+            titulo="Não foi possível conferir se há conversa com responsável indisponível."
+            tentando={ineligible.isFetching}
+            onTentarDeNovo={() => void ineligible.refetch()}
+          />
+        )}
         {ineligible.total > 0 && (
           <div
             role="status"

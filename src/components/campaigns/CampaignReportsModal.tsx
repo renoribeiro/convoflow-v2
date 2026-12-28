@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -80,7 +82,10 @@ export const CampaignReportsModal = ({ isOpen, onClose }: CampaignReportsModalPr
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState<'sent' | 'delivered' | 'read' | 'replied'>('sent');
 
-  const { data, isLoading } = useCampaignReportMetrics(period, statusFilter);
+  const leitura = useCampaignReportMetrics(period, statusFilter);
+  const { data, isLoading } = leitura;
+  // Sem leitura boa: nem totais em 0 nem "Nenhuma campanha" (lote E do checkup).
+  const falhou = falhouSemDado(leitura);
 
   const campaigns = data?.campaigns ?? [];
   const totalSent = data?.totalSent ?? 0;
@@ -167,12 +172,22 @@ export const CampaignReportsModal = ({ isOpen, onClose }: CampaignReportsModalPr
                 <SelectItem value="draft">Rascunhos</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="sm" onClick={handleExport} disabled={isLoading || campaigns.length === 0}>
+            <Button variant="outline" size="sm" onClick={handleExport} disabled={isLoading || falhou || campaigns.length === 0}>
               <Download className="w-4 h-4 mr-2" />
               Exportar CSV
             </Button>
           </div>
 
+          {falhou ? (
+            <ErroAoCarregar
+              compacto
+              oQue="o relatório das campanhas"
+              erro={leitura.error}
+              tentando={leitura.isFetching}
+              onTentarDeNovo={() => void leitura.refetch()}
+            />
+          ) : (
+          <>
           {/* Global metric cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <MetricCard label="Total Enviadas" value={totalSent} icon={<Send className="h-8 w-8 text-info" />} loading={isLoading} />
@@ -305,6 +320,8 @@ export const CampaignReportsModal = ({ isOpen, onClose }: CampaignReportsModalPr
               )}
             </CardContent>
           </Card>
+          </>
+          )}
         </div>
 
         <div className="flex justify-end pt-2">

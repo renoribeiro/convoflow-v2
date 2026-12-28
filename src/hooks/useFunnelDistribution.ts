@@ -1,6 +1,7 @@
 import { useSupabaseQuery } from './useSupabaseQuery';
 import { useTenant } from '@/contexts/TenantContext';
 import { getChartColor } from '@/lib/chartColors';
+import { erroDasLeituras } from '@/lib/query/estadoDaLista';
 
 /**
  * Distribuição de contatos por estágio do funil (mini-funil visual do Dashboard).
@@ -20,6 +21,10 @@ export interface UseFunnelDistributionResult {
   stages: FunnelStageDatum[];
   total: number;
   isLoading: boolean;
+  /** Alguma leitura falhou sem dado anterior: o bloco mostra o erro, nunca 0 (lote D do checkup). */
+  falhou: boolean;
+  tentarDeNovo: () => void;
+  tentando: boolean;
 }
 
 type StageRow = { id: string; name: string; order: number; color: string | null };
@@ -29,7 +34,7 @@ export function useFunnelDistribution(): UseFunnelDistributionResult {
   const { tenant } = useTenant();
   const enabled = !!tenant?.id;
 
-  const { data: stagesData = [], isLoading: stagesLoading } = useSupabaseQuery({
+  const stagesQ = useSupabaseQuery({
     table: 'funnel_stages',
     queryKey: ['dashboard-charts', 'funnel-stages-dist'],
     select: 'id, name, order, color',
@@ -38,7 +43,7 @@ export function useFunnelDistribution(): UseFunnelDistributionResult {
     silent: true,
   });
 
-  const { data: contactsData = [], isLoading: contactsLoading } = useSupabaseQuery({
+  const contactsQ = useSupabaseQuery({
     table: 'contacts',
     queryKey: ['dashboard-charts', 'funnel-contacts'],
     select: 'current_stage_id',
@@ -47,8 +52,8 @@ export function useFunnelDistribution(): UseFunnelDistributionResult {
     silent: true,
   });
 
-  const stageRows = stagesData as unknown as StageRow[];
-  const contacts = contactsData as unknown as ContactRow[];
+  const stageRows = (stagesQ.data ?? []) as unknown as StageRow[];
+  const contacts = (contactsQ.data ?? []) as unknown as ContactRow[];
 
   const countByStage = new Map<string, number>();
   for (const c of contacts) {
@@ -69,5 +74,5 @@ export function useFunnelDistribution(): UseFunnelDistributionResult {
     };
   });
 
-  return { stages, total, isLoading: stagesLoading || contactsLoading };
+  return { stages, total, isLoading: stagesQ.isLoading || contactsQ.isLoading, ...erroDasLeituras([stagesQ, contactsQ]) };
 }

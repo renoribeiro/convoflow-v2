@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -265,10 +267,14 @@ export function ApiKeysSettings({ liberado = API_ADDON_RELEASED }: { liberado?: 
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Carregando as chaves…
             </p>
-          ) : chavesQ.error ? (
-            <Alert variant="destructive">
-              <AlertDescription>Não foi possível carregar as chaves agora.</AlertDescription>
-            </Alert>
+          ) : falhouSemDado(chavesQ) ? (
+            <ErroAoCarregar
+              compacto
+              oQue="as chaves"
+              erro={chavesQ.error}
+              tentando={chavesQ.isFetching}
+              onTentarDeNovo={() => void chavesQ.refetch()}
+            />
           ) : chaves.length === 0 ? (
             <EmptyState
               compacto
@@ -398,6 +404,16 @@ export function ApiKeysSettings({ liberado = API_ADDON_RELEASED }: { liberado?: 
               </RadioGroup>
               {!todasAsLojas ? (
                 <div className="space-y-2 rounded-md border p-3">
+                  {/* Lista que não carregou diz isso, em vez de ficar vazia (lote E do checkup). */}
+                  {falhouSemDado(lojasQ) && (
+                    <ErroAoCarregar
+                      cartao
+                      oQue="as Lojas"
+                      titulo="Não foi possível carregar as Lojas da Conta."
+                      tentando={lojasQ.isFetching}
+                      onTentarDeNovo={() => void lojasQ.refetch()}
+                    />
+                  )}
                   {lojas.map((l) => (
                     <div key={l.id} className="flex items-center gap-2">
                       <Checkbox

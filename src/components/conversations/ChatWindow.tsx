@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -427,19 +429,23 @@ export const ChatWindow = ({
     rootMargin: '100px 0px 0px 0px',
   });
 
-  const { data: leadSources = [] } = useSupabaseQuery({
+  // Listas de escolha da janela "Editar contato": se não carregarem, a janela
+  // diz isso embaixo do campo (lote E do checkup 2026-12).
+  const leituraFontes = useSupabaseQuery({
     table: 'lead_sources',
     select: 'id, name',
     filters: tenant?.id ? [{ column: 'tenant_id', operator: 'eq', value: tenant.id }] : [],
     enabled: !!tenant?.id,
   });
+  const leadSources = leituraFontes.data ?? [];
 
-  const { data: funnelStages = [] } = useSupabaseQuery({
+  const leituraEtapas = useSupabaseQuery({
     table: 'funnel_stages',
     select: 'id, name',
     filters: tenant?.id ? [{ column: 'tenant_id', operator: 'eq', value: tenant.id }] : [],
     enabled: !!tenant?.id,
   });
+  const funnelStages = leituraEtapas.data ?? [];
 
   const sendMessageMutation = useSendMessage();
   const markAsReadMutation = useMarkMessagesAsRead();
@@ -691,13 +697,19 @@ export const ChatWindow = ({
     );
   }
 
-  if (conversationError || messagesError) {
+  // Só troca a conversa pelo erro quando não há nada na tela: releitura que
+  // falha em segundo plano não apaga as mensagens (lote E do checkup 2026-12).
+  if ((conversationError && conversation === undefined) || (messagesError && messagesQuery.data === undefined)) {
     return (
       <div className="flex-1 flex items-center justify-center p-4 h-full bg-card">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>Não foi possível carregar a conversa. Recarregue a página.</AlertDescription>
-        </Alert>
+        <ErroAoCarregar
+          oQue="a conversa"
+          tentando={messagesQuery.isFetching}
+          onTentarDeNovo={() => {
+            void messagesQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] });
+          }}
+        />
       </div>
     );
   }
@@ -1996,6 +2008,15 @@ export const ChatWindow = ({
                   ))}
                 </SelectContent>
               </Select>
+              {falhouSemDado(leituraFontes) && (
+                <ErroAoCarregar
+                  cartao
+                  oQue="a lista"
+                  titulo="Não foi possível carregar as fontes."
+                  tentando={leituraFontes.isFetching}
+                  onTentarDeNovo={() => void leituraFontes.refetch()}
+                />
+              )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-4 items-center gap-2 md:gap-4">
               <Label htmlFor="stage" className="md:text-right">Etapa</Label>
@@ -2009,6 +2030,15 @@ export const ChatWindow = ({
                   ))}
                 </SelectContent>
               </Select>
+              {falhouSemDado(leituraEtapas) && (
+                <ErroAoCarregar
+                  cartao
+                  oQue="a lista"
+                  titulo="Não foi possível carregar as etapas do funil."
+                  tentando={leituraEtapas.isFetching}
+                  onTentarDeNovo={() => void leituraEtapas.refetch()}
+                />
+              )}
             </div>
           </div>
           <DialogFooter>

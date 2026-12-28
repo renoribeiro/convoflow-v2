@@ -280,8 +280,10 @@ export function useCampaignGlobalStats() {
       }
 
       const metricsRows = (metricsData ?? []) as Array<{ delivery_rate: number | null }>;
-      const successRate =
-        metricsRows.length > 0
+      // Taxa que não carregou fica null ("—" na tela), nunca 0% (lote E do checkup).
+      const successRate: number | null = metricsError
+        ? null
+        : metricsRows.length > 0
           ? metricsRows.reduce((acc, r) => acc + (r.delivery_rate ?? 0), 0) /
             metricsRows.length
           : 0;

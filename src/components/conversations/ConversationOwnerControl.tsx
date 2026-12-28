@@ -32,6 +32,8 @@ import {
 } from '@/hooks/useConversationAssignment';
 import { useConversationVisibilityConfig } from '@/hooks/useConversationVisibilityConfig';
 import { OwnerInline } from './OwnerChip';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 
 interface ConversationOwnerControlProps {
   conversationId: string;
@@ -217,7 +219,8 @@ export const TransferConversationDialog = ({
   viewerProfileId,
   onPick,
 }: TransferConversationDialogProps) => {
-  const { data: members = [], isLoading } = useTeamDirectory();
+  const diretorio = useTeamDirectory();
+  const { data: members = [], isLoading } = diretorio;
   const [term, setTerm] = useState('');
 
   const visible = useMemo(() => {
@@ -263,6 +266,14 @@ export const TransferConversationDialog = ({
         <div className="max-h-72 space-y-1 overflow-y-auto" role="listbox" aria-label="Membros do time">
           {isLoading ? (
             <p className="p-3 text-sm text-muted-foreground">Carregando o time…</p>
+          ) : falhouSemDado(diretorio) ? (
+            <ErroAoCarregar
+              compacto
+              oQue="o time desta Loja"
+              erro={diretorio.error}
+              tentando={diretorio.isFetching}
+              onTentarDeNovo={() => void diretorio.refetch()}
+            />
           ) : visible.length === 0 ? (
             <p className="p-3 text-sm text-muted-foreground">
               {members.length === 0

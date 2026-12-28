@@ -1,3 +1,4 @@
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
@@ -143,6 +144,10 @@ export function useTags() {
     tags: list.data ?? [],
     isLoading: list.isLoading,
     error: list.error,
+    /** A lista não carregou e não há leitura boa anterior: diga isso, não "nenhuma etiqueta". */
+    falhou: falhouSemDado(list),
+    tentarDeNovo: () => void list.refetch(),
+    tentando: list.isError && list.isFetching,
     createTag,
     updateTag,
     deleteTag,

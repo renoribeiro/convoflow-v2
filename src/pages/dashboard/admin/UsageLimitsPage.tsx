@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -27,7 +29,7 @@ export default function UsageLimitsPage() {
   const qc = useQueryClient();
   const [edited, setEdited] = useState<Record<string, string>>({});
 
-  const { data: limits = [], isLoading } = useQuery({
+  const leitura = useQuery({
     queryKey: [QUERY_KEYS.USAGE_LIMITS],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -39,6 +41,7 @@ export default function UsageLimitsPage() {
       return (data ?? []) as unknown as UsageLimit[];
     },
   });
+  const { data: limits = [], isLoading } = leitura;
 
   const update = useMutation({
     mutationFn: async ({ id, limitValue }: { id: string; limitValue: number | null }) => {
@@ -97,6 +100,14 @@ export default function UsageLimitsPage() {
                 <Skeleton key={i} className="h-10 w-full rounded-md" />
               ))}
             </div>
+          ) : falhouSemDado(leitura) ? (
+            <ErroAoCarregar
+              compacto
+              oQue="os limites de uso"
+              erro={leitura.error}
+              tentando={leitura.isFetching}
+              onTentarDeNovo={() => void leitura.refetch()}
+            />
           ) : (
             // Cartão no celular: o nome do limite lidera, o nível vem
             // embaixo, a descrição e o campo de valor ocupam a linha toda e

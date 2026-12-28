@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useMemo } from 'react';
 import {
   Dialog,
@@ -99,8 +101,10 @@ interface CampaignDetailsModalProps {
 // ─────────────────────────────────────────────
 
 export const CampaignDetailsModal = ({ campaignId, onClose }: CampaignDetailsModalProps) => {
-  const { data: campaign, isLoading: campaignLoading } = useCampaignById(campaignId);
-  const { data: executions = [], isLoading: execLoading } = useCampaignExecutions(campaignId);
+  const leituraCampanha = useCampaignById(campaignId);
+  const { data: campaign, isLoading: campaignLoading } = leituraCampanha;
+  const leituraEnvios = useCampaignExecutions(campaignId);
+  const { data: executions = [], isLoading: execLoading } = leituraEnvios;
 
   const failedErrors = useMemo(() => {
     if (!executions.length) return null;
@@ -164,6 +168,14 @@ export const CampaignDetailsModal = ({ campaignId, onClose }: CampaignDetailsMod
             <Skeleton className="h-32 w-full" />
             <Skeleton className="h-48 w-full" />
           </div>
+        ) : falhouSemDado(leituraCampanha) ? (
+          <ErroAoCarregar
+            compacto
+            oQue="esta campanha"
+            erro={leituraCampanha.error}
+            tentando={leituraCampanha.isFetching}
+            onTentarDeNovo={() => void leituraCampanha.refetch()}
+          />
         ) : !campaign ? (
           <p className="text-muted-foreground text-sm">Campanha não encontrada.</p>
         ) : (
@@ -368,6 +380,14 @@ export const CampaignDetailsModal = ({ campaignId, onClose }: CampaignDetailsMod
                       <Skeleton key={i} className="h-10 w-full" />
                     ))}
                   </div>
+                ) : falhouSemDado(leituraEnvios) ? (
+                  <ErroAoCarregar
+                    compacto
+                    oQue="os destinatários"
+                    erro={leituraEnvios.error}
+                    tentando={leituraEnvios.isFetching}
+                    onTentarDeNovo={() => void leituraEnvios.refetch()}
+                  />
                 ) : executions.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-6">
                     Nenhum destinatário encontrado.

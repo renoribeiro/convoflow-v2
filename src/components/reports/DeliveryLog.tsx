@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle, XCircle, Clock, Mail, MessageSquare, FileText, Search, Filter, AlertCircle, RefreshCw } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Mail, MessageSquare, FileText, Search, Filter, RefreshCw } from 'lucide-react';
 import { useReportExecutions } from '@/hooks/useReports';
 import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 
 const TYPE_LABELS: Record<string, string> = {
   campaigns: 'Campanhas',
@@ -106,7 +107,8 @@ const getMethodIcon = (method: string) => {
 };
 
 export const DeliveryLog = () => {
-  const { data: executions = [], isLoading, error } = useReportExecutions();
+  const leitura = useReportExecutions();
+  const { data: executions = [], isLoading } = leitura;
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
@@ -175,27 +177,26 @@ export const DeliveryLog = () => {
     pending: executions.filter(e => mapExecutionStatus(e.status) === 'pending').length
   };
 
-  // Mostrar erro se houver
-  if (error) {
-    toast({
-      title: 'Não foi possível carregar as entregas',
-      description: 'Recarregue a página. Se continuar, fale com o suporte do ConvoFlow.',
-      variant: 'destructive',
-    });
+  // Leitura que falhou sem dado anterior: nem os números (seriam 0) nem a lista
+  // (seria "nenhuma entrega"). Com dado anterior, a releitura que falhou em
+  // segundo plano não apaga nada (checkup 2026-12, lote E).
+  if (falhouSemDado(leitura)) {
+    return (
+      <Card>
+        <CardContent className="p-0">
+          <ErroAoCarregar
+            oQue="o histórico de entregas"
+            erro={leitura.error}
+            tentando={leitura.isFetching}
+            onTentarDeNovo={() => void leitura.refetch()}
+          />
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
     <div className="space-y-6">
-      {/* Error Alert */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            Não foi possível carregar as entregas. Recarregue a página. Se continuar, fale com o suporte do ConvoFlow.
-          </AlertDescription>
-        </Alert>
-      )}
-
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>

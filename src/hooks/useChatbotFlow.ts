@@ -99,6 +99,10 @@ export function useChatbotList() {
           .eq('tenant_id', tenantId!)
           .in('chatbot_id', ids),
       ]);
+      // Gatilhos ou blocos que não carregaram não viram "0 nós · 0 gatilhos"
+      // nem chatbot sem gatilho: o erro sobe para a tela (lote E do checkup).
+      if (triggersRes.error) throw triggersRes.error;
+      if (nodesRes.error) throw nodesRes.error;
 
       const triggersByBot = new Map<string, ChatbotTriggerRow[]>();
       const nodeCountByBot = new Map<string, number>();
@@ -402,6 +406,10 @@ export function useSaveFlow() {
         db.from('chatbot_edges').select('id').eq('chatbot_id', chatbotId).eq('tenant_id', tenantId),
         db.from('chatbot_variables').select('id').eq('chatbot_id', chatbotId).eq('tenant_id', tenantId),
       ]);
+      // Sem saber o que existe, o salvar não apagaria o que a pessoa tirou do
+      // desenho: melhor parar e dizer (lote E do checkup 2026-12).
+      const erroDaLeitura = existingNodesRes.error ?? existingEdgesRes.error ?? existingVarsRes.error;
+      if (erroDaLeitura) throw erroDaLeitura;
 
       const existingNodeIds = new Set<string>((existingNodesRes.data ?? []).map((n: any) => n.id as string));
       const existingEdgeIds = new Set<string>((existingEdgesRes.data ?? []).map((e: any) => e.id as string));

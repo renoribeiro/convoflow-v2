@@ -6,6 +6,8 @@
  * da Loja (gatilho ab_agentes_ia_confere).
  */
 import { useEffect, useState } from 'react';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -22,7 +24,10 @@ interface Props {
 }
 
 export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props) {
-  const { data: sequencias = [], isLoading } = useSequenciasDaLoja(agente.tenant_id);
+  const leituraSequencias = useSequenciasDaLoja(agente.tenant_id);
+  const { data: sequencias = [], isLoading } = leituraSequencias;
+  // Sem a lista de sequências não dá para conferir a escolha: sem Salvar.
+  const falhouSequencias = falhouSemDado(leituraSequencias);
   const [ligado, setLigado] = useState(agente.followup_ligado);
   const [sequenciaId, setSequenciaId] = useState<string | null>(agente.followup_sequencia_id);
   const [erros, setErros] = useState<Erros>({});
@@ -62,6 +67,14 @@ export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props)
           <Label htmlFor="followup-sequencia">Sequência</Label>
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Carregando as sequências…</p>
+          ) : falhouSequencias ? (
+            <ErroAoCarregar
+              compacto
+              oQue="as sequências de follow up da Loja"
+              erro={leituraSequencias.error}
+              tentando={leituraSequencias.isFetching}
+              onTentarDeNovo={() => void leituraSequencias.refetch()}
+            />
           ) : sequencias.length === 0 ? (
             <p className="text-sm text-muted-foreground">A Loja ainda não tem sequência de follow up. Crie uma na tela Follow ups.</p>
           ) : (
@@ -95,7 +108,7 @@ export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props)
         </div>
       )}
 
-      {podeEditar && (
+      {podeEditar && !(ligado && falhouSequencias) && (
         <div className="flex justify-end">
           <Button onClick={salvar} disabled={salvando}>
             Salvar

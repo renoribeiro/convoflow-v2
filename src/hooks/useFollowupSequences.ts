@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '@/integrations/supabase/client'
 import { useTenant } from '@/contexts/TenantContext'
 import type {
@@ -25,12 +25,20 @@ function delayToMs(unit: SequenceDelayUnit, amount: number): number {
 export function useFollowupSequences() {
   const { tenant } = useTenant()
   const [sequences, setSequences] = useState<SequenceWithSteps[]>([])
+  // Só a PRIMEIRA leitura mostra o carregando: reler depois de criar ou salvar
+  // não troca a lista pelo esqueleto (checkup 2026-12, lote B).
   const [loading, setLoading] = useState(true)
+  // Houve uma leitura boa? Sem ela, um erro vira o aviso com "Tentar de novo",
+  // e não "Nenhuma sequência criada".
+  const [carregou, setCarregou] = useState(false)
+  const [erro, setErro] = useState<unknown>(null)
+  const [relendo, setRelendo] = useState(false)
+  const jaCarregou = useRef(false)
 
   const fetchSequences = useCallback(async () => {
     if (!tenant?.id) return
     try {
-      setLoading(true)
+      setRelendo(true)
       const { data, error } = await supabase
         .from('followup_sequences')
         .select('*, followup_sequence_steps(*), followup_sequence_enrollments(count)')
@@ -46,10 +54,17 @@ export function useFollowupSequences() {
         inscritosAtivos: s.followup_sequence_enrollments?.[0]?.count ?? 0,
       }))
       setSequences(mapped)
+      setErro(null)
+      jaCarregou.current = true
+      setCarregou(true)
     } catch (err) {
-      toast.error(`Não foi possível carregar as sequências. ${motivoDoErro(err)}`)
+      setErro(err)
+      // Com a lista já na tela, ela fica (é a da última leitura boa) e só um
+      // aviso avisa que a releitura falhou. Sem lista, a tela mostra o erro.
+      if (jaCarregou.current) toast.error(`Não foi possível atualizar as sequências. ${motivoDoErro(err)}`)
     } finally {
       setLoading(false)
+      setRelendo(false)
     }
   }, [tenant?.id])
 
@@ -214,6 +229,11 @@ export function useFollowupSequences() {
   return {
     sequences,
     loading,
+    /** Houve ao menos uma leitura boa (a lista na tela é verdadeira). */
+    carregou,
+    /** O erro da última leitura; null quando ela deu certo. */
+    erro,
+    relendo,
     createSequence,
     updateSequence,
     deleteSequence,

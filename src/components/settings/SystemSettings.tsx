@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -27,7 +29,7 @@ export const SystemSettings = () => {
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string>('');
 
-  const { data: instances = [], isLoading: loadingInstances } = useQuery({
+  const leituraNumeros = useQuery({
     queryKey: ['system-settings', 'whatsapp-instances'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -39,8 +41,9 @@ export const SystemSettings = () => {
       return onlyWhatsApp(data ?? []);
     },
   });
+  const { data: instances = [], isLoading: loadingInstances } = leituraNumeros;
 
-  const { data: current = '', isLoading: loadingCurrent } = useQuery({
+  const leituraAtual = useQuery({
     queryKey: ['system-settings', REPORT_WA_KEY],
     queryFn: async () => {
       // system_settings é uma tabela nova ainda fora dos tipos gerados — cast local.
@@ -53,6 +56,10 @@ export const SystemSettings = () => {
       return ((data?.value as any)?.instanceId as string) ?? '';
     },
   });
+  const { data: current = '', isLoading: loadingCurrent } = leituraAtual;
+  // Sem a lista ou sem o valor salvo, o formulário não aparece: salvar sem ver
+  // o que está gravado trocaria o número às cegas (lote E do checkup).
+  const leituraQueFalhou = [leituraNumeros, leituraAtual].find((q) => falhouSemDado(q));
 
   useEffect(() => {
     if (current) setSelected(current);
@@ -88,6 +95,17 @@ export const SystemSettings = () => {
       <CardContent className="space-y-4">
         {loadingInstances || loadingCurrent ? (
           <Skeleton className="h-10 w-full" />
+        ) : leituraQueFalhou ? (
+          <ErroAoCarregar
+            compacto
+            oQue="o envio do sistema"
+            erro={leituraQueFalhou.error}
+            tentando={leituraNumeros.isFetching || leituraAtual.isFetching}
+            onTentarDeNovo={() => {
+              if (leituraNumeros.isError) void leituraNumeros.refetch();
+              if (leituraAtual.isError) void leituraAtual.refetch();
+            }}
+          />
         ) : instances.length === 0 ? (
           <Alert>
             <AlertTriangle className="h-4 w-4" />

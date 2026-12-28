@@ -3,6 +3,8 @@
  * conversa para uma pessoa. Vale na hora se o agente estiver ligado. O banco confere que cada número é da Loja (gatilho ab_agentes_ia_confere).
  */
 import { useEffect, useState } from 'react';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -39,7 +41,10 @@ interface Props {
 }
 
 export function PassoOnde({ agente, nomeDaLoja, podeEditar, salvando, onSalvar }: Props) {
-  const { data: numeros = [], isLoading } = useNumerosDaLoja(agente.tenant_id);
+  const leituraNumeros = useNumerosDaLoja(agente.tenant_id);
+  const { data: numeros = [], isLoading } = leituraNumeros;
+  // Sem a lista de números a escolha não aparece: sem Salvar (lote E do checkup).
+  const falhouNumeros = falhouSemDado(leituraNumeros);
   const [instancias, setInstancias] = useState<string[]>(agente.instancias ?? []);
   const [horario, setHorario] = useState<Horario>(lerHorario(agente.horario));
   const [passagem, setPassagem] = useState<Passagem>(lerPassagem(agente.passagem));
@@ -125,6 +130,14 @@ export function PassoOnde({ agente, nomeDaLoja, podeEditar, salvando, onSalvar }
         </div>
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Carregando os números…</p>
+        ) : falhouNumeros ? (
+          <ErroAoCarregar
+            compacto
+            oQue="os números da Loja"
+            erro={leituraNumeros.error}
+            tentando={leituraNumeros.isFetching}
+            onTentarDeNovo={() => void leituraNumeros.refetch()}
+          />
         ) : numeros.length === 0 ? (
           <p className="text-sm text-muted-foreground">Esta Loja ainda não tem número conectado. Conecte em Números de WhatsApp.</p>
         ) : (
@@ -319,7 +332,7 @@ export function PassoOnde({ agente, nomeDaLoja, podeEditar, salvando, onSalvar }
         {agente.ligado ? 'O agente está ligado: o que você salvar vale na hora.' : 'Fica salvo, mas só começa a valer quando o agente for ligado.'}
       </p>
 
-      {podeEditar && (
+      {podeEditar && !falhouNumeros && (
         <div className="flex justify-end">
           <Button onClick={salvar} disabled={salvando}>
             Salvar

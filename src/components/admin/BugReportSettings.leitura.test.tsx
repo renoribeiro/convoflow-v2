@@ -43,8 +43,9 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { BugReportSettings } from './BugReportSettings';
 
+let qc: QueryClient;
 function abrir() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <BugReportSettings />
@@ -60,7 +61,7 @@ beforeEach(() => {
 describe('quem recebe os relatos', () => {
   it('leitura falhou: sem campo e sem Salvar, com aviso e Tentar de novo', async () => {
     abrir();
-    expect(await screen.findByTestId('erro-lista-relatos')).toBeInTheDocument();
+    expect(await screen.findByTestId('erro-ao-carregar')).toBeInTheDocument();
     expect(screen.getByText(/Não foi possível carregar a lista de quem recebe os relatos/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Emails (um por linha)')).toBeNull();
     expect(screen.queryByRole('button', { name: /Salvar/ })).toBeNull();
@@ -74,7 +75,18 @@ describe('quem recebe os relatos', () => {
     estado.falhar = false;
     await userEvent.click(botao);
     await waitFor(() => expect(screen.getByLabelText('Emails (um por linha)')).toHaveValue('suporte@exemplo.com.br'));
-    expect(screen.queryByTestId('erro-lista-relatos')).toBeNull();
+    expect(screen.queryByTestId('erro-ao-carregar')).toBeNull();
+  });
+
+  it('releitura que falha depois de uma boa não tira a lista da tela (lote B)', async () => {
+    estado.falhar = false;
+    abrir();
+    await waitFor(() => expect(screen.getByLabelText('Emails (um por linha)')).toHaveValue('suporte@exemplo.com.br'));
+    estado.falhar = true;
+    await qc.refetchQueries();
+    await waitFor(() => expect(qc.getQueryState(['system-settings', 'bug_report_recipients'])?.status).toBe('error'));
+    expect(screen.getByLabelText('Emails (um por linha)')).toHaveValue('suporte@exemplo.com.br');
+    expect(screen.queryByTestId('erro-ao-carregar')).toBeNull();
   });
 
   it('enquanto carrega, também não há campo nem Salvar', () => {

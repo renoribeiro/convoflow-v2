@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -97,7 +98,7 @@ export const FollowupScheduler = ({ onClose, followup = null }: FollowupSchedule
   const editando = !!followup;
   const { createFollowup, updateFollowup, deleteFollowup } = useFollowupMutations();
   const { sequences, loading: sequencesLoading, enrollContact } = useFollowupSequences();
-  const { contacts, loading: contactsLoading } = useContacts();
+  const { contacts, loading: contactsLoading, falhou: contatosFalharam, fetchContacts } = useContacts();
   const tenantId = useTenantId();
 
   const [mode, setMode] = useState<FollowupMode>(followup ? modoDoFollowup(followup) : 'manual');
@@ -143,12 +144,18 @@ export const FollowupScheduler = ({ onClose, followup = null }: FollowupSchedule
       // (loja_contact_last_message, migração 20260914000001). A janela de 24h
       // é um fato do WhatsApp, não da visibilidade de quem agenda: um atendente
       // restrito também precisa saber se pode mandar texto livre.
-      const { data } = await (supabase as any).rpc('loja_contact_last_message', {
+      const { data, error } = await (supabase as any).rpc('loja_contact_last_message', {
         p_tenant_id: tenantId,
         p_direction: 'inbound',
         p_contact_id: formData.contactId,
       });
       if (cancelled) return;
+      // Leitura que falhou: não sabemos se a janela está aberta, então o aviso
+      // não aparece (antes dizia "janela fechada" por engano; lote E do checkup).
+      if (error) {
+        setWindowOpen(null);
+        return;
+      }
       const lastAt = (data as Array<{ last_at: string }> | null)?.[0]?.last_at;
       if (!lastAt) {
         setWindowOpen(false);
@@ -339,6 +346,10 @@ export const FollowupScheduler = ({ onClose, followup = null }: FollowupSchedule
                 </div>
               </SelectItem>
             ))
+          ) : contatosFalharam ? (
+            <SelectItem value="no-contacts" disabled>
+              Não foi possível carregar os contatos.
+            </SelectItem>
           ) : (
             <SelectItem value="no-contacts" disabled>
               Nenhum contato encontrado
@@ -346,6 +357,15 @@ export const FollowupScheduler = ({ onClose, followup = null }: FollowupSchedule
           )}
         </SelectContent>
       </Select>
+      {contatosFalharam && (
+        <ErroAoCarregar
+          cartao
+          oQue="os contatos"
+          titulo="Não foi possível carregar os contatos."
+          tentando={contactsLoading}
+          onTentarDeNovo={() => void fetchContacts()}
+        />
+      )}
       {errors.contactId && <p className="text-sm text-destructive">{errors.contactId}</p>}
     </div>
   );

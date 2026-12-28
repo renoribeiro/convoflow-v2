@@ -1,3 +1,5 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { Tables } from '@/integrations/supabase/types';
@@ -65,7 +67,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
   const [selectedMetric, setSelectedMetric] = useState('executions');
   
   // Query para buscar execuções de automação
-  const { data: executions = [], isLoading: carregandoExecucoes } = useSupabaseQuery({
+  const leituraExecucoes = useSupabaseQuery({
     table: 'automation_executions',
     queryKey: ['automation-executions', flowId, timeRange],
     select: `
@@ -83,9 +85,10 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
     // useSupabaseQuery recebe uma lista de filtros, não um objeto.
     filter: flowId ? [{ column: 'flow_id', operator: 'eq', value: flowId }] : undefined
   }) as unknown as UseQueryResult<Execucao[]>;
+  const { data: executions = [], isLoading: carregandoExecucoes } = leituraExecucoes;
   
   // Query para buscar logs de steps
-  const { data: stepLogs = [] } = useSupabaseQuery({
+  const leituraPassos = useSupabaseQuery({
     table: 'automation_step_logs',
     queryKey: ['automation-step-logs', flowId, timeRange],
     select: `
@@ -108,13 +111,15 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
       value: flowId
     }] : undefined
   }) as unknown as UseQueryResult<LogDePasso[]>;
+  const stepLogs = leituraPassos.data ?? [];
   
   // Query para buscar fluxos para seleção
-  const { data: flows = [] } = useSupabaseQuery({
+  const leituraFluxos = useSupabaseQuery({
     table: 'automation_flows',
     queryKey: ['automation-flows-list'],
     select: 'id, name, active'
   }) as unknown as UseQueryResult<FluxoDaLista[]>;
+  const flows = leituraFluxos.data ?? [];
   
   // Calcular métricas
   const totalExecutions = executions.length;
@@ -189,6 +194,22 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
     return `${seconds}s`;
   };
   
+  // Sem as execuções, todo número e gráfico daqui sairia 0 (lote E do checkup).
+  if (falhouSemDado(leituraExecucoes)) {
+    return (
+      <Card>
+        <CardContent className="p-0">
+          <ErroAoCarregar
+            oQue="as execuções desta automação"
+            erro={leituraExecucoes.error}
+            tentando={leituraExecucoes.isFetching}
+            onTentarDeNovo={() => void leituraExecucoes.refetch()}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Filtros */}
@@ -221,6 +242,9 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todas as automações</SelectItem>
+                  {falhouSemDado(leituraFluxos) && (
+                    <SelectItem value="erro" disabled>Não foi possível carregar as automações.</SelectItem>
+                  )}
                   {flows.map(flow => (
                     <SelectItem key={flow.id} value={flow.id}>
                       {flow.name}
@@ -373,6 +397,15 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
           <CardTitle>Performance por Tipo de Ação</CardTitle>
         </CardHeader>
         <CardContent>
+          {falhouSemDado(leituraPassos) ? (
+            <ErroAoCarregar
+              compacto
+              oQue="as ações executadas"
+              erro={leituraPassos.error}
+              tentando={leituraPassos.isFetching}
+              onTentarDeNovo={() => void leituraPassos.refetch()}
+            />
+          ) : (
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={stepChartData}>
               <CartesianGrid strokeDasharray="3 3" />
@@ -383,6 +416,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
               <Bar dataKey="failed" fill={CHART_STATUS.error} name="Falharam" />
             </BarChart>
           </ResponsiveContainer>
+          )}
         </CardContent>
       </Card>
       

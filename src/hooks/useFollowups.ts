@@ -27,6 +27,10 @@ export interface UseFollowupsReturn extends UseFollowupMutationsReturn {
   stats: FollowupStats
   loading: boolean
   error: string | null
+  /** A lista não carregou e não há leitura boa anterior (lote E do checkup): diga isso, nunca 0 nem "nenhum". */
+  falhou: boolean
+  tentarDeNovo: () => void
+  tentando: boolean
   getFollowupsByStatus: (status: string) => IndividualFollowup[]
   getOverdueFollowups: () => IndividualFollowup[]
 }
@@ -227,6 +231,9 @@ export function useFollowups(): UseFollowupsReturn {
     // Sem Loja ainda, "carregando" (era assim antes: o estado nascia true).
     loading: !tenantId || query.isLoading,
     error,
+    falhou: query.isError && query.data === undefined,
+    tentarDeNovo: () => void query.refetch(),
+    tentando: query.isError && query.isFetching,
     ...mutations,
     getFollowupsByStatus,
     getOverdueFollowups,

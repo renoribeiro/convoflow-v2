@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
@@ -26,7 +27,8 @@ interface EtiquetasManagerSheetProps {
  * recolorir e excluir. Aberto a partir do header da aba de Conversas.
  */
 export const EtiquetasManagerSheet = ({ open, onOpenChange }: EtiquetasManagerSheetProps) => {
-  const { tags, isLoading, createTag, updateTag, deleteTag } = useTags();
+  const etiquetas = useTags();
+  const { tags, isLoading, createTag, updateTag, deleteTag } = etiquetas;
 
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(TAG_COLORS[0]!);
@@ -149,6 +151,14 @@ export const EtiquetasManagerSheet = ({ open, onOpenChange }: EtiquetasManagerSh
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </>
+          ) : etiquetas.falhou ? (
+            <ErroAoCarregar
+              compacto
+              oQue="as etiquetas desta Loja"
+              erro={etiquetas.error}
+              tentando={etiquetas.tentando}
+              onTentarDeNovo={etiquetas.tentarDeNovo}
+            />
           ) : tags.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-6">
               Nenhuma etiqueta ainda. Crie a primeira acima.

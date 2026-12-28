@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { CHART_STATUS } from '@/lib/chartColors';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -49,7 +50,7 @@ const statuses = [
 ];
 
 export const FollowupFilters = ({ filters, onFiltersChange }: FollowupFiltersProps) => {
-  const { contacts, loading: contactsLoading } = useContacts();
+  const { contacts, loading: contactsLoading, falhou: contatosFalharam, fetchContacts } = useContacts();
 
   const updateFilters = (key: string, value: any) => {
     onFiltersChange({ ...filters, [key]: value });
@@ -189,6 +190,9 @@ export const FollowupFilters = ({ filters, onFiltersChange }: FollowupFiltersPro
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos os contatos</SelectItem>
+                {contatosFalharam && (
+                  <SelectItem value="__erro__" disabled>Não foi possível carregar os contatos.</SelectItem>
+                )}
                 {contacts.map((contact) => (
                   <SelectItem key={contact.id} value={contact.id}>
                     {/* Sem nome (129 contatos em 2026-12-03): o telefone, ou o @ do Instagram. */}
@@ -197,6 +201,15 @@ export const FollowupFilters = ({ filters, onFiltersChange }: FollowupFiltersPro
                 ))}
               </SelectContent>
             </Select>
+          )}
+          {contatosFalharam && (
+            <ErroAoCarregar
+              cartao
+              oQue="os contatos"
+              titulo="Não foi possível carregar os contatos."
+              tentando={contactsLoading}
+              onTentarDeNovo={() => void fetchContacts()}
+            />
           )}
         </div>
 

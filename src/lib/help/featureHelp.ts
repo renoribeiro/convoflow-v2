@@ -495,7 +495,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     howToConfigure: [
       'Chegou agora? No primeiro acesso aparece uma janela de boas vindas e, no topo do Dashboard, a lista "Primeiros passos" com o que falta configurar. Nos passos que têm tela, "Fazer agora" abre a tela certa e destaca onde clicar; "Ver passo a passo" abre o tutorial completo na Ajuda. Cada passo é marcado sozinho quando você o conclui, e "Esconder" tira a lista da tela. No celular a lista vem curta: o progresso e os 2 próximos passos; toque em "Ver todos" para abrir a lista inteira.',
       'Escolha o período no topo (Hoje, 7 dias, 30 dias ou uma faixa personalizada). Novos Contatos, Mensagens Enviadas, o gráfico e a seção "Atendimento" seguem essa escolha. Conversas Ativas e Taxa de Conversão mostram o momento atual; só a seta delas compara com o período.',
-      'Comece pelo painel "Precisa de Atenção": é onde estão as conversas e os contatos parados e os follow ups atrasados.',
+      'Comece pelo painel "Precisa de Atenção". Ele lista, do mais antigo para o mais novo, as conversas em que o cliente espera resposta de uma pessoa há mais de 2 horas, os follow ups atrasados e os contatos parados há mais de 7 dias numa etapa que não é a final do funil. A conversa segue a mesma regra do cartão "Esperando uma pessoa agora": abrir sem responder não tira ela do painel, e resposta do bot ou de campanha não conta. O número ao lado do título é o total; o painel mostra os 5 mais antigos.',
       'Clique em um cartão de métrica para ir direto à tela correspondente (Conversas, Contatos, Funil).',
       'Na seção "Atendimento", leia os dois tempos de resposta como coisas diferentes: "1ª resposta do bot" é quanto o cliente espera pela primeira mensagem automática; "1ª resposta de uma pessoa" é quanto ele espera até alguém do time responder de verdade. Um não entra no outro. Os dois são medianas, isto é, na metade das conversas o tempo foi até aquele valor. A média foi trocada de propósito, porque meia dúzia de conversas esquecidas por dias puxavam o número para longe do que acontece de fato.',
       'Ainda em "Atendimento": "Esperando uma pessoa agora" conta as conversas em que o cliente falou por último e ninguém do time respondeu, com quantas delas não têm responsável; "Sem resposta de pessoa" conta as conversas do período em que só o bot falou (ou ninguém). Campanha, follow up e chatbot não contam como resposta de pessoa.',
@@ -505,6 +505,11 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Você abre o dia em "7 dias": o bot responde em 6 segundos, mas a 1ª resposta de uma pessoa está em 2 horas e há 90 conversas esperando alguém, quase todas sem responsável. Distribuir essas conversas passa a ser a primeira tarefa.',
     tips: [
+      'Se aparecer "Não foi possível carregar sua Conta" no lugar da tela, clique em "Tentar de novo". Seus dados continuam salvos: foi só a leitura que falhou.',
+      '"Nada esperando agora." no painel quer dizer que as três leituras deram certo e não há nada para fazer. Se ele disser "Não foi possível ver o que precisa de atenção." ou "Não foi possível ver" uma parte, foi a leitura que falhou: clique em "Tentar de novo". Do mesmo jeito, um cartão ou gráfico que não carregou diz isso no lugar do número: uma falha nunca aparece como 0.',
+      'O cartão "Esperando uma pessoa agora" conta toda conversa esperando; o painel só entra com as de mais de 2 horas. Quando o painel está vazio e há conversas mais recentes esperando, ele diz quantas são, logo abaixo.',
+      'Como Superadmin, o painel pede que você escolha uma Conta no topo da tela antes de mostrar qualquer coisa. Com a Conta escolhida, ele mostra os follow ups atrasados e os contatos parados; as conversas sem resposta não entram, porque só quem é da Conta as vê, e uma linha no fim do painel diz isso.',
+      'Atendente numa Loja que mostra a cada um só as próprias conversas: o painel lista só as conversas que você vê em Conversas, e os cartões contam a Loja inteira (etiqueta "Toda a Loja").',
       'A lista "Primeiros passos" muda com o cargo. Gerente, a Conta inteira: "Assinatura ativa", "Criar sua primeira Loja", "Conectar o WhatsApp" e "Convidar a equipe" são obrigatórios; "Dados para a nota fiscal", o funil, as respostas rápidas e "Definir horário e distribuição" são recomendados; o chatbot é opcional. "Assinatura ativa" não tem "Fazer agora": ela fica feita quando a Conta está liberada. Gestor, só a sua Loja: "Conectar o WhatsApp" e "Convidar os atendentes" são obrigatórios; funil, respostas rápidas e horário são recomendados; chatbot é opcional. Atendente: "Colocar sua foto" e "Responder sua primeira conversa", os dois recomendados. Superadmin não vê boas vindas nem lista.',
       'Quando os obrigatórios e os recomendados ficam prontos, a lista dá lugar a "Tudo pronto por aqui", com o botão "Fechar". O passo opcional não segura a lista.',
       'Quem já usava o ConvoFlow antes de 21/10/2026 não vê a boas vindas, e a lista só aparece para essa pessoa enquanto houver passo OBRIGATÓRIO pendente na Conta ou na Loja dela. Por isso o Atendente antigo, que não tem passo obrigatório, não vê a lista.',
@@ -565,6 +570,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Chega "ainda está disponível o apartamento do anúncio?". Você responde em minutos e o contato já entra na base com nome e telefone, pronto para acompanhar no Funil.',
     tips: [
+      'Se a lista ou a conversa não carregar, a tela diz isso, com "Tentar de novo". Uma releitura que falha em segundo plano não apaga o que já estava na tela. Na troca de responsável, nos filtros e no painel do contato, uma lista que não carregou diz isso em vez de aparecer vazia.',
       'Lista vazia: se a Loja ainda não tem número de WhatsApp, quem configura números (Gestor e Gerente) vê "Conectar número", que leva à tela Números de WhatsApp; o Atendente lê que deve pedir ao Gestor da Loja. Com número, o vazio oferece "Nova conversa" para você falar primeiro.',
       'A visão "Por pendência" (o botão ao lado de "Lista"; no celular ele se chama "Pendência") é opcional e só classifica as conversas já carregadas na tela. Role a lista para incluir as mais antigas.',
       'No número da pílula, "12" é o total da fila e "12+" quer dizer "pelo menos 12": as pílulas "Todas", "Minhas", "Sem responsável", "Não lidas" e "Arquivadas" sabem o total; "Aguardando", "Não respondidas", "Em atendimento" e "Responsável indisponível" contam só o que já foi carregado, e o "+" some quando você rola até o fim.',
@@ -747,6 +753,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Você marca com a etiqueta "interesse cobertura" quem pediu alto padrão. Quando entra um lançamento nesse perfil, a campanha vai só para essa etiqueta em vez de ir para a base toda.',
     tips: [
+      'Se as etapas, as fontes ou as etiquetas não carregarem, o filtro e a janela do contato dizem isso abaixo do campo, com "Tentar de novo", em vez de mostrar a lista de escolha vazia.',
       'Lista vazia com filtro ligado (busca, etapa, fonte, etiqueta, canal ou número): clique em "Limpar filtros" para voltar a ver todos. Com só etiquetas no filtro, a tela diz que nenhum contato tem a etiqueta escolhida. Sem filtro nenhum, o vazio oferece "Novo Contato".',
       'Campos personalizados são preenchidos automaticamente pelo chatbot quando você usa "Salvar resposta como variável". Não precisa criar o campo antes.',
       'Padronize as etiquetas em minúscula e sem acento ("cliente quente"): fica muito mais fácil de acertar na hora de separar o público.',
@@ -780,6 +787,8 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Etapas "Novo lead → Contato feito → Visita agendada → Proposta → Fechado". O chatbot qualifica e já joga o lead em "Contato feito"; o corretor move para "Visita agendada" quando marca a visita.',
     tips: [
+      'Se a origem ou o último contato não carregarem, o cartão mostra "—" (não se sabe), e não "Desconhecido" ou "Nunca".',
+      'Se aparecer "Não foi possível carregar o funil", clique em "Tentar de novo". Enquanto o funil não carrega, o botão de criar etapas não aparece: assim você não cria de novo etapas que já existem.',
       'Menos etapas funciona melhor: etapa que nunca recebe card só atrapalha a leitura.',
       'Etapa com lead dentro, ou usada numa sequência de follow up, não pode ser apagada: mova os cartões para outra etapa antes. Ao clicar na lixeira, o sistema confere quantos contatos estão na etapa: se houver algum, ele diz quantos e não oferece apagar; se não houver, pede para confirmar "Apagar etapa", que não dá para desfazer.',
       'Arrastar as etapas em "Configurar etapas" grava a nova ordem na hora, e aparece "Ordem das etapas salva". Cada mudança já fica gravada: o botão "Fechar" só fecha a janela.',
@@ -801,18 +810,19 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     howToConfigure: [
       'Não há o que configurar para anúncios: a origem chega junto com a mensagem que a pessoa manda ao clicar no anúncio, e o anúncio vira uma fonte sozinho.',
       'Abra a aba Resumo e escolha o período. Os dias são os de Brasília: o dia vira à meia noite e "Hoje" é o dia de hoje em Brasília, qualquer que seja o fuso do seu computador. A comparação de cada cartão é com o período anterior de mesmo tamanho.',
-      '"Total de contatos" conta cada pessoa uma vez, pelo primeiro anúncio ou fonte que a trouxe. "Conversas iniciadas por anúncio" conta cada vez que alguém começou uma conversa clicando num anúncio: separa quem é novo de quem já tinha falado com a Loja e voltou.',
+      '"Contatos com origem rastreada" conta cada pessoa uma vez, pelo primeiro anúncio ou fonte que a trouxe. "Conversas iniciadas por anúncio" conta cada vez que alguém começou uma conversa clicando num anúncio: separa quem é novo de quem já tinha falado com a Loja e voltou.',
       'No quadro "Conversas iniciadas por anúncio", "Por anúncio" mostra o total de cada anúncio e "Por dia" mostra o dia a dia. A coluna "ID do anúncio" é o mesmo número do Gerenciador de Anúncios da Meta: compare linha a linha, no mesmo período.',
       'Gerente: com uma Loja aberta no seletor do topo, a tela mostra essa Loja. Com a Conta aberta, ela mostra "Todas as Lojas": a soma das Lojas da sua Conta, com o nome da Loja em cada linha das tabelas e um quadro "Por Loja". Gestor e Atendente veem a própria Loja.',
       'Use a aba Fontes para ver quantos contatos cada anúncio trouxe. Para organizar uma origem que você controla por fora (link na bio, portal, indicação), clique em "Nova fonte", no topo, ou em "Adicionar fonte", na aba: nome, tipo e os códigos de campanha (Origem, Meio e Campanha, os UTM), e a tela monta o link para você copiar. Troque o começo do link pelo endereço da sua página.',
       'Para tirar uma fonte da lista, clique na lixeira dela. Fonte sem contatos é excluída depois da confirmação. Fonte com contatos não pode ser excluída: a janela diz quantos contatos chegaram por ela e oferece "Desligar fonte", para os relatórios continuarem mostrando de onde eles vieram. A fonte desligada continua na aba, como "Inativa", e o olho ao lado liga de novo. Se aparecer "Nada foi excluído", a fonte já tinha saído por outro caminho: atualize a página.',
-      'A aba Análises abre os mesmos contatos por dia, por fonte e por etapa do funil, também em dias de Brasília e na mesma Loja (ou em Todas as Lojas) do Resumo.',
+      'O Resumo não mostra vendas nem receita: hoje nada no ConvoFlow marca um contato como venda. Para acompanhar quem fechou, use as etapas do Funil.',
     ],
     example:
       'Dois criativos do mesmo consultório rodando juntos. Em dois meses um trouxe 21 contatos e o outro 3, e o orçamento vai para o primeiro sem ninguém precisar contar conversa a conversa.',
     tips: [
+      'Se o resumo ou as fontes não carregarem, a tela diz "Não foi possível carregar" com "Tentar de novo", em vez de números zerados ou lista vazia.',
       'A identificação automática vale para a conexão oficial da Meta. Número conectado por QR Code não recebe o dado do anúncio, e os contatos dele ficam sem origem.',
-      'No "Total de contatos" vale a primeira origem: se a pessoa voltar meses depois por outro anúncio, a fonte dela continua sendo a do primeiro contato. Origem escolhida à mão por você nunca é sobrescrita. A volta aparece em "Conversas iniciadas por anúncio", na coluna "Voltaram".',
+      'Em "Contatos com origem rastreada" vale a primeira origem: se a pessoa voltar meses depois por outro anúncio, a fonte dela continua sendo a do primeiro contato. Origem escolhida à mão por você nunca é sobrescrita. A volta aparece em "Conversas iniciadas por anúncio", na coluna "Voltaram".',
       'O número do ConvoFlow e o do Gerenciador de Anúncios raramente batem certinho: aqui só entram conversas de WhatsApp que chegaram nos números conectados ao ConvoFlow, e a Meta conta de outro jeito. A ajuda do quadro "Conversas iniciadas por anúncio" explica cada diferença, com as páginas oficiais da Meta.',
       'A Meta reaproveita o mesmo código em criativos diferentes, então o nome da fonte termina com os últimos dígitos do anúncio. É o que separa dois criativos de mesmo título.',
       'A tela não sabe quanto você gastou: o valor investido não vem da Meta para cá. Ela responde "quantas conversas cada anúncio trouxe", não "quanto custou cada contato".',
@@ -840,7 +850,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'No Gerenciador de Anúncios, use o mesmo período e a coluna de conversas por mensagem iniciadas. Para comparar dia a dia, peça lá o detalhamento por dia.',
     ],
     example:
-      'De 01/11 a 12/11 a Loja recebeu 39 conversas de anúncio: 35 de gente nova e 4 de pessoas que já eram contato e voltaram. O "Total de contatos" do mesmo período mostra menos, porque quem voltou já tinha origem.',
+      'De 01/11 a 12/11 a Loja recebeu 39 conversas de anúncio: 35 de gente nova e 4 de pessoas que já eram contato e voltaram. O cartão "Contatos com origem rastreada" do mesmo período mostra menos, porque quem voltou já tinha origem.',
     tips: [
       'Aqui só entram conversas de WhatsApp que chegaram nos números conectados ao ConvoFlow pela conexão oficial da Meta. Número conectado por QR Code não recebe o dado do anúncio.',
       'Um anúncio pode mandar a pessoa para o Messenger, o Instagram Direct ou o WhatsApp. O Gerenciador soma no resultado do anúncio as conversas de todos os destinos escolhidos; aqui só entram as de WhatsApp. No Gerenciador dá para separar o resultado por destino da mensagem.',
@@ -874,6 +884,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Relatório de segunda-feira com contatos novos, conversas novas, quanto tempo o cliente esperou por uma pessoa e quantas conversas ainda esperam alguém, para o dono acompanhar a semana sem pedir print para ninguém.',
     tips: [
+      'Se o histórico de entregas não carregar, a tela diz isso, com "Tentar de novo". "Nenhuma execução encontrada" só aparece quando a leitura deu certo e não há envio mesmo.',
       'Sem nenhum modelo salvo, a aba Modelos de relatório mostra "Criar relatório", que leva direto à aba Criar.',
       '"Reenviar", na aba Entregas, pede confirmação: o relatório é gerado de novo, com os números de agora, e vai outra vez para todos os destinatários.',
       'O envio agendado é por email. Não há envio recorrente por WhatsApp: no agendamento você informa endereços de email, não telefones.',
@@ -906,6 +917,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       '"Triagem de plantão" atende toda primeira mensagem, pergunta o bairro de interesse e transfere para o corretor de plantão. Fica publicado no número da imobiliária, com prioridade 1.',
     tips: [
+      'Se aparecer "Não foi possível carregar os chatbots", clique em "Tentar de novo". Seus chatbots continuam salvos: foi só a leitura que falhou.',
       'Publicar valida o fluxo: se faltar ligação entre blocos ou campo obrigatório, o sistema recusa e mostra o que corrigir.',
       'Para parar de atender por um período, desligue a chave "Ativo" do bot em vez de apagar. Excluir pede confirmação e leva o fluxo junto, sem desfazer.',
       '"Ativo" e "Publicado" são coisas diferentes: "Publicado" quer dizer que o fluxo passou pela validação; "Ativo" é a chave do cartão. O contador "Ativos" do topo conta também bot ainda não publicado.',
@@ -934,6 +946,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Início → Enviar Texto ("Olá! Sou o assistente da imobiliária") → Fazer Pergunta ("Qual bairro você procura?", salvando em {bairro}) → Transferir para Atendente.',
     tips: [
+      'No painel de um bloco, uma lista que não carregou (etapas do funil, pessoas do time, números) diz isso abaixo do campo, com "Tentar de novo". O aviso de pessoa indisponível só aparece quando o time carregou.',
       'Cada bloco tem o próprio botão de ajuda no painel da direita, com o passo-a-passo daquele bloco.',
       'Com o selo "Não salvo" no topo, a seta de voltar pergunta antes de sair: o que não foi salvo se perde. Enquanto ele aparece, o selo "Publicado" some.',
       'Para trocar o nome, o número, os gatilhos ou a prioridade do bot, clique em "Editar Bot", na barra do topo.',
@@ -962,6 +975,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Lançamento na zona sul: campanha só para a etiqueta "interesse zona sul", com "Oi {first_name}, saiu a planta do lançamento que você me pediu".',
     tips: [
+      'Se a lista, os números do topo ou o relatório de uma campanha não carregarem, a tela diz "Não foi possível carregar" com o botão "Tentar de novo", e os números ficam em "—". Uma falha nunca aparece como "nenhuma campanha" ou 0. Ao editar, se a campanha não carregar, o assistente não abre em branco: aparece o aviso e "Voltar".',
       'Aba vazia: quem dispara campanha (Gestor e Gerente) encontra ali mesmo o botão "Nova Campanha".',
       'A campanha é da Loja aberta no seletor do topo e sai pelo número dela. Gerente: com uma Loja aberta, você cria, edita, dispara, pausa, cancela e exclui as campanhas dela, em qualquer Loja da sua Conta, como o Gestor faz na Loja dele.',
       'Mensagem idêntica para milhares de números é o caminho mais rápido para o WhatsApp bloquear a linha. Personalize e envie em lotes.',
@@ -995,6 +1009,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       '500 disparos, 60 falhas. O bloco de erros mostra 58 vezes "número inválido": a lista importada tinha DDD faltando. Você corrige os contatos e duplica a campanha só para eles.',
     tips: [
+      'Se a campanha ou a lista de destinatários não carregar, a janela diz isso, com "Tentar de novo", e a exportação fica travada até a leitura dar certo.',
       'Uma campanha em andamento pode ser pausada e retomada pelo mesmo menu ("Pausar", "Retomar"); "Duplicar" cria uma cópia em rascunho para ajustar e disparar de novo.',
       'Para comparar várias campanhas de uma vez (funil de conversão e desempenho por campanha num período), use o botão "Relatórios" no topo da tela, que abre "Relatórios de Campanhas". Esta janela é de UMA campanha; aquela é do conjunto.',
       'Os status de entrega e leitura vêm do WhatsApp. Cliente com confirmação de leitura desligada aparece como entregue, nunca como lida. Não é falha sua.',
@@ -1040,6 +1055,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Contato visitou o imóvel e sumiu: follow up em 1 dia ("o que você achou?"), em 3 dias (condições de pagamento) e em 7 dias (um imóvel parecido).',
     tips: [
+      'Se a lista, a agenda ou os contadores não carregarem, a tela diz isso, com "Tentar de novo", e os contadores ficam em "—". Uma falha nunca aparece como "nenhum follow up".',
       'Aba vazia: o botão "Novo Follow up" aparece no meio da lista, além do topo da tela.',
       'A tela se atualiza sozinha: um follow up criado, concluído, cancelado ou enviado (por você, por outra pessoa da Loja ou por uma automação) aparece em poucos segundos nos contadores, na aba aberta e no Calendário, sem recarregar. Abrir e fechar o Calendário ou o "Novo Follow up" não interrompe isso.',
       'Para mudar um follow up, clique em "Editar" no cartão: abre o mesmo formulário do "Novo Follow up", com o modo e o contato fixos. Dá para trocar o tipo, a mensagem (ou o template), a data, a hora, a prioridade, a recorrência e as notas, e clicar em "Salvar alterações". A hora é sempre a de Brasília e fica como você escolheu. Data e hora que você não mexeu não são cobradas, então dá para anotar algo numa tarefa atrasada sem remarcar.',
@@ -1072,6 +1088,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Sequência "Pós-visita": mensagem em 1 dia ("o que você achou?"), tarefa "Ligar para o cliente" em 3 dias, mensagem em 7 dias com um imóvel parecido. O contato que responde no segundo dia sai da cadência; o que não responde recebe as três etapas.',
     tips: [
+      'Se aparecer "Não foi possível carregar as sequências", clique em "Tentar de novo". As sequências continuam salvas e seguem rodando: foi só a leitura que falhou.',
       'Excluir uma sequência pede confirmação: os contatos que estão nela saem e não recebem os próximos passos. Para trocar os passos sem tirar ninguém, use "Editar".',
       'Para mudar uma sequência, clique em "Editar" no cartão dela: abre o mesmo formulário, preenchido. Os passos novos valem só para quem entrar daqui em diante; quem já está nela segue os passos da época em que entrou, até o fim, e a janela diz quantos contatos estão nessa situação. Já "Ativa" e "Parar ao receber resposta" valem na hora para todos.',
       '"Excluir" apaga a sequência, os passos e TODAS as inscrições em andamento de uma vez, sem desfazer. As tarefas e mensagens que já tinham sido criadas ficam na lista de Follow ups, mas soltas, sem a cadência a que pertenciam.',
@@ -1101,6 +1118,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Crie a "Ana", de atendimento, com tom amigável. Cole o horário e os serviços da Loja e envie o PDF da tabela de preços. Marque o número principal e deixe pronta a passagem para a equipe quando o cliente pedir uma pessoa.',
     tips: [
+      'Se uma parte do agente não carregar (números, sequências de follow up, o que ele sabe), o passo diz isso e não mostra "Salvar" até a leitura dar certo.',
       'Gerente e Gestor criam, mudam, ligam e apagam agentes. O Atendente vê como estão, envia as sugestões e pausa o agente na conversa.',
       'O agente para sozinho quando uma pessoa da equipe escreve na conversa, e nunca entra enquanto um chatbot está atendendo. Enviar uma sugestão dele não conta como escrever.',
       'Depois que a equipe assume, ele fica fora por 12 horas sem mensagem da equipe, ou até alguém clicar em "Retomar agente".',
@@ -1255,6 +1273,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Gatilho "Mudança de etapa" para "Visita agendada" → ação "Agendar follow up" em 24 horas com "Confirmando sua visita amanhã, {first_name}?" → ação "Adicionar etiqueta" com "visita marcada".',
     tips: [
+      'Se a lista de automações ou os números dela não carregarem, a tela diz isso, com "Tentar de novo". Ao abrir uma automação para editar, se ela não carregar, o construtor não abre vazio e não mostra "Salvar": assim nada é gravado por cima. Uma lista de escolha que não carregou (etapas, respostas rápidas, variáveis) diz isso logo abaixo do campo.',
       'Fechar o construtor com mudanças não salvas pergunta antes ("Sair sem salvar?"). Excluir um passo também pede confirmação; a lixeira fica no canto de cada passo. Uma automação ativa só salva com todos os passos completos: passo com o selo "Incompleto" impede, mas dá para salvar a automação inativa e terminar depois.',
       'Condição que não passa PARA a automação: ela não desvia para um caminho alternativo. Para ter dois caminhos, use o chatbot.',
       'Cada passo tem o próprio botão de ajuda no painel de configuração.',
@@ -1355,6 +1374,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'A imobiliária conecta o número do plantão e o do comercial, cada um na sua linha. O chatbot de triagem fica publicado só no número do plantão.',
     tips: [
+      'Em "Avisos dos números", leitura que falhou diz isso, com "Tentar de novo": os números ficam em "—", nunca em 0.',
       'Na aba Monitoramento, "Avisos dos números" mostra se cada número está avisando o ConvoFlow quando uma mensagem chega. "Recebidos sem erro" baixo ou "Último aviso" antigo num número conectado é sinal de que as mensagens não estão chegando: reconecte o número ou fale com o suporte do ConvoFlow.',
       'Esta tela é do Gerente e do Gestor. O Atendente não a vê no menu, e quem abrir pelo endereço vê o aviso "Você não tem acesso a esta tela". A situação dos números (conectado ou não) aparece para o Atendente no Dashboard, sem o botão "Gerenciar".',
       'Desconectar um número conectado por QR Code (Evolution ou WAHA) pede confirmação: a janela diz qual número para de receber e enviar e como conectar de novo (botão de QR Code, com o celular em mãos). Mensagens que chegarem enquanto ele estiver desconectado podem não entrar no sistema.',
@@ -1409,6 +1429,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'A corretora preenche "Ana Ribeiro" e a foto. Nas conversas transferidas o time passa a ver quem está atendendo, em vez de um email solto.',
     tips: [
+      'Se o seu perfil não carregar, a aba mostra só o aviso, com "Tentar de novo", sem o formulário e sem "Salvar Alterações".',
       'Perfil em branco atrapalha relatório por pessoa: fica impossível saber quem atendeu o quê.',
       'Ao salvar, o nome e a foto do topo da tela mudam na hora, sem recarregar a página.',
       'Trocar senha é na aba Segurança, não aqui.',
@@ -1473,6 +1494,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       '"Horário" com o texto "Olá {first_name}! Atendemos de segunda a sexta, das 9h às 18h." Na conversa com a Helena, o campo já aparece escrito "Olá Helena!", e você ainda pode ajustar antes de enviar.',
     tips: [
+      'Se as respostas rápidas não carregarem, a aba diz isso, com "Tentar de novo". O atalho "/" na conversa faz o mesmo: nunca diz que não há resposta quando a leitura falhou.',
       'A escrita de variável é a mesma do chatbot e das automações: chave simples, {first_name}. O que o sistema não reconhecer fica na mensagem do jeito que você escreveu.',
       'A lista mostra quem criou e quem editou por último. Como todo cargo pode mexer, é assim que o time sabe a quem perguntar antes de mudar um texto.',
       'Como Gerente, a resposta vai para a Loja que está aberta no seletor, não para a sua Conta. Escolha a Loja antes de criar: é a equipe dela que vai ver o trecho.',
@@ -1504,6 +1526,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Loja com Ana e Bruno em 70/30: a cada 10 conversas novas, 7 chegam já com a Ana e 3 com o Bruno, sem ninguém precisar transferir e sem aviso no sino. Quando um cliente antigo volta a escrever, a conversa continua com quem já atendia: a distribuição automática nunca troca um responsável que já existe.',
     tips: [
+      'Se a distribuição não carregar, o cartão "Como a conversa nova chega" mostra só o aviso, sem "Salvar distribuição": assim você não grava por cima com uma tela vazia.',
       'Responder nunca é bloqueado: se um atendente restrito responde numa conversa que não via (por exemplo, começando uma conversa com um telefone que já tinha histórico), ela passa a aparecer para ele.',
       'A restrição vale só para a lista e o histórico. Contatos, funil, campanhas e os números do Dashboard continuam da Loja inteira.',
       'O que aconteceu antes desta configuração não conta como "já respondi": a participação começa a ser registrada a partir do dia em que a Loja passou a usar o recurso.',
@@ -1574,6 +1597,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'O cartão da Conta é recusado na renovação. A aba mostra "PAGAMENTO PENDENTE" e o sistema continua aberto enquanto o Stripe tenta cobrar de novo. Você atualiza o cartão pelo link do email do Stripe e a próxima tentativa passa. Se todas as tentativas falhassem, todo mundo, você inclusive, passaria a ver a tela "Acesso bloqueado"; regularizado o pagamento, todas as Lojas voltam juntas.',
     tips: [
+      'Se os dados de cobrança da Conta não carregarem, a aba diz isso, com "Tentar de novo", em vez de ficar em branco. O cartão Agentes de IA faz o mesmo: não some quando a leitura falha.',
       ...(TRIAL_OFFER_ENABLED
         ? [
             `A primeira assinatura da Conta começa com ${TRIAL_DAYS} dias de teste grátis. O cartão é cadastrado no checkout e só é cobrado no fim do teste; a data aparece aqui. O teste vale uma vez por CNPJ ou CPF, e uma Conta que já assinou antes não ganha outro. As regras estão na cláusula 4.3 dos Termos de Uso.`,
@@ -1736,6 +1760,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Uma pessoa vê o anúncio e escreve pela primeira vez no WhatsApp da Loja. O Make recebe o Lead novo com data, nome, telefone e a primeira mensagem, e acrescenta uma linha na planilha do gestor de tráfego.',
     tips: [
+      'Se aparecer "Não foi possível carregar os avisos cadastrados" (ou "as Lojas da Conta"), clique em "Tentar de novo". Enquanto a lista não carrega, o formulário de novo aviso não aparece: assim você não cadastra de novo um aviso que já existe.',
       '"Lead novo" sai uma vez só, na primeira mensagem de quem nunca falou com a Loja. Contato cadastrado à mão, importado ou aberto em "Nova conversa" não conta, nem se a pessoa responder depois. Traz exatamente: data_entrada (DD/MM/AAAA HH:MM, horário de Brasília), data_entrada_iso, lead_id, nome, telefone (só algarismos, com 55 e DDD), primeiramensagem e loja.',
       'O nome vem do perfil do WhatsApp da pessoa, no número oficial, no WAHA e na Evolution, e é gravado no contato quando ela escreve. Nome que a Loja já digitou nunca é trocado. Se a pessoa não tem nome no perfil, o campo nome chega vazio.',
       '"Entra um contato novo" continua igual: sai para todo contato criado, inclusive à mão, com a ficha inteira do contato.',
@@ -1773,6 +1798,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Você cria a chave Painel de vendas só com Contatos, Funil e Métricas, para as Lojas do Centro e da Zona Sul, com validade de 90 dias. O painel passa a mostrar o funil sem ninguém copiar planilha, e não enxerga nenhuma mensagem.',
     tips: [
+      'Se o estado da API ou as chaves não carregarem, a aba diz isso, com "Tentar de novo", em vez de oferecer "Ligar a API" ou dizer que não há chave.',
       'Cada chave aceita 60 pedidos por minuto, e a Conta inteira, 5.000 por dia. O dia da API vira à meia noite UTC, às 21h de Brasília, e não à meia noite de Brasília como o limite das campanhas. Passou disso, o serviço recebe um aviso de limite e tenta de novo depois.',
       'A Conta pode ter até 10 chaves em uso, e o topo da aba mostra quantas estão em uso ("3 de 10 chaves em uso"). Chave vencida ou revogada não conta.',
       'O selo de cada chave diz como ela está: "Ativa"; "Suspensa (API desligada)", que volta sozinha quando a API é ligada de novo; "Dono inativo", quando quem criou a chave saiu da Conta, foi suspenso ou deixou de ser Gerente, e aí ela parou de vez (revogue e crie outra); "Expirada"; "Revogada".',
@@ -1796,6 +1822,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Você volta do almoço com 12 avisos, marca todos como lidos e vai direto às Conversas, que é onde o cliente está esperando.',
     tips: [
+      'Se o sino não conseguir ler as notificações, ele diz isso, com "Tentar de novo", em vez de "Nenhuma notificação".',
       'Os avisos são seus: marcar como lido não muda nada para o resto do time.',
       'Aviso lido não resolve o atendimento: a conversa sem resposta continua na tela de Conversas.',
       '"Conversa transferida para você" com a frase "não respondeu em X min de funcionamento" é a regra de tempo sem resposta da Loja agindo: o cliente já está esperando. "Conversa sem resposta precisa de você" chega só ao Gestor e ao Gerente, quando a regra bateu no máximo de transferências ou não tem mais para quem transferir, uma vez só, até alguém responder.',
@@ -1831,6 +1858,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Você abre a segunda unidade: cria a Loja "Filial Norte", convida um Gestor para ela e depois os corretores como Atendentes, cada um com o login próprio, em vez de todos usarem o mesmo acesso.',
     tips: [
+      'Se a equipe ou as Lojas não carregarem, a tela diz isso, com "Tentar de novo", e o contador de vagas some até a leitura dar certo. Uma falha nunca aparece como "ninguém na equipe".',
       'Os cargos vão de Atendente (atende) a Gestor (administra a Loja) e Gerente (administra várias Lojas).',
       'Loja nova já nasce com acesso: ela herda o da sua Conta. Quem você convidar entra direto, sem precisar de liberação separada para cada Loja.',
       'A coluna "Loja" diz onde cada pessoa trabalha, e "Ver detalhes" no menu de Ações abre o resto: telefone, último acesso e o que o cargo dela alcança.',
@@ -1892,6 +1920,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'O cliente fecha contrato na sexta e o pagamento só cai na terça. Você libera manualmente para ele começar a usar e revoga se o pagamento não vier.',
     tips: [
+      'Se os usuários ou as Contas não carregarem, os números do painel ficam em "—" e a lista diz "Não foi possível carregar", com "Tentar de novo". Uma falha nunca aparece como 0 ou "Nenhum usuário encontrado".',
       'Liberação manual é auditada: fica gravado quem liberou e quando.',
       'Superadmin não abre Conversas, Contatos, Funil, Chatbots, Campanhas, Follow ups, Automação nem Números de WhatsApp de NENHUMA Conta, nem escolhendo a Conta no seletor do topo: essas telas mostram "Exclusivo para Lojas". É privacidade do dado do cliente, de propósito.',
       'Quando um cliente pedir ajuda numa dessas telas, você apoia por três lugares: a Ajuda (você lê toda a documentação, inclusive das telas que não abre), o Dashboard da Conta escolhida no seletor (só números, sem conversa) e a Administração (acesso liberado, cargo certo, usuário ativo). O que é dado operacional, só quem é da Loja vê; peça a ela um print.',
@@ -1919,6 +1948,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Chega um "não consigo entrar". Você busca o nome e vê "Visto por último: há 2 horas": a pessoa estava usando até agora há pouco, então o problema é desta tentativa, não de acesso bloqueado. Se fosse "há 40 dias", você olharia antes a assinatura da Conta.',
     tips: [
+      'Se a lista de usuários não carregar, a tela diz isso, com "Tentar de novo", em vez de "nenhum usuário".',
       'Último acesso é a última vez que a pessoa ENTROU: digitou a senha, ou usou o botão ou o código de um email de convite ou de nova senha. Quem deixa o sistema aberto por semanas não entra de novo, então essa data pode parecer velha mesmo com a pessoa trabalhando todo dia.',
       'Visto por último é a última vez que o ConvoFlow esteve aberto na tela dela, com precisão de cerca de 1 hora. É a coluna para saber se a pessoa sumiu.',
       '"Nunca" quer dizer que a pessoa nunca entrou: convite ainda não aceito, por exemplo.',
@@ -1950,6 +1980,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Você vai trocar uma tabela grande às 3h. Marca início 03:00 e previsão de retorno 04:00. Ninguém é bloqueado até as 3h; às 4h o sistema abre sozinho, mesmo que você tenha dormido.',
     tips: [
+      'Se a configuração da manutenção não carregar, a tela mostra só o aviso, sem o formulário: assim nada é gravado por cima.',
       'Sem previsão de retorno, a manutenção fica ligada até alguém desligar na mão. É a única forma de esquecer clientes trancados durante a noite. Preencha o horário.',
       'Se a manutenção passar do horário marcado, os clientes voltam no meio dela. Estique a janela ANTES de o horário chegar: a faixa no topo mostra quanto falta justamente para isso.',
       'Agendar não bloqueia ninguém na hora. Até a janela abrir, todo mundo trabalha normalmente.',
@@ -1975,6 +2006,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     ],
     example: `A Conta em teste nasce com até ${LIMITES_PADRAO.teste_lojas} Lojas, ${LIMITES_PADRAO.teste_numeros} números (${LIMITES_PADRAO.teste_numeros_qr} por QR Code), ${LIMITES_PADRAO.teste_mensagens_dia} mensagens por dia e campanhas de ${LIMITES_PADRAO.teste_contatos_campanha} contatos. Uma agência pede para testar com 3 números: você sobe "Números de WhatsApp por Conta" para 3 e salva. A regra muda para todas as Contas em teste.`,
     tips: [
+      'Se os limites não carregarem, a tela diz isso, com "Tentar de novo", em vez de uma lista vazia.',
       'Quem passa do limite lê na hora o limite, o motivo e que ele deixa de valer depois do primeiro pagamento. As mensagens que chegam dos clientes nunca são barradas nem contam.',
       'Mensagens contam as que saíram hoje, no horário de Brasília, somando a Conta e todas as Lojas dela, por qualquer canal: conversa, chatbot, automação, campanha e follow up. Quando o limite do dia acaba, o envio automático espera o dia seguinte.',
       'Números somam todas as Lojas da Conta; o Instagram não entra. "Desses, por QR Code" conta os números ligados pelo nosso servidor Evolution, e não pode passar do total.',
@@ -2001,6 +2033,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'A Conta piloto entra com o complemento ligado, "Absorver o gasto", e uma Loja liberada com limite de 50 reais por mês. Conta sem assinatura usa sem pagar o complemento, e no fim do mês você vê quanto ela gastou.',
     tips: [
+      'Se os ajustes não carregarem, a tela diz isso, com "Tentar de novo".',
       'Loja liberada passa a ver a tela Agentes de IA no menu. As outras não veem nada.',
       'Sem limite, o agente da Loja não liga. Tirar o limite ou a liberação desliga os agentes dela na hora.',
       'Trocar o modelo com a IA ligada testa o modelo novo na hora. Se ele não responder, a IA fica desligada até você escolher outro.',
@@ -2071,6 +2104,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Segunda de manhã você abre a aba: 12 Contas pagantes, 3 em teste (a primeira termina na quarta), 1 com pagamento pendente. Em "Stripe", a Conta pendente aparece em "Pagamentos que falharam" com "Cartão recusado" e "Não recuperado". Você avisa o Gerente dela antes que o Stripe desista de cobrar.',
     tips: [
+      'Se as Contas ou o Stripe não responderem, os números ficam em "—" e cada lista diz "Não foi possível carregar", com "Tentar de novo". Uma falha nunca aparece como 0 ou "Nenhuma Conta".',
       'Na janela de atendentes de uma Conta, mudar as vagas extras de uma Loja, trocar o preço do atendente extra (quando a Conta já paga extras) e "Emitir de novo" uma nota fiscal parada pedem confirmação antes.',
       'A chave do Stripe não fica nesta tela: é a secret STRIPE_SECRET_KEY do Supabase, a mesma do checkout, do webhook e dos cupons. Trocar de conta do Stripe é trocar as secrets (a chave, o segredo do webhook e os dois preços) de uma vez.',
       '"Em teste" conta só quem está de fato no teste do Stripe. Uma Conta com data de teste antiga e sem assinatura não entra.',
@@ -2125,6 +2159,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     example:
       'Você põe suporte@ e dev@ como destinatários. Um Gestor relata "o funil não abre" pelo botão: os dois recebem o email com o print e a Conta dele, sem ninguém precisar pedir detalhes.',
     tips: [
+      'Se os números ou o valor atual não carregarem, a tela mostra só o aviso, sem o formulário: assim nada é gravado por cima.',
       'Com a lista vazia, os relatos vão para o endereço que envia os relatórios por email. Todo relato fica guardado no ConvoFlow de qualquer jeito.',
       'Se aparecer "Não foi possível carregar a lista de quem recebe os relatos", clique em "Tentar de novo". Enquanto a lista não carrega, o campo e o "Salvar" não aparecem: assim a lista salva nunca é trocada por um campo vazio sem querer.',
       'O número de envio é da plataforma, não do cliente: o relatório de qualquer Conta sai por ele. Use um número que não seja de atendimento.',

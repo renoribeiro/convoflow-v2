@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Check, Filter, X } from 'lucide-react';
 import { useTags } from '@/hooks/useTags';
 import { useOwnerFilterOptions } from '@/hooks/useOwnerFilterOptions';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { memberInitials } from '@/hooks/useTeamDirectory';
 import { TagBadge } from '@/components/etiquetas/TagBadge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -79,11 +80,13 @@ interface ConversationFiltersModalProps {
  * então é a da Loja aberta no seletor, e só ela.
  */
 export function ConversationFiltersModal({ isOpen, onClose, value, onChange }: ConversationFiltersModalProps) {
-  const { tags, isLoading: isLoadingTags } = useTags();
+  const etiquetas = useTags();
+  const { tags, isLoading: isLoadingTags } = etiquetas;
   // Seção "Responsável": só existe para gestor/gerente (o mesmo gate da pílula
   // "Responsável indisponível"). Para o atendente `canFilter` é false e a
   // seção não é montada — não é escondida, não existe.
-  const { canFilter: canFilterByOwner, options: owners, isLoading: isLoadingOwners } = useOwnerFilterOptions();
+  const responsaveis = useOwnerFilterOptions();
+  const { canFilter: canFilterByOwner, options: owners, isLoading: isLoadingOwners } = responsaveis;
   const update = (patch: Partial<ConversationsFilterState>) => onChange({ ...value, ...patch });
   const selectedTags = new Set(value.tagIds);
   const selectedOwners = new Set(value.assignedProfileIds);
@@ -179,6 +182,14 @@ export function ConversationFiltersModal({ isOpen, onClose, value, onChange }: C
                   <Skeleton className="h-9 w-full" />
                   <Skeleton className="h-9 w-full" />
                 </>
+              ) : etiquetas.falhou ? (
+                <ErroAoCarregar
+                  cartao
+                  oQue="as etiquetas"
+                  titulo="Não foi possível carregar as etiquetas desta Loja."
+                  tentando={etiquetas.tentando}
+                  onTentarDeNovo={etiquetas.tentarDeNovo}
+                />
               ) : tags.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-3">
                   Nenhuma etiqueta nesta Loja ainda. Crie no botão "Etiquetas", no topo das Conversas.
@@ -227,6 +238,14 @@ export function ConversationFiltersModal({ isOpen, onClose, value, onChange }: C
                       <Skeleton className="h-9 w-full" />
                       <Skeleton className="h-9 w-full" />
                     </>
+                  ) : responsaveis.falhou ? (
+                    <ErroAoCarregar
+                      cartao
+                      oQue="o time"
+                      titulo="Não foi possível carregar o time desta Loja."
+                      tentando={responsaveis.tentando}
+                      onTentarDeNovo={responsaveis.tentarDeNovo}
+                    />
                   ) : owners.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-3">
                       Ninguém no time desta Loja ainda. Convide pessoas em Equipe, no menu ao lado.

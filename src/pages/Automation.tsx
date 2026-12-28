@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -68,15 +70,20 @@ const Automation = () => {
   const [deleteTarget, setDeleteTarget] = useState<AutomationFlow | null>(null);
 
   const { toast } = useToast();
-  const { byFlow } = useAutomationStats();
+  const estatisticas = useAutomationStats();
+  const { byFlow } = estatisticas;
+  // Execuções que não carregaram aparecem como "—", nunca 0 (lote E do checkup).
+  const execucoes = (id: string) => (estatisticas.falhou ? '—' : byFlow.get(id)?.executions ?? 0);
 
-  const { data: flows = [], isLoading } = useSupabaseQuery({
+  const leituraFluxos = useSupabaseQuery({
     table: 'automation_flows',
     queryKey: ['automation-flows'],
     select: 'id, name, description, active, trigger_type, trigger_config, steps, created_at, updated_at',
     // O select é texto livre: o tipo da linha vem da interface acima, conferida
     // coluna por coluna com o banco de produção.
   }) as unknown as UseQueryResult<AutomationFlow[]>;
+  const { data: flows = [], isLoading } = leituraFluxos;
+  const fluxosFalharam = falhouSemDado(leituraFluxos);
 
   const deleteFlowMutation = useSupabaseMutation({
     table: 'automation_flows',
@@ -156,8 +163,9 @@ const Automation = () => {
   const overallSuccess = useMemo(() => {
     let exec = 0, ok = 0;
     byFlow.forEach((s) => { exec += s.executions; ok += s.completed; });
+    if (estatisticas.falhou) return '—';
     return exec > 0 ? `${Math.round((ok / exec) * 100)}%` : '--';
-  }, [byFlow]);
+  }, [byFlow, estatisticas.falhou]);
 
   const statusBadge = (flow: AutomationFlow, stat?: FlowStat) => {
     if (!flow.active) return <Badge variant="secondary" className="text-xs">Inativo</Badge>;
@@ -182,6 +190,19 @@ const Automation = () => {
       {/* Automações prontas: por Loja, fixas no topo (2026-11-23) */}
       <AutomacoesProntas fluxos={flows} />
 
+      {fluxosFalharam ? (
+        <Card>
+          <CardContent className="p-0">
+            <ErroAoCarregar
+              oQue="as automações desta Loja"
+              erro={leituraFluxos.error}
+              tentando={leituraFluxos.isFetching}
+              onTentarDeNovo={() => void leituraFluxos.refetch()}
+            />
+          </CardContent>
+        </Card>
+      ) : (
+      <>
       {/* Métricas */}
       <div className="grid gap-4 md:grid-cols-4">
         {[
@@ -249,6 +270,20 @@ const Automation = () => {
         </CardContent>
       </Card>
 
+      {estatisticas.falhou && flows.length > 0 && (
+        <Card>
+          <CardContent className="p-4">
+            <ErroAoCarregar
+              cartao
+              oQue="as execuções"
+              titulo="Não foi possível carregar as execuções. Execuções e sucesso aparecem como —."
+              tentando={estatisticas.tentando}
+              onTentarDeNovo={estatisticas.tentarDeNovo}
+            />
+          </CardContent>
+        </Card>
+      )}
+
       {/* Conteúdo */}
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -300,15 +335,15 @@ const Automation = () => {
                       <p className="text-[10px] text-muted-foreground">etapas</p>
                     </div>
                     <div className="rounded-md bg-muted/50 py-1.5">
-                      <p className="text-sm font-semibold">{stat?.executions ?? 0}</p>
+                      <p className="text-sm font-semibold">{execucoes(flow.id)}</p>
                       <p className="text-[10px] text-muted-foreground">execuções</p>
                     </div>
                     <div className="rounded-md bg-muted/50 py-1.5">
-                      <p className="text-sm font-semibold">{stat && stat.executions > 0 ? `${stat.successRate}%` : '--'}</p>
+                      <p className="text-sm font-semibold">{estatisticas.falhou ? '—' : stat && stat.executions > 0 ? `${stat.successRate}%` : '--'}</p>
                       <p className="text-[10px] text-muted-foreground">sucesso</p>
                     </div>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Última execução: {relativeTime(stat?.lastRun ?? null)}</p>
+                  <p className="text-[10px] text-muted-foreground">Última execução: {estatisticas.falhou ? 'não carregou' : relativeTime(stat?.lastRun ?? null)}</p>
 
                   <Separator />
 
@@ -365,7 +400,7 @@ const Automation = () => {
                   header: 'Execuções',
                   headClassName: 'text-center',
                   cellClassName: 'text-center text-sm',
-                  cell: (flow) => <span className="inline-flex items-center gap-1"><Activity className="h-3 w-3 text-muted-foreground" />{byFlow.get(flow.id)?.executions ?? 0}</span>,
+                  cell: (flow) => <span className="inline-flex items-center gap-1"><Activity className="h-3 w-3 text-muted-foreground" />{execucoes(flow.id)}</span>,
                 },
                 {
                   key: 'sucesso',
@@ -374,6 +409,7 @@ const Automation = () => {
                   cellClassName: 'text-center text-sm',
                   cell: (flow) => {
                     const stat = byFlow.get(flow.id);
+                    if (estatisticas.falhou) return <span className="text-muted-foreground">—</span>;
                     return stat && stat.executions > 0 ? (
                       <span className={cn('inline-flex items-center gap-1', stat.failed > 0 ? 'text-warning' : 'text-success')}>
                         {stat.failed > 0 ? <AlertTriangle className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}{stat.successRate}%
@@ -381,7 +417,7 @@ const Automation = () => {
                     ) : <span className="text-muted-foreground">--</span>;
                   },
                 },
-                { key: 'ultima', header: 'Última', cellClassName: 'text-sm text-muted-foreground', cell: (flow) => relativeTime(byFlow.get(flow.id)?.lastRun ?? null) },
+                { key: 'ultima', header: 'Última', cellClassName: 'text-sm text-muted-foreground', cell: (flow) => (estatisticas.falhou ? 'não carregou' : relativeTime(byFlow.get(flow.id)?.lastRun ?? null)) },
               ]}
               actions={(flow) => (
                 <div className="flex items-center justify-end gap-1">
@@ -396,6 +432,8 @@ const Automation = () => {
             />
           </CardContent>
         </Card>
+      )}
+      </>
       )}
 
       <ConfirmationDialog

@@ -1,4 +1,6 @@
 
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
+import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -33,28 +35,32 @@ interface ContactFiltersProps {
 
 
 export const ContactFilters = ({ filters, onFiltersChange, searchByHandle = false }: ContactFiltersProps) => {
-  const { data: stages = [], isLoading: stagesLoading } = useSupabaseQuery({
+  // Lista de escolha que não carregou diz isso, em vez de abrir vazia (lote E do checkup).
+  const leituraEtapas = useSupabaseQuery({
     table: 'funnel_stages',
     queryKey: ['funnel-stages'],
     select: 'id, name, color',
     orderBy: [{ column: 'order', ascending: true }],
     staleTime: 5 * 60 * 1000 // 5 minutos
   }) as unknown as UseQueryResult<EtapaDaLista[]>;
+  const { data: stages = [], isLoading: stagesLoading } = leituraEtapas;
 
-  const { data: sourcesData = [], isLoading: sourcesLoading } = useSupabaseQuery({
+  const leituraFontes = useSupabaseQuery({
     table: 'lead_sources',
     queryKey: ['lead-sources'],
     select: 'id, name',
     staleTime: 5 * 60 * 1000
   }) as unknown as UseQueryResult<OrigemDaLista[]>;
+  const { data: sourcesData = [], isLoading: sourcesLoading } = leituraFontes;
 
-  const { data: tagsData = [], isLoading: tagsLoading } = useSupabaseQuery({
+  const leituraEtiquetas = useSupabaseQuery({
     table: 'tags',
     queryKey: ['tags'],
     select: 'id, name, color',
     orderBy: [{ column: 'name', ascending: true }],
     staleTime: 5 * 60 * 1000
   }) as unknown as UseQueryResult<EtiquetaDaLista[]>;
+  const { data: tagsData = [], isLoading: tagsLoading } = leituraEtiquetas;
 
   // Processar dados para obter valores únicos
   const sources = sourcesData || [];
@@ -113,6 +119,14 @@ export const ContactFilters = ({ filters, onFiltersChange, searchByHandle = fals
           <Label>Etapa do funil</Label>
           {stagesLoading ? (
             <Skeleton className="h-10 w-full" />
+          ) : falhouSemDado(leituraEtapas) ? (
+            <ErroAoCarregar
+              cartao
+              oQue="a lista"
+              titulo="Não foi possível carregar as etapas do funil."
+              tentando={leituraEtapas.isFetching}
+              onTentarDeNovo={() => void leituraEtapas.refetch()}
+            />
           ) : (
             <Select value={filters.stage || 'all'} onValueChange={(value) => updateFilters('stage', value === 'all' ? '' : value)}>
                 <SelectTrigger aria-label="Filtrar por etapa">
@@ -134,6 +148,14 @@ export const ContactFilters = ({ filters, onFiltersChange, searchByHandle = fals
           <Label>Fonte do contato</Label>
           {sourcesLoading ? (
             <Skeleton className="h-10 w-full" />
+          ) : falhouSemDado(leituraFontes) ? (
+            <ErroAoCarregar
+              cartao
+              oQue="a lista"
+              titulo="Não foi possível carregar as fontes."
+              tentando={leituraFontes.isFetching}
+              onTentarDeNovo={() => void leituraFontes.refetch()}
+            />
           ) : (
             <Select value={filters.source || 'all'} onValueChange={(value) => updateFilters('source', value === 'all' ? '' : value)}>
               <SelectTrigger aria-label="Filtrar por fonte">
@@ -162,6 +184,14 @@ export const ContactFilters = ({ filters, onFiltersChange, searchByHandle = fals
                 <Skeleton className="h-6 w-14" />
               </div>
             </div>
+          ) : falhouSemDado(leituraEtiquetas) ? (
+            <ErroAoCarregar
+              cartao
+              oQue="a lista"
+              titulo="Não foi possível carregar as etiquetas."
+              tentando={leituraEtiquetas.isFetching}
+              onTentarDeNovo={() => void leituraEtiquetas.refetch()}
+            />
           ) : (
             <div className="space-y-2">
               <div className="flex flex-wrap gap-1">

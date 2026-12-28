@@ -1,3 +1,4 @@
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -70,7 +71,7 @@ function Autoria({ reply }: { reply: QuickReply }) {
  * leitura.
  */
 export const QuickRepliesSettings = () => {
-  const { quickReplies, isLoading, criar, atualizar, remover } = useQuickReplies();
+  const { quickReplies, isLoading, falhou, tentarDeNovo, tentando, error, criar, atualizar, remover } = useQuickReplies();
 
   const [busca, setBusca] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -171,6 +172,14 @@ export const QuickRepliesSettings = () => {
             <Skeleton className="h-20 w-full" />
             <Skeleton className="h-20 w-full" />
           </div>
+        ) : falhou ? (
+          <ErroAoCarregar
+            compacto
+            oQue="as respostas rápidas desta Loja"
+            erro={error}
+            tentando={tentando}
+            onTentarDeNovo={tentarDeNovo}
+          />
         ) : quickReplies.length === 0 ? (
           <EmptyState
             icon={<Zap />}

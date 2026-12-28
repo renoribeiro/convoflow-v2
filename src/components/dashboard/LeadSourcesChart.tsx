@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/shared/EmptyState';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { PieChart as PieChartIcon } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,7 +30,7 @@ const SourcesTooltip = ({ active, payload }: { active?: boolean; payload?: any[]
 };
 
 export const LeadSourcesChart = ({ period }: LeadSourcesChartProps) => {
-  const { data, total, isLoading } = useLeadSourcesDistribution(period);
+  const { data, total, isLoading, falhou, tentarDeNovo, tentando } = useLeadSourcesDistribution(period);
 
   return (
     <Card>
@@ -42,6 +43,14 @@ export const LeadSourcesChart = ({ period }: LeadSourcesChartProps) => {
       <CardContent>
         {isLoading ? (
           <Skeleton className="h-[220px] w-full rounded-lg" />
+        ) : falhou ? (
+          <ErroAoCarregar
+            compacto
+            className="h-[220px]"
+            oQue="os contatos por fonte"
+            onTentarDeNovo={tentarDeNovo}
+            tentando={tentando}
+          />
         ) : total === 0 ? (
           <EmptyState
             compacto
