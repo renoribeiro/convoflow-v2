@@ -29,6 +29,7 @@ import {
   type SituacaoFunil,
 } from '@/lib/funnel/estadoVazio';
 import { pedirAcaoFunil, type AcaoFunil } from '@/lib/funnel/funilPendente';
+import { lojaComNome } from '@/lib/stores/lojaComNome';
 
 interface EstadoVazioFunilProps {
   situacao: Exclude<SituacaoFunil, 'pronto'>;
@@ -59,7 +60,7 @@ function EscolherLoja({ acao }: { acao: AcaoFunil | null }) {
 
   const abrir = (loja: { id: string; name: string }) => {
     if (acao) pedirAcaoFunil(acao);
-    toast.info(`Abrimos a Loja ${loja.name}.`);
+    toast.info(`Abrimos a ${lojaComNome(loja.name)}.`);
     setActiveTenant(loja.id);
   };
 
@@ -89,7 +90,7 @@ function EscolherLoja({ acao }: { acao: AcaoFunil | null }) {
       ) : stores.length === 1 ? (
         <Button size="sm" onClick={() => abrir(stores[0]!)}>
           <Store className="mr-2 h-4 w-4" aria-hidden="true" />
-          Abrir a Loja {stores[0]!.name}
+          Abrir a {lojaComNome(stores[0]!.name)}
         </Button>
       ) : (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Escolha a Loja">

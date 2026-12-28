@@ -62,6 +62,7 @@ import { ligarApiManual, podeLiberarApiManual } from '@/lib/api/addon';
 import { adminAccessLabel, type AccessLabelTone } from '@/lib/billing/subscriptionView';
 import { avaliarTrocaDeCargo, type LugarDaPessoa } from '@/lib/users/trocaDeCargo';
 import { fraseDoErro } from '@/lib/errors/mensagemDoErro';
+import { lojaComNome } from '@/lib/stores/lojaComNome';
 
 interface User {
   id: string;
@@ -458,7 +459,7 @@ const AdminDashboard = () => {
           source: 'manual',
           actor_user_id: currentUserId,
           note: herda
-            ? `Ação feita a partir do usuário ${email} (Loja ${nomeLoja ?? lojaId}); aplicada na Conta ${nomeConta}.`
+            ? `Ação feita a partir do usuário ${email} (${nomeLoja ? lojaComNome(nomeLoja) : `Loja ${lojaId}`}); aplicada na Conta ${nomeConta}.`
             : `Ação feita a partir do usuário ${email}.`,
         } as never);
 

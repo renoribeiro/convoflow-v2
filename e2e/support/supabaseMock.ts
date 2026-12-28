@@ -440,11 +440,14 @@ function functionResponse(name: string): unknown {
  * `agentesIa: true` libera os Agentes de IA (recurso em piloto, liberado Loja
  * por Loja). Desligado por padrão, como em produção: o menu e as outras telas
  * ficam como o cliente vê.
+ *
+ * `ajustesDaLoja` troca o `settings` da Loja aberta (vazio por padrão), por
+ * exemplo para ela ter o horário salvo em Configurações › Horário.
  */
 export async function installSupabaseMock(
   context: BrowserContext,
   role: MockRole,
-  { sessao = true, agentesIa = false }: { sessao?: boolean; agentesIa?: boolean } = {},
+  { sessao = true, agentesIa = false, ajustesDaLoja }: { sessao?: boolean; agentesIa?: boolean; ajustesDaLoja?: Record<string, unknown> } = {},
 ): Promise<void> {
   const session = sessionFor(role);
 
@@ -531,6 +534,7 @@ export async function installSupabaseMock(
       if (method === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'content-range': `0-${total - 1}/${total}` } });
       if (method === 'GET') {
         const rows = buildRows(table, n, role, tree, filters);
+        if (table === 'tenants' && ajustesDaLoja) for (const r of rows) if (r.id === IDS.tenant && 'settings' in r) r.settings = ajustesDaLoja;
         const extra = prefer.includes('count=') ? { 'content-range': `0-${n - 1}/${total}` } : {};
         return json(route, wantsObject ? rows[0] ?? null : rows, extra);
       }

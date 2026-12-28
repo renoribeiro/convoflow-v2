@@ -7,6 +7,7 @@ import { AVISO_AO_ATENDENTE, MINIMO_DE_CONVERSAS, MINIMO_DE_MENSAGENS, ehPeriodo
 import { criarGateway } from '../_shared/ia/provedores/gateway.ts';
 import { juntarConhecimento, type ItemDoConhecimento } from '../_shared/ia/conhecimento.ts';
 import { estudar, type Material } from '../_shared/ia/estudo.ts';
+import { avisarSeForFalhaDaChave } from '../_shared/ia/avisar-falha.ts';
 
 /**
  * O passo "Aprender com a equipe" (Agentes de IA): lê as conversas de quem o
@@ -147,10 +148,12 @@ Deno.serve(async (req: Request) => {
           p_agente: agente.id,
           p_conversa: null,
           p_tipo: 'estudo',
-          p_modelo: modelo,
+          p_modelo: x.modelo,
           p_entrada: x.tokensEntrada,
           p_saida: x.tokensSaida,
           p_usd: x.custoUsd,
+          p_modelo_pedido: modelo,
+          p_fonte: x.custoFonte,
         });
         if (error) throw new Error(error.message);
       },
@@ -159,6 +162,7 @@ Deno.serve(async (req: Request) => {
   logger.info('agente-ia-estudo', { agenteId, estudo: estudo.id, ok: r.ok, motivo: r.ok ? undefined : r.motivo, detalhe: r.ok ? undefined : r.detalhe });
   if (!r.ok) {
     await marcar('falhou');
+    await avisarSeForFalhaDaChave(admin, r.detalhe, logger);
     const error = r.motivo === 'pouco_material' ? POUCO : (FRASES[r.motivo] ?? TENTE_DE_NOVO);
     return responder({ ok: false, code: r.motivo, error }, 422);
   }

@@ -15,7 +15,9 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { DicaDoCampo } from '@/components/shared/DicaDoCampo';
 import { useNumerosDaLoja, type AgenteIa } from '@/hooks/useAgentesIa';
+import { mudouOnde } from '@/lib/agentesIa/semSalvar';
 import {
+  AVISO_SEM_HORARIO_DA_LOJA,
   conferirOnde,
   DIAS_DA_SEMANA,
   lerHorario,
@@ -23,7 +25,9 @@ import {
   MODOS_DO_HORARIO,
   OPCOES_DE_CONTATOS,
   PASSA_SEMPRE,
+  SEM_HORARIO_DA_LOJA,
   separarPalavras,
+  usaHorarioDaLoja,
   type DadosOnde,
   type Erros,
   type Horario,
@@ -35,12 +39,16 @@ import {
 interface Props {
   agente: AgenteIa;
   nomeDaLoja: string;
+  /** A Loja já salvou o horário em Configurações › Horário? */
+  horarioDaLojaSalvo: boolean;
   podeEditar: boolean;
   salvando: boolean;
   onSalvar: (dados: DadosOnde) => void;
+  /** Avisa o painel quando há mudança não salva (C17). */
+  onAlterado?: (mudou: boolean) => void;
 }
 
-export function PassoOnde({ agente, nomeDaLoja, podeEditar, salvando, onSalvar }: Props) {
+export function PassoOnde({ agente, nomeDaLoja, horarioDaLojaSalvo, podeEditar, salvando, onSalvar, onAlterado }: Props) {
   const leituraNumeros = useNumerosDaLoja(agente.tenant_id);
   const { data: numeros = [], isLoading } = leituraNumeros;
   // Sem a lista de números a escolha não aparece: sem Salvar (lote E do checkup).
@@ -67,6 +75,11 @@ export function PassoOnde({ agente, nomeDaLoja, podeEditar, salvando, onSalvar }
     setModoSugestao(agente.modo_sugestao !== false);
   }, [agente.id, agente.instancias, agente.horario, agente.passagem, agente.contatos, agente.site, agente.modo_sugestao]);
 
+  const mudou = podeEditar && mudouOnde(agente, { instancias, horario, passagem, palavras, depois, contatos, site, modoSugestao });
+  useEffect(() => {
+    onAlterado?.(mudou);
+  }, [mudou, onAlterado]);
+
   const alternarNumero = (id: string, marcado: boolean) =>
     setInstancias((atual) => (marcado ? [...new Set([...atual, id])] : atual.filter((x) => x !== id)));
 
@@ -82,7 +95,7 @@ export function PassoOnde({ agente, nomeDaLoja, podeEditar, salvando, onSalvar }
       contatos,
       site: site.trim() || null,
       modoSugestao,
-    });
+    }, { horarioSalvo: horarioDaLojaSalvo, modoSalvo: lerHorario(agente.horario).modo });
     if (!r.ok) {
       setErros(r.erros);
       return;
@@ -169,16 +182,32 @@ export function PassoOnde({ agente, nomeDaLoja, podeEditar, salvando, onSalvar }
           aria-label="Quando o agente responde"
           className="space-y-2"
         >
-          {MODOS_DO_HORARIO.map((m) => (
-            <Label key={m.valor} htmlFor={`modo-${m.valor}`} className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal">
-              <RadioGroupItem id={`modo-${m.valor}`} value={m.valor} className="mt-1" />
-              <span>
-                <span className="block font-medium">{m.rotulo}</span>
-                <span className="block text-sm text-muted-foreground">{m.descricao}</span>
-              </span>
-            </Label>
-          ))}
+          {MODOS_DO_HORARIO.map((m) => {
+            // Sem horário salvo na Loja, o modo que depende dele fica travado,
+            // a menos que o agente já esteja nele (aí só avisa).
+            const travado = !horarioDaLojaSalvo && usaHorarioDaLoja(m.valor) && lerHorario(agente.horario).modo !== m.valor;
+            return (
+              <Label
+                key={m.valor}
+                htmlFor={`modo-${m.valor}`}
+                className={`flex items-start gap-3 rounded-md border p-3 font-normal ${travado ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+              >
+                <RadioGroupItem id={`modo-${m.valor}`} value={m.valor} className="mt-1" disabled={travado} />
+                <span>
+                  <span className="block font-medium">{m.rotulo}</span>
+                  <span className="block text-sm text-muted-foreground">{m.descricao}</span>
+                  {travado && <span className="block text-sm text-muted-foreground">{SEM_HORARIO_DA_LOJA}</span>}
+                </span>
+              </Label>
+            );
+          })}
         </RadioGroup>
+        {erros['horario.modo'] && <p className="text-sm text-destructive">{erros['horario.modo']}</p>}
+        {!horarioDaLojaSalvo && usaHorarioDaLoja(horario.modo) && (
+          <p className="rounded-md border border-warning/40 bg-warning/15 p-3 text-sm" role="alert" data-testid="aviso-sem-horario-da-loja">
+            {AVISO_SEM_HORARIO_DA_LOJA}
+          </p>
+        )}
 
         {horario.modo === 'personalizado' && (
           <div className="space-y-3 rounded-md border p-3">

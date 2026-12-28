@@ -8,7 +8,7 @@
  * contador sempre à vista. O banco confere de novo (gatilho
  * ab_agentes_ia_conhecimento_confere), então o contador é só aviso.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { FileText, Globe, MessageCircleQuestion, Paperclip, Trash2, Type } from 'lucide-react';
@@ -24,6 +24,7 @@ import { useConhecimentoDoAgente, useGravarConhecimento, useGravarSite, type Con
 import { cabeNoAgente, PAGINAS_PARA_BUSCAR, PAGINAS_POR_AGENTE, paginasDe, TAMANHO_MAXIMO_DO_ARQUIVO_TEXTO, usoDoConhecimento } from '@/lib/agentesIa/limites';
 import { ACEITA_NO_SELETOR, conferirAntesDeEnviar, ROTULO_DO_TIPO, type TipoDeArquivo } from '@/lib/agentesIa/extracao';
 import { quantasPaginas } from '@/lib/agentesIa/siteDaLoja';
+import { mudouSabe } from '@/lib/agentesIa/semSalvar';
 import { SiteDoAgente } from './SiteDoAgente';
 
 interface Props {
@@ -32,6 +33,8 @@ interface Props {
   /** O site do passo "Onde e quando". */
   site: string | null;
   podeEditar: boolean;
+  /** Avisa o painel quando há texto escrito e não adicionado (C17). */
+  onAlterado?: (mudou: boolean) => void;
 }
 
 const ICONE = { texto: Type, pergunta: MessageCircleQuestion, arquivo: FileText } as const;
@@ -59,7 +62,7 @@ const dominioDaPagina = (url: string | null): string => {
   }
 };
 
-export function PassoSabe({ agenteId, tenantId, site, podeEditar }: Props) {
+export function PassoSabe({ agenteId, tenantId, site, podeEditar, onAlterado }: Props) {
   const leitura = useConhecimentoDoAgente(agenteId);
   const { data: todos = [], isLoading } = leitura;
   const { adicionar, remover, enviarArquivo } = useGravarConhecimento(agenteId, tenantId);
@@ -76,6 +79,10 @@ export function PassoSabe({ agenteId, tenantId, site, podeEditar }: Props) {
   const [resposta, setResposta] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
   const seletor = useRef<HTMLInputElement>(null);
+  const mudou = podeEditar && mudouSabe({ texto, pergunta, resposta });
+  useEffect(() => {
+    onAlterado?.(mudou);
+  }, [mudou, onAlterado]);
 
   const conferirEspaco = (novas: number): boolean => {
     const r = cabeNoAgente(usadas, novas);

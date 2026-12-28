@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { DicaDoCampo } from '@/components/shared/DicaDoCampo';
 import { useSequenciasDaLoja, type AgenteIa } from '@/hooks/useAgentesIa';
+import { mudouFollowup } from '@/lib/agentesIa/semSalvar';
 import { conferirFollowup, type DadosFollowup, type Erros } from '@/lib/agentesIa/passos';
 
 interface Props {
@@ -21,9 +22,11 @@ interface Props {
   podeEditar: boolean;
   salvando: boolean;
   onSalvar: (dados: DadosFollowup) => void;
+  /** Avisa o painel quando há mudança não salva (C17). */
+  onAlterado?: (mudou: boolean) => void;
 }
 
-export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props) {
+export function PassoFollowup({ agente, podeEditar, salvando, onSalvar, onAlterado }: Props) {
   const leituraSequencias = useSequenciasDaLoja(agente.tenant_id);
   const { data: sequencias = [], isLoading } = leituraSequencias;
   // Sem a lista de sequências não dá para conferir a escolha: sem Salvar.
@@ -36,6 +39,11 @@ export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props)
     setLigado(agente.followup_ligado);
     setSequenciaId(agente.followup_sequencia_id);
   }, [agente.id, agente.followup_ligado, agente.followup_sequencia_id]);
+
+  const mudou = podeEditar && mudouFollowup(agente, { ligado, sequenciaId });
+  useEffect(() => {
+    onAlterado?.(mudou);
+  }, [mudou, onAlterado]);
 
   const salvar = () => {
     const r = conferirFollowup({ ligado, sequenciaId });
@@ -104,7 +112,7 @@ export function PassoFollowup({ agente, podeEditar, salvando, onSalvar }: Props)
       {ligado && (
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>As mensagens saem das 8h às 20h, e o mesmo cliente não recebe a mesma mensagem duas vezes em 30 dias.</p>
-          <p>No número da API Oficial, depois de 24 horas sem resposta do cliente só sai modelo aprovado pela Meta: use modelos nos passos da sequência.</p>
+          <p>No número da API Oficial, depois de 24 horas sem resposta do cliente só sai template aprovado pela Meta: use templates nos passos da sequência.</p>
         </div>
       )}
 

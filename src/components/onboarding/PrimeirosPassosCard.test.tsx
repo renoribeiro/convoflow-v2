@@ -117,7 +117,7 @@ describe('lista do Gerente', () => {
     montar();
     await userEvent.click(within(linha('whatsapp')).getByRole('button', { name: 'Fazer agora' }));
     expect(setActiveTenant).toHaveBeenCalledWith(LOJA_A.id);
-    expect(toastInfo).toHaveBeenCalledWith('Abrimos a Loja Loja Centro para este passo.');
+    expect(toastInfo).toHaveBeenCalledWith('Abrimos a Loja Centro para este passo.');
     expect(screen.getByTestId('onde')).toHaveTextContent('/dashboard/whatsapp-numbers');
     expect(useTourQueue.getState().pending?.tourId).toBe('conectar-whatsapp');
   });

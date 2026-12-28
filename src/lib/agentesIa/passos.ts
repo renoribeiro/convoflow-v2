@@ -95,7 +95,7 @@ export type Tom = 'amigavel' | 'profissional' | 'descontraido';
 export const FUNCOES: ReadonlyArray<{ valor: Funcao; rotulo: string; descricao: string }> = [
   { valor: 'atendimento', rotulo: 'Atendimento', descricao: 'Tira dúvidas sobre a Loja, os produtos e os serviços.' },
   { valor: 'vendas', rotulo: 'Vendas', descricao: 'Apresenta produtos e leva o cliente até a compra com a equipe.' },
-  { valor: 'agendamento', rotulo: 'Agendamento', descricao: 'Ajuda o cliente a escolher dia e horário de visita ou serviço.' },
+  { valor: 'agendamento', rotulo: 'Agendamento', descricao: 'Anota o dia e o horário que o cliente prefere e passa para a equipe confirmar. Ele não vê a agenda da Loja.' },
 ];
 
 export const TONS: ReadonlyArray<{ valor: Tom; rotulo: string; exemplo: string }> = [
@@ -127,7 +127,7 @@ export const MODOS_DO_HORARIO: ReadonlyArray<{ valor: ModoDoHorario; rotulo: str
   {
     valor: 'fora_do_horario',
     rotulo: 'Só fora do horário de atendimento',
-    descricao: 'Responde quando a Loja está fechada, pelo horário de Configurações › Horário de atendimento.',
+    descricao: 'Responde quando a Loja está fechada, pelo horário de Configurações › Horário.',
   },
   {
     valor: 'dentro_do_horario',
@@ -136,6 +136,19 @@ export const MODOS_DO_HORARIO: ReadonlyArray<{ valor: ModoDoHorario; rotulo: str
   },
   { valor: 'personalizado', rotulo: 'Em dias e horas que eu escolher', descricao: 'Você marca os dias e o intervalo de horas.' },
 ];
+
+/**
+ * Os modos que seguem o horário da Loja (Configurações › Horário). Sem horário
+ * salvo, o servidor usaria um padrão que ninguém escolheu (segunda a sexta, 9h
+ * às 18h, de isOutOfHours): por isso a tela não deixa escolher estes modos
+ * antes de a Loja salvar o horário (checkup, item 12).
+ */
+export const MODOS_PELO_HORARIO_DA_LOJA: readonly ModoDoHorario[] = ['fora_do_horario', 'dentro_do_horario'];
+export const usaHorarioDaLoja = (modo: string | null | undefined): boolean =>
+  MODOS_PELO_HORARIO_DA_LOJA.includes(modo as ModoDoHorario);
+export const SEM_HORARIO_DA_LOJA = 'Salve primeiro o horário da Loja em Configurações › Horário.';
+export const AVISO_SEM_HORARIO_DA_LOJA =
+  'A Loja ainda não salvou o horário em Configurações › Horário. Enquanto isso, este agente usa o horário padrão: de segunda a sexta, das 9h às 18h, no horário de Brasília. Salve o horário da Loja ou escolha outra opção aqui.';
 
 /** 0 = domingo, como o JavaScript e o horário de atendimento da Loja. */
 export const DIAS_DA_SEMANA: ReadonlyArray<{ valor: number; curto: string; nome: string }> = [
@@ -175,7 +188,7 @@ export type QuaisContatos = 'todos' | 'novos';
 
 export const OPCOES_DE_CONTATOS: ReadonlyArray<{ valor: QuaisContatos; rotulo: string; descricao: string }> = [
   { valor: 'todos', rotulo: 'Todos os contatos', descricao: 'Quem já é cliente e quem escreve pela primeira vez.' },
-  { valor: 'novos', rotulo: 'Só contatos novos', descricao: 'Só quem escreve para a Loja pela primeira vez.' },
+  { valor: 'novos', rotulo: 'Só contatos novos', descricao: 'Só quem começou a falar com a Loja nas últimas 24 horas.' },
 ];
 
 /** Quando o agente passa a conversa, sempre. A Loja não desliga nenhum destes. */
@@ -210,8 +223,11 @@ export const siteSchema = z
   .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Escreva só o endereço do site, como exemplo.com.br.')
   .nullable();
 
+// Sem "clientePedePessoa" (T26): o agente sempre passa quando o cliente pede uma
+// pessoa (PASSA_SEMPRE, passagem.ts), e a chave não era lida em lugar nenhum.
+// Agente antigo que ainda tem a chave no JSON: ela é ignorada e some no próximo
+// Salvar do passo. Nenhuma coluna do banco mudou.
 export const passagemSchema = z.object({
-  clientePedePessoa: z.boolean().default(true),
   palavras: z
     .array(z.string().trim().min(2, 'Cada palavra precisa de pelo menos 2 letras.').max(40, 'Cada palavra pode ter até 40 letras.'))
     .max(MAXIMO_DE_PALAVRAS, `No máximo ${MAXIMO_DE_PALAVRAS} palavras.`)
@@ -234,7 +250,6 @@ export type Passagem = z.infer<typeof passagemSchema>;
 
 export const HORARIO_PADRAO: Horario = { modo: 'sempre', dias: [1, 2, 3, 4, 5], inicio: '08:00', fim: '18:00' };
 export const PASSAGEM_PADRAO: Passagem = {
-  clientePedePessoa: true,
   palavras: [],
   depoisDeMensagens: null,
   mensagem: MENSAGEM_PADRAO_AO_PASSAR,
@@ -265,7 +280,6 @@ export function lerPassagem(salvo: unknown): Passagem {
     : [];
   const n = o.depoisDeMensagens;
   return {
-    clientePedePessoa: typeof o.clientePedePessoa === 'boolean' ? o.clientePedePessoa : true,
     palavras,
     depoisDeMensagens: typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 50 ? n : null,
     mensagem: typeof o.mensagem === 'string' && o.mensagem.trim().length >= 5 ? o.mensagem : MENSAGEM_PADRAO_AO_PASSAR,
@@ -330,9 +344,23 @@ export function conferirQuem(dados: unknown): { ok: true; dados: DadosQuem } | {
   return r.success ? { ok: true, dados: r.data } : { ok: false, erros: errosDe(r) };
 }
 
-export function conferirOnde(dados: unknown): { ok: true; dados: DadosOnde } | { ok: false; erros: Erros } {
+/**
+ * `loja`: se a Loja já salvou o horário e qual modo o agente tem hoje. Sem
+ * horário salvo, escolher "dentro" ou "fora do horário" é recusado; quem já
+ * estava nesse modo continua podendo salvar o resto (a tela avisa), porque
+ * nada muda sozinho num agente que já existe.
+ */
+export function conferirOnde(
+  dados: unknown,
+  loja?: { horarioSalvo: boolean; modoSalvo?: string | null },
+): { ok: true; dados: DadosOnde } | { ok: false; erros: Erros } {
   const r = ondeSchema.safeParse(dados);
-  return r.success ? { ok: true, dados: r.data } : { ok: false, erros: errosDe(r) };
+  if (!r.success) return { ok: false, erros: errosDe(r) };
+  const modo = r.data.horario.modo;
+  if (loja && !loja.horarioSalvo && usaHorarioDaLoja(modo) && modo !== loja.modoSalvo) {
+    return { ok: false, erros: { 'horario.modo': SEM_HORARIO_DA_LOJA } };
+  }
+  return { ok: true, dados: r.data };
 }
 
 export function conferirFollowup(dados: unknown): { ok: true; dados: DadosFollowup } | { ok: false; erros: Erros } {

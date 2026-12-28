@@ -56,8 +56,11 @@ const AGENTE = {
 };
 
 /** Liga (ou deixa desligada) a liberação e fixa as linhas das tabelas da tela. */
-async function preparar(context: BrowserContext, papel: MockRole, liberada: boolean): Promise<Page> {
-  await installSupabaseMock(context, papel);
+/** A Loja com o horário salvo em Configurações › Horário. */
+const COM_HORARIO = { business_hours: { timezone: 'America/Sao_Paulo', schedule: { '0': null, '1': { start: '09:00', end: '18:00' }, '2': { start: '09:00', end: '18:00' }, '3': { start: '09:00', end: '18:00' }, '4': { start: '09:00', end: '18:00' }, '5': { start: '09:00', end: '18:00' }, '6': null } } };
+
+async function preparar(context: BrowserContext, papel: MockRole, liberada: boolean, ajustesDaLoja?: Record<string, unknown>): Promise<Page> {
+  await installSupabaseMock(context, papel, { ajustesDaLoja });
   await context.route(/\/rest\/v1\/rpc\/agentes_ia_liberado/, (route) =>
     route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: CORS }) : json(route, liberada),
   );
@@ -211,12 +214,23 @@ test.describe('chave ligada', () => {
     await painel.getByRole('switch', { name: /Inscrever o cliente/ }).click();
     await expect(painel.getByText(/O agente está em modo sugestão/)).toBeVisible();
     await expect(painel.getByText(/das 8h às 20h/)).toBeVisible();
-    await expect(painel.getByText(/só sai modelo aprovado pela Meta/)).toBeVisible();
+    await expect(painel.getByText(/só sai template aprovado pela Meta/)).toBeVisible();
+  });
+
+  test('gestor: sem horário salvo na Loja, "só dentro" e "só fora" ficam travados', async ({ context }) => {
+    const page = await preparar(context, 'gestor', true);
+    await page.goto('/dashboard/ai-agents');
+    await page.getByRole('button', { name: /Editar o agente Ana/ }).click();
+    const painel = page.getByTestId('painel-do-agente');
+    await painel.getByRole('button', { name: /Onde e quando/ }).click();
+    await expect(painel.getByRole('radio', { name: /Só dentro do horário/ })).toBeDisabled();
+    await expect(painel.getByRole('radio', { name: /Só fora do horário/ })).toBeDisabled();
+    await expect(painel.getByText('Salve primeiro o horário da Loja em Configurações › Horário.')).toHaveCount(2);
   });
 
   test('gestor: muda onde e quando, e salva tudo', async ({ context }) => {
     const salvos: Array<Record<string, unknown>> = [];
-    const page = await preparar(context, 'gestor', true);
+    const page = await preparar(context, 'gestor', true, COM_HORARIO);
     await context.route(/\/rest\/v1\/agentes_ia\?/, (route) => {
       if (route.request().method() !== 'PATCH') return route.fallback();
       salvos.push(route.request().postDataJSON());
@@ -569,8 +583,8 @@ test.describe('Admin › Ajustes de IA', () => {
       await page.getByRole('option', { name: 'Absorver o gasto' }).click();
       await expect.poll(() => salvos.length).toBe(2);
 
-      await conta.getByRole('textbox', { name: 'Limite de gasto por mês da Loja Loja Centro' }).fill('50');
-      await conta.getByRole('button', { name: 'Salvar o limite da Loja Loja Centro' }).click();
+      await conta.getByRole('textbox', { name: 'Limite de gasto por mês da Loja Centro' }).fill('50');
+      await conta.getByRole('button', { name: 'Salvar o limite da Loja Centro' }).click();
       await expect.poll(() => salvos.length).toBe(3);
 
       expect(salvos[0]).toEqual([

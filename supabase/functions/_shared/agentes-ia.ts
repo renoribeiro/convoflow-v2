@@ -24,10 +24,18 @@ export {
   REGRAS_FIXAS,
   TETO_PADRAO_CENTAVOS,
   MENSAGEM_AO_SEGURAR,
+  MENSAGEM_AO_PASSAR_FECHADO,
+  mensagemDePassagem,
   instrucoesDeSeguranca,
 } from '../../../src/lib/agentesIa/regrasDeSeguranca.ts';
 export {
+  conferirApoio,
   conferirResposta,
+  normalizarTexto,
+  soCortesia,
+  trechoNoConhecimento,
+  type BaseDoApoio,
+  type ResultadoDoApoio,
   dominioDe,
   semAcento,
   type BaseDaConferencia,
@@ -39,12 +47,17 @@ export {
   MODELO_PADRAO_DE_APOIO,
   MODELO_DA_BUSCA,
   TAMANHO_DO_VETOR,
+  comoRodaHoje,
   custoDaBusca,
+  custoDaResposta,
   custoEmDolar,
+  ROTA_NO_GATEWAY,
+  type FonteDoCusto,
   modeloPorId,
   modelosPara,
   type UsoDoModelo,
 } from '../../../src/lib/agentesIa/modelos.ts';
+export { lojaComNome } from '../../../src/lib/stores/lojaComNome.ts';
 export { MOTIVOS_DA_PASSAGEM, fraseDoMotivo, type MotivoDaPassagem } from '../../../src/lib/agentesIa/motivos.ts';
 export {
   AVISO_AO_ATENDENTE,

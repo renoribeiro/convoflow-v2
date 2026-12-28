@@ -160,7 +160,7 @@ describe('Novo Lead sem etapa, ou na Conta: "Criar lead" desabilitado e o caminh
     kind = 'account';
     montar();
     expect(screen.getByText(/As etapas do funil ficam em cada Loja/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Abrir a Loja Loja Centro' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrir a Loja Centro' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Criar lead' })).toBeDisabled();
     expect(screen.queryByLabelText('Nome *')).toBeNull();
   });

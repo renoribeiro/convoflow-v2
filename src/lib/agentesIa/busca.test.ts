@@ -122,7 +122,7 @@ describe('buscar', () => {
     const b = banco([ITENS[0]!]);
     await buscarNoQueSabe([cliente('sábado')], b.deps);
     expect(b.passos).toEqual(['gasto', 'gravou', 'gasto']);
-    expect(b.deps.registrarGasto).toHaveBeenCalledWith(expect.any(Number), expect.any(Number));
+    expect(b.deps.registrarGasto).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 'tabela');
   });
 
   it('gasto que não grava: nenhum vetor é usado, e a busca segue pelas palavras', async () => {
@@ -146,7 +146,7 @@ describe('buscar', () => {
   });
 
   it('vetor de tamanho errado: falha, não grava pela metade', async () => {
-    const b = banco(ITENS, { ...criarIASimulada(), embutir: async (t) => ({ vetores: t.map(() => [1, 2, 3]), tokensEntrada: 1, custoUsd: 0 }) });
+    const b = banco(ITENS, { ...criarIASimulada(), embutir: async (t) => ({ vetores: t.map(() => [1, 2, 3]), tokensEntrada: 1, custoUsd: 0, custoFonte: 'tabela' }) });
     await buscarNoQueSabe([cliente('corte')], b.deps);
     expect([...b.trechos.values()].flat().every((t) => t.vetor === null)).toBe(true);
   });
@@ -184,11 +184,11 @@ describe('os fios do banco', () => {
     const d = ligarBusca(rpc, { loja: 'L', agente: 'A', conversa: 'C', provedor: null });
     expect(await d.aPreparar(5)).toEqual([]);
     expect(await d.buscar('x', null, 8)).toEqual([]);
-    await d.registrarGasto(100, 0.5);
+    await d.registrarGasto(100, 0.5, 'gateway');
     expect(chamadas).toEqual([
       ['agente_ia_a_indexar', { p_loja: 'L', p_agente: 'A', p_limite: 5 }],
       ['agente_ia_buscar', { p_loja: 'L', p_agente: 'A', p_texto: 'x', p_vetor: null, p_limite: 8 }],
-      ['agente_ia_registrar_gasto', { p_loja: 'L', p_agente: 'A', p_conversa: 'C', p_tipo: 'busca', p_modelo: 'google/gemini-embedding-001', p_entrada: 100, p_saida: 0, p_usd: 0.5 }],
+      ['agente_ia_registrar_gasto', { p_loja: 'L', p_agente: 'A', p_conversa: 'C', p_tipo: 'busca', p_modelo: 'google/gemini-embedding-001', p_entrada: 100, p_saida: 0, p_usd: 0.5, p_modelo_pedido: 'google/gemini-embedding-001', p_fonte: 'gateway' }],
     ]);
   });
 });
@@ -202,7 +202,7 @@ describe('o Gateway', () => {
     const [endereco, init] = buscar.mock.calls[0] as unknown as [string, RequestInit];
     expect(endereco).toBe('https://ai-gateway.vercel.sh/v1/embeddings');
     expect(JSON.parse(String(init.body))).toEqual({
-      model: 'google/gemini-embedding-001', input: ['a', 'b'], dimensions: 768, providerOptions: { gateway: { zeroDataRetention: true } },
+      model: 'google/gemini-embedding-001', input: ['a', 'b'], dimensions: 768, providerOptions: { gateway: { zeroDataRetention: true, disallowPromptTraining: true } },
     });
     expect(r.vetores).toEqual([[0], [1]]);
     expect(r.custoUsd).toBeCloseTo(0.15);

@@ -18,6 +18,7 @@ import { useMetaEmbeddedSignup } from '@/hooks/useMetaEmbeddedSignup';
 import { useTenant } from '@/contexts/TenantContext';
 import { EscolherLojaDoNumero } from './EscolherLojaDoNumero';
 import { newInstanceSchema, type ProviderType } from '@/lib/validations/whatsappInstance';
+import { lojaComNome } from '@/lib/stores/lojaComNome';
 import { ProviderSelector } from './ProviderSelector';
 import {
   OfficialApiForm,
@@ -257,7 +258,7 @@ export const CreateInstanceModal = ({ open, onOpenChange, onSuccess }: CreateIns
                 <Store className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {/* Um elemento só: o gap do flex separava o ponto final do nome. */}
                 <span>
-                  O número vai ficar na Loja <strong className="font-medium text-foreground">{lojaEmFoco.name}</strong>.
+                  O número vai ficar na <strong className="font-medium text-foreground">{lojaComNome(lojaEmFoco.name)}</strong>.
                 </span>
               </p>
             )}

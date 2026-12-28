@@ -42,10 +42,11 @@ import {
 } from '@/hooks/useAgentesIaAdmin';
 import { situacaoDoComplemento, textoDaCobranca } from '@/lib/agentesIa/cobranca';
 import { centavosDe, cotacaoDe, textoDosCentavos, ultimosMeses } from '@/lib/agentesIa/dinheiro';
-import { modelosPara, type UsoDoModelo } from '@/lib/agentesIa/modelos';
+import { comoRodaHoje, modelosPara, type UsoDoModelo } from '@/lib/agentesIa/modelos';
 import { IA_NAO_CONFIGURADA } from '@/lib/agentesIa/passos';
 import { formatCents } from '@/lib/billing/adminBilling';
 import { normalizeForSearch } from '@/lib/help/featureHelp';
+import { lojaComNome } from '@/lib/stores/lojaComNome';
 
 const ROTULO_DO_GASTO: Record<Gasto, string> = {
   absorver: 'Absorver o gasto',
@@ -176,11 +177,14 @@ function QuadroDaIa({ plataforma, chave }: { plataforma: PlataformaDaIa; chave: 
         <SelectContent>
           {modelosPara(uso).map((m) => (
             <SelectItem key={m.id} value={m.id}>
-              {m.nome}. {m.resumo}
+              {m.nome}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
+      <p className="text-sm text-muted-foreground" data-testid={`${id}-hoje`}>
+        {comoRodaHoje(valor)}
+      </p>
     </div>
   );
 
@@ -224,7 +228,7 @@ function QuadroDaIa({ plataforma, chave }: { plataforma: PlataformaDaIa; chave: 
             'Modelo das tarefas de apoio',
             apoio,
             setApoio,
-            <DicaDoCampo rotulo="Modelo das tarefas de apoio" texto="Mais barato. Escreve o resumo que a equipe lê quando o agente passa a conversa e estuda as conversas da equipe." />,
+            <DicaDoCampo rotulo="Modelo das tarefas de apoio" texto="Escreve o resumo que a equipe lê quando o agente passa a conversa, e estuda as conversas da equipe." />,
           )}
           <PrecoDoComplemento salvo={plataforma.preco_mensal_centavos} />
           <div className="space-y-1">
@@ -294,7 +298,7 @@ function LinhaDaLoja({ loja }: { loja: LojaDaIa }) {
           </Label>
           <Switch
             id={`liberada-${loja.id}`}
-            aria-label={`Loja ${loja.nome} liberada`}
+            aria-label={`${lojaComNome(loja.nome)} liberada`}
             checked={loja.liberada}
             disabled={salvarLoja.isPending}
             onCheckedChange={(v) => salvarLoja.mutate({ id: loja.id, liberada: v, teto_centavos: loja.teto_centavos })}
@@ -308,7 +312,7 @@ function LinhaDaLoja({ loja }: { loja: LojaDaIa }) {
           </Label>
           <Input
             id={`teto-${loja.id}`}
-            aria-label={`Limite de gasto por mês da Loja ${loja.nome}`}
+            aria-label={`Limite de gasto por mês da ${lojaComNome(loja.nome)}`}
             inputMode="decimal"
             className="w-44"
             placeholder="Ainda não decidido"
@@ -316,7 +320,7 @@ function LinhaDaLoja({ loja }: { loja: LojaDaIa }) {
             onChange={(e) => setTeto(e.target.value)}
           />
         </div>
-        <Button variant="outline" disabled={teto === salvo || salvarLoja.isPending} onClick={salvarTeto} aria-label={`Salvar o limite da Loja ${loja.nome}`}>
+        <Button variant="outline" disabled={teto === salvo || salvarLoja.isPending} onClick={salvarTeto} aria-label={`Salvar o limite da ${lojaComNome(loja.nome)}`}>
           Salvar limite
         </Button>
       </div>

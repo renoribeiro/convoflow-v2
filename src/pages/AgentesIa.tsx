@@ -24,6 +24,7 @@ import { PainelDoAgente } from '@/components/agentesIa/PainelDoAgente';
 import { useCan, useTenant } from '@/contexts/TenantContext';
 import { useAgentesDaLoja, useNumerosDaLoja } from '@/hooks/useAgentesIa';
 import { useAgentesIaLiberado } from '@/hooks/useAgentesIaLiberado';
+import { parseResponseRuleSettings } from '@/lib/conversations/responseRule';
 
 /** null = painel fechado; 'novo' = criando; senão, o id do agente aberto. */
 type Aberto = null | 'novo' | string;
@@ -83,6 +84,7 @@ const AgentesIa = () => {
         key={aberto ?? 'fechado'}
         tenantId={tenant.id}
         nomeDaLoja={tenant.name}
+        horarioDaLojaSalvo={parseResponseRuleSettings(tenant.settings).businessHoursSaved}
         agente={agenteAberto}
         podeEditar={podeEditar}
         onFechar={() => setAberto(null)}

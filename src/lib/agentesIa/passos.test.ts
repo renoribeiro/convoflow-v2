@@ -14,6 +14,7 @@ import {
   TONS,
   conferirFollowup,
   conferirOnde,
+  SEM_HORARIO_DA_LOJA,
   conferirQuem,
   fraseDoBloqueio,
   impedeOTeste,
@@ -119,7 +120,7 @@ describe('passo 4, Onde e quando', () => {
 
   it('o padrão passa: a qualquer hora, passa quando o cliente pede uma pessoa', () => {
     expect(conferirOnde(onde()).ok).toBe(true);
-    expect(PASSAGEM_PADRAO.clientePedePessoa).toBe(true);
+    expect(PASSAGEM_PADRAO).not.toHaveProperty('clientePedePessoa');
   });
 
   it('horário escolhido: precisa de dia e de fim depois do início', () => {
@@ -185,8 +186,8 @@ describe('passo 4, Onde e quando', () => {
       fim: '18:00',
     });
     expect(lerPassagem('lixo')).toEqual(PASSAGEM_PADRAO);
+    // Agente antigo com a chave que ninguém lia (T26): ela some ao ler.
     expect(lerPassagem({ clientePedePessoa: false, palavras: ['troca', '', 3], depoisDeMensagens: 5, mensagem: 'Já chamo alguém.' })).toEqual({
-      clientePedePessoa: false,
       palavras: ['troca'],
       depoisDeMensagens: 5,
       mensagem: 'Já chamo alguém.',
@@ -227,5 +228,45 @@ describe('passo 6, o que falta para ligar', () => {
     expect(impedeOTeste([])).toBe(false);
     expect(impedeOTeste(['sem_numero'])).toBe(false);
     expect(impedeOTeste(['sem_numero', 'sem_teto'])).toBe(true);
+  });
+});
+
+describe('conferirOnde e o horário da Loja (item 12)', () => {
+  const dados = (modo: string) => ({ instancias: [], horario: { modo }, passagem: {}, contatos: 'todos', site: null, modoSugestao: true });
+
+  it('sem horário salvo, recusa escolher "só fora" ou "só dentro"', () => {
+    for (const modo of ['fora_do_horario', 'dentro_do_horario']) {
+      const r = conferirOnde(dados(modo), { horarioSalvo: false, modoSalvo: 'sempre' });
+      expect(r.ok, modo).toBe(false);
+      if (!r.ok) expect(r.erros['horario.modo']).toBe(SEM_HORARIO_DA_LOJA);
+    }
+  });
+
+  it('sem horário salvo, "a qualquer hora" e "personalizado" passam', () => {
+    expect(conferirOnde(dados('sempre'), { horarioSalvo: false, modoSalvo: 'sempre' }).ok).toBe(true);
+    expect(conferirOnde({ ...dados('personalizado'), horario: { modo: 'personalizado', dias: [1], inicio: '09:00', fim: '12:00' } }, { horarioSalvo: false }).ok).toBe(true);
+  });
+
+  it('quem já estava no modo continua salvando o resto', () => {
+    expect(conferirOnde(dados('fora_do_horario'), { horarioSalvo: false, modoSalvo: 'fora_do_horario' }).ok).toBe(true);
+  });
+
+  it('com horário salvo, tudo passa', () => {
+    expect(conferirOnde(dados('dentro_do_horario'), { horarioSalvo: true, modoSalvo: 'sempre' }).ok).toBe(true);
+  });
+});
+
+describe('a chave "clientePedePessoa" saiu (T26)', () => {
+  it('salvar o passo de um agente antigo não grava mais a chave', () => {
+    const r = conferirOnde({
+      instancias: [],
+      horario: { modo: 'sempre' },
+      passagem: { clientePedePessoa: false, palavras: [], mensagem: 'Já chamo alguém.' },
+      contatos: 'todos',
+      site: null,
+      modoSugestao: true,
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.dados.passagem).not.toHaveProperty('clientePedePessoa');
   });
 });

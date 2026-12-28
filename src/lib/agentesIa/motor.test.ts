@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   HORAS_COM_PESSOA,
+  MINUTOS_DEPOIS_DA_AUTOMACAO,
   atenderMensagem,
   decidirInicio,
   type ContextoDoAgente,
@@ -76,7 +77,7 @@ const contexto = (mudar: Mudar = {}): ContextoDoAgente => {
 };
 
 const RESPOSTA = 'Abrimos sim, sábado das 9h às 13h!';
-const boa = () => criarIASimulada({ acao: 'responder', texto: RESPOSTA });
+const boa = () => criarIASimulada({ acao: 'responder', texto: RESPOSTA, trecho: 'Abrimos sábado das 9h às 13h.' });
 
 /** Cada leitura do banco devolve o próximo contexto; acabou, repete o último. */
 function montar(contextos: ContextoDoAgente[], provedor: IASimulada | null = boa()) {
@@ -92,7 +93,9 @@ function montar(contextos: ContextoDoAgente[], provedor: IASimulada | null = boa
     passar: vi.fn(async (..._a: unknown[]) => undefined),
     registrarGasto: vi.fn(async (..._a: unknown[]) => undefined),
     enviar: vi.fn(async (_t: string) => true),
-    buscarNoQueSabe: vi.fn(async (..._a: unknown[]) => 'Trecho: abrimos sábado.'),
+    marcarAvisoDeParada: vi.fn(async (_c: string) => true),
+    avisarFalhaDaIA: vi.fn(async (_c: number) => undefined),
+    buscarNoQueSabe: vi.fn(async (..._a: unknown[]) => 'Trecho: abrimos sábado das 9h às 13h.'),
   };
 }
 
@@ -112,6 +115,10 @@ describe('quando o agente entra na conversa', () => {
     ['pausado nesta conversa', { estado: estado({ pausado: true }) }, 'pausado'],
     ['chatbot atendendo', { chatbot_ativo: true }, 'chatbot'],
     ['chatbot acabou de passar para a equipe', { chatbot_transferiu: true }, 'chatbot'],
+    ['uma automação mandou mensagem agora', { automacao_ultima: ha(0) }, 'automacao'],
+    ['uma automação mandou mensagem há 9 minutos', { automacao_ultima: ha(9 / 60) }, 'automacao'],
+    ['uma automação mandou mensagem há 11 minutos', { automacao_ultima: ha(11 / 60) }, null],
+    ['nenhuma automação na conversa', { automacao_ultima: null }, null],
     ['uma pessoa escreveu há pouco', { humano_ultimo: ha(1) }, 'pessoa_atendendo'],
     ['uma pessoa escreveu há mais de 12 horas', { humano_ultimo: ha(HORAS_COM_PESSOA + 1) }, null],
     ['só contatos novos, e este é novo', { agente: { contatos: 'novos' } }, null],
@@ -270,6 +277,7 @@ describe('o caminho inteiro, com a IA simulada', () => {
     ['uma pessoa escreveu', { humano_ultimo: AGORA.toISOString() }],
     ['alguém pausou', { estado: estado({ pausado: true }) }],
     ['um chatbot começou', { chatbot_ativo: true }],
+    ['uma automação mandou mensagem', { automacao_ultima: AGORA.toISOString() }],
     ['chegou mensagem nova', { ultima_recebida: 'm2' }],
     ['a Loja desligou o agente', { agente: { ligado: false } }],
   ])('enquanto a IA pensava, %s: não envia', async (_n, mudar) => {
@@ -342,13 +350,78 @@ describe('o caminho inteiro, com a IA simulada', () => {
     },
   );
 
-  it('limite do mês atingido: não chama a IA, não escreve ao cliente e avisa a equipe', async () => {
+  it('limite do mês atingido: não chama a IA, avisa a equipe e o cliente recebe a mensagem de passagem (2026-12-27)', async () => {
     const ia = boa();
     const d = montar([contexto({ bloqueios: ['teto_atingido'] })], ia);
-    expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'teto_atingido', avisouCliente: false });
+    expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'teto_atingido', avisouCliente: true });
     expect(ia.pedidos).toHaveLength(0);
-    expect(d.enviar).not.toHaveBeenCalled();
     expect(d.passar).toHaveBeenCalledTimes(1);
+    expect(d.marcarAvisoDeParada).toHaveBeenCalledWith('conv');
+    expect(d.enviar.mock.calls).toEqual([['Vou chamar a equipe.']]);
+  });
+
+  it('primeira mensagem já vai para a equipe: ele se apresenta antes (C40)', async () => {
+    const d = montar([contexto({ respostas: 0, mensagens: [msg('cliente', 'Quero fazer uma encomenda')] })]);
+    expect(await atenderMensagem(d)).toMatchObject({ fez: 'passou', avisouCliente: true });
+    expect(d.enviar.mock.calls).toEqual([['Oi! Aqui é Bia, assistente virtual da Loja Exemplo.\n\nVou chamar a equipe.']]);
+  });
+
+  describe('o aviso de parada: uma vez por conversa, só dentro das 24 horas', () => {
+    it('já avisado nesta conversa: não manda de novo', async () => {
+      const d = montar([contexto({ bloqueios: ['teto_atingido'], parada_avisada: true })]);
+      expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'teto_atingido', avisouCliente: false });
+      expect(d.enviar).not.toHaveBeenCalled();
+      expect(d.marcarAvisoDeParada).not.toHaveBeenCalled();
+    });
+
+    it('outra chamada ganhou a marca ao mesmo tempo: esta não manda', async () => {
+      const d = montar([contexto({ bloqueios: ['teto_atingido'] })]);
+      d.marcarAvisoDeParada.mockResolvedValue(false);
+      expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'teto_atingido', avisouCliente: false });
+      expect(d.enviar).not.toHaveBeenCalled();
+    });
+
+    it('número oficial fora das 24 horas: não manda e não gasta a marca', async () => {
+      const d = montar([contexto({ bloqueios: ['teto_atingido'], dentro_da_janela: false })]);
+      expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'teto_atingido', avisouCliente: false });
+      expect(d.enviar).not.toHaveBeenCalled();
+      expect(d.marcarAvisoDeParada).not.toHaveBeenCalled();
+    });
+
+    it('modo sugestão: vira sugestão para a equipe, nada sai', async () => {
+      const d = montar([contexto({ bloqueios: ['teto_atingido'], agente: { modo_sugestao: true } })]);
+      expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'teto_atingido', avisouCliente: false });
+      expect(d.sugerir).toHaveBeenCalledWith('conv', 'ag', expect.any(String), 'passagem', 'Vou chamar a equipe.');
+      expect(d.enviar).not.toHaveBeenCalled();
+    });
+
+    it('o WhatsApp não aceitou a resposta: segue em silêncio (não é parada da IA)', async () => {
+      const d = montar([contexto()]);
+      d.enviar.mockResolvedValue(false);
+      expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'nao_enviou', avisouCliente: false });
+      expect(d.marcarAvisoDeParada).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('o aviso aos Superadmins: só chave, crédito ou permissão', () => {
+    it.each([401, 402, 403])('Gateway %i: avisa, e o cliente recebe a passagem', async (codigo) => {
+      const d = montar([contexto()], criarIASimulada(new Error(`gateway ${codigo}`)));
+      expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'falha_da_ia', avisouCliente: true });
+      expect(d.avisarFalhaDaIA).toHaveBeenCalledWith(codigo);
+    });
+
+    it('Gateway fora do ar (503): não avisa o Superadmin', async () => {
+      const d = montar([contexto()], criarIASimulada(new Error('gateway 503')));
+      await atenderMensagem(d);
+      expect(d.avisarFalhaDaIA).not.toHaveBeenCalled();
+    });
+
+    it('a busca falhou por crédito: avisa', async () => {
+      const d = montar([contexto({ busca: true, conhecimento: '' })]);
+      d.buscarNoQueSabe.mockRejectedValue(new Error('gateway 402'));
+      await atenderMensagem(d);
+      expect(d.avisarFalhaDaIA).toHaveBeenCalledWith(402);
+    });
   });
 
   it('agente que sabe muito: a IA recebe só os trechos achados', async () => {
@@ -356,16 +429,17 @@ describe('o caminho inteiro, com a IA simulada', () => {
     const d = montar([contexto({ busca: true, conhecimento: '' })], provedor);
     expect(await atenderMensagem(d)).toMatchObject({ fez: 'respondeu' });
     expect(d.buscarNoQueSabe).toHaveBeenCalledWith([expect.objectContaining({ texto: 'Vocês abrem sábado?' })], 'conv', 'ag');
-    expect(JSON.stringify(provedor.pedidos[0])).toContain('Trecho: abrimos sábado.');
+    expect(JSON.stringify(provedor.pedidos[0])).toContain('Trecho: abrimos sábado das 9h às 13h.');
   });
 
-  it('a busca falhou: passa em silêncio, sem inventar e sem chamar a IA', async () => {
+  it('a busca falhou: passa sem inventar e sem chamar a IA; o cliente recebe a passagem', async () => {
     const provedor = boa();
     const d = montar([contexto({ busca: true, conhecimento: '' })], provedor);
     d.buscarNoQueSabe.mockRejectedValue(new Error('banco'));
-    expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'falha_da_ia', avisouCliente: false });
+    expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'falha_da_ia', avisouCliente: true });
     expect(provedor.pedidos).toHaveLength(0);
-    expect(d.enviar).not.toHaveBeenCalled();
+    expect(d.enviar.mock.calls).toEqual([['Vou chamar a equipe.']]);
+    expect(d.avisarFalhaDaIA).not.toHaveBeenCalled();
   });
 
   it('agente que sabe pouco: não procura, manda tudo', async () => {
@@ -374,10 +448,10 @@ describe('o caminho inteiro, com a IA simulada', () => {
     expect(d.buscarNoQueSabe).not.toHaveBeenCalled();
   });
 
-  it('IA fora do ar: passa em silêncio', async () => {
+  it('IA fora do ar: passa, e o cliente recebe a passagem em vez de silêncio', async () => {
     const d = montar([contexto()], criarIASimulada(new Error('gateway 503')));
-    expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'falha_da_ia', avisouCliente: false });
-    expect(d.enviar).not.toHaveBeenCalled();
+    expect(await atenderMensagem(d)).toEqual({ fez: 'passou', motivo: 'falha_da_ia', avisouCliente: true });
+    expect(d.enviar.mock.calls).toEqual([['Vou chamar a equipe.']]);
   });
 
   it('o WhatsApp não aceitou a mensagem: passa em silêncio', async () => {
@@ -391,5 +465,33 @@ describe('o caminho inteiro, com a IA simulada', () => {
     await atenderMensagem(montar([contexto()], ia));
     expect(ia.pedidos[0]?.conversa).toEqual([{ de: 'cliente', texto: 'Vocês abrem sábado?' }]);
     expect(JSON.stringify(ia.pedidos)).not.toMatch(/"conv"|"m1"|phone|contact/);
+  });
+});
+
+describe('agente e automação na mesma conversa (item 13)', () => {
+  it('são 10 minutos', () => {
+    expect(MINUTOS_DEPOIS_DA_AUTOMACAO).toBe(10);
+  });
+
+  it('logo depois da automação: não chama a IA, não envia, não passa, não avisa', async () => {
+    const ia = boa();
+    const d = montar([contexto({ automacao_ultima: ha(2 / 60) })], ia);
+    expect(await atenderMensagem(d)).toEqual({ fez: 'nada', motivo: 'automacao' });
+    expect(ia.pedidos).toHaveLength(0);
+    expect(d.enviar).not.toHaveBeenCalled();
+    expect(d.passar).not.toHaveBeenCalled();
+    expect(d.sugerir).not.toHaveBeenCalled();
+    expect(d.reservar).not.toHaveBeenCalled();
+  });
+
+  it('a mensagem não se perde: depois dos 10 minutos, a próxima do cliente é respondida com as duas na conversa', async () => {
+    const duas = [msg('agente', 'Oi! Recebemos seu cadastro.'), { ...msg('cliente', 'Vocês abrem sábado?'), id: 'm0' }, msg('cliente', 'E o endereço?')];
+    const ia = boa();
+    const d = montar([contexto({ automacao_ultima: ha(12 / 60), mensagens: duas })], ia);
+    expect(await atenderMensagem(d)).toEqual({ fez: 'respondeu' });
+    expect(mensagensNovas(duas).map((m) => m.texto)).toEqual(['Vocês abrem sábado?', 'E o endereço?']);
+    const pedido = JSON.stringify(ia.pedidos[0]);
+    expect(pedido).toContain('Vocês abrem sábado?');
+    expect(pedido).toContain('E o endereço?');
   });
 });

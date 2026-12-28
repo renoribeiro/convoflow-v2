@@ -35,6 +35,7 @@ import {
 } from '@/lib/onboarding/checklist';
 import { hideChecklist } from '@/lib/onboarding/state';
 import { requestTour } from '@/lib/onboarding/tourQueue';
+import { lojaComNome } from '@/lib/stores/lojaComNome';
 import {
   CHECKLIST_COMO_VOLTAR,
   CHECKLIST_DONE_BODY,
@@ -95,7 +96,7 @@ export function PrimeirosPassosCard() {
         return;
       case 'trocar-loja':
         if (plano.tourId) requestTour(plano.tourId);
-        toast.info(`Abrimos a Loja ${plano.lojaNome} para este passo.`);
+        toast.info(`Abrimos a ${lojaComNome(plano.lojaNome)} para este passo.`);
         navigate(plano.screen);
         setActiveTenant(plano.lojaId);
         return;

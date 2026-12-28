@@ -24,6 +24,7 @@ import { useRole, useTenant } from '@/contexts/TenantContext';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { DicaDoCampo } from '@/components/shared/DicaDoCampo';
 import { canRenameStore } from '@/lib/stores/storeRename';
+import { lojaComNome } from '@/lib/stores/lojaComNome';
 import { useStoreAttendantSeats } from '@/hooks/useStoreAttendantSeats';
 import {
   isStoreFull,
@@ -138,7 +139,7 @@ export default function TeamPage() {
   const description = isGerente
     ? 'Lojas da sua Conta e quem tem acesso a elas.'
     : tenant?.name
-      ? `Pessoas da Loja ${tenant.name}.`
+      ? `Pessoas da ${lojaComNome(tenant.name)}.`
       : 'Escolha uma Loja no seletor do topo para ver a equipe.';
 
   return (

@@ -24,6 +24,7 @@ import { criarGateway } from '../_shared/ia/provedores/gateway.ts';
 import { buscarNoQueSabe } from '../_shared/ia/busca.ts';
 import { ligarBusca } from '../_shared/ia/busca-no-banco.ts';
 import { atenderMensagem, type ContextoDoAgente } from '../_shared/ia/motor.ts';
+import { avisarSeForFalhaDaChave } from '../_shared/ia/avisar-falha.ts';
 
 /** O mesmo valor que a bolha da conversa reconhece ("Agente de IA"). */
 const FONTE_DO_AGENTE = 'agente_ia';
@@ -95,11 +96,18 @@ serve(async (req) => {
         p_agente: a,
         p_conversa: c,
         p_tipo: tipo,
-        p_modelo: modelo,
+        // Quem respondeu de verdade; o pedido fica ao lado (desde 20270101000001).
+        p_modelo: r.modelo,
         p_entrada: r.tokensEntrada,
         p_saida: r.tokensSaida,
         p_usd: r.custoUsd,
+        p_modelo_pedido: modelo,
+        p_fonte: r.custoFonte,
       });
+    },
+    marcarAvisoDeParada: async (c) => (await rpc<boolean>('agente_ia_marcar_aviso_de_parada', { p_conversa: c })) === true,
+    avisarFalhaDaIA: async (codigo) => {
+      await avisarSeForFalhaDaChave(supabase, `gateway ${codigo}`, logger);
     },
     enviar: async (texto) => {
       const { data: instance } = await supabase

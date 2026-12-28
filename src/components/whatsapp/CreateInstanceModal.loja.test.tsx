@@ -110,7 +110,7 @@ describe('Loja em foco: diz onde fica e manda a Loja nos três caminhos', () => 
 
   it('diz a Loja do número', () => {
     abrir();
-    expect(screen.getByTestId('loja-do-numero')).toHaveTextContent('O número vai ficar na Loja Loja Centro.');
+    expect(screen.getByTestId('loja-do-numero')).toHaveTextContent('O número vai ficar na Loja Centro.');
   });
 
   it('QR Code (Evolution)', async () => {

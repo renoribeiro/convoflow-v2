@@ -18,8 +18,8 @@
 //   7. modo sugestão: vira sugestão. Senão confere a janela de 24 horas e envia.
 // =============================================================================
 
-import { fraseDoMotivo, type MotivoDaPassagem } from '../agentes-ia.ts';
-import { chamarIA, resumirConversa, type MensagemDaConversa, type ProvedorDeIA, type RespostaDoProvedor } from './chamar-ia.ts';
+import { fraseDoMotivo, mensagemDePassagem, type MotivoDaPassagem } from '../agentes-ia.ts';
+import { chamarIA, codigoDaFalha, comApresentacao, resumirConversa, type MensagemDaConversa, type ProvedorDeIA, type RespostaDoProvedor } from './chamar-ia.ts';
 import { dentroDoHorarioDoAgente, quandoAEquipeVolta, type HorarioDaLoja } from './horario.ts';
 import { detectarPassagem, ehFigurinha, mensagensNovas, type MensagemDoBanco } from './passagem.ts';
 
@@ -48,11 +48,15 @@ export interface ContextoDoAgente {
   chatbot_ativo: boolean;
   chatbot_transferiu: boolean;
   humano_ultimo: string | null;
+  /** A última mensagem que uma automação mandou nesta conversa (messages.source = 'automation'). */
+  automacao_ultima?: string | null;
   estado: { estado: string; pausado: boolean; passou_em: string | null; retomado_em: string | null; ultima_tratada: string | null; agente_id: string | null } | null;
   respostas: number;
   /** Quantas mensagens o cliente mandou desde que o agente entrou. */
   mensagens_cliente: number;
   dentro_da_janela: boolean;
+  /** O cliente já recebeu o aviso de que o agente parou (limite ou falha da IA). */
+  parada_avisada?: boolean;
   ultima_recebida: string | null;
   mensagens: MensagemDoBanco[];
   /** O agente sabe demais para a IA ler tudo: o conhecimento vem vazio, e a busca acha os trechos. */
@@ -75,18 +79,28 @@ export interface DependenciasDoMotor {
   /** Lança se não gravar. */
   registrarGasto(tipo: 'conversa' | 'resumo', conversa: string, agente: string, modelo: string, r: RespostaDoProvedor): Promise<void>;
   enviar(texto: string): Promise<boolean>;
+  /** Marca que o cliente vai receber o aviso de parada. true = esta chamada ganhou; uma por conversa. */
+  marcarAvisoDeParada(conversa: string): Promise<boolean>;
+  /** Avisa os Superadmins que a IA parou por chave, crédito ou permissão. Nunca lança. */
+  avisarFalhaDaIA(codigo: 401 | 402 | 403): Promise<void>;
   /** Os trechos do que o agente sabe parecidos com a conversa (busca.ts). Lança se não der. */
   buscarNoQueSabe(conversa: MensagemDaConversa[], conversaId: string, agente: string): Promise<string>;
 }
 
 /** Depois que uma pessoa escreve, o agente fica fora por este tempo. */
 export const HORAS_COM_PESSOA = 12;
+/**
+ * Depois que uma automação manda mensagem na conversa, o agente fica fora por
+ * este tempo, para os dois não responderem juntos. A mensagem do cliente que
+ * chegar nesse meio tempo fica em Conversas para a equipe; se o cliente
+ * escrever de novo depois dos 10 minutos, o agente lê as duas e responde.
+ */
+export const MINUTOS_DEPOIS_DA_AUTOMACAO = 10;
 /** A espera para juntar as mensagens picadas do cliente. */
 export const ESPERA_MS = 8_000;
-const MENSAGEM_AO_PASSAR = 'Vou chamar uma pessoa da equipe para continuar com você, só um instante.';
 
 export type MotivoDeNada =
-  | 'sem_agente' | 'ia_nao_configurada' | 'bloqueado' | 'canal' | 'contato_bloqueado' | 'pausado' | 'chatbot' | 'pessoa_atendendo'
+  | 'sem_agente' | 'ia_nao_configurada' | 'bloqueado' | 'canal' | 'contato_bloqueado' | 'pausado' | 'chatbot' | 'automacao' | 'pessoa_atendendo'
   | 'fora_do_horario' | 'contato_antigo' | 'sem_mensagem' | 'sem_acesso' | 'mais_nova' | 'ja_tratada' | 'mudou';
 
 export type ResultadoDoMotor =
@@ -106,6 +120,8 @@ export function decidirInicio(c: ContextoDoAgente | null, agora: Date): MotivoDe
   if (c.contato_bloqueado) return 'contato_bloqueado';
   if (c.estado?.pausado) return 'pausado';
   if (c.chatbot_ativo || c.chatbot_transferiu) return 'chatbot';
+  const automacao = ms(c.automacao_ultima);
+  if (automacao > 0 && agora.getTime() - automacao < MINUTOS_DEPOIS_DA_AUTOMACAO * 60_000) return 'automacao';
 
   const pessoa = ms(c.humano_ultimo);
   const recente = agora.getTime() - pessoa < HORAS_COM_PESSOA * 3_600_000;
@@ -126,12 +142,14 @@ export function decidirInicio(c: ContextoDoAgente | null, agora: Date): MotivoDe
 const paraAIA = (mensagens: MensagemDoBanco[]): MensagemDaConversa[] =>
   mensagens.filter((m) => m.texto.trim()).map((m) => ({ de: m.de, texto: m.texto }));
 
-/** A mensagem ao passar, com o dia e a hora em que a equipe volta quando a Loja está fechada. */
+/**
+ * A mensagem ao passar, com o dia e a hora em que a equipe volta quando a Loja
+ * está fechada. Na primeira mensagem do agente nesta conversa ele se apresenta
+ * antes, mesmo passando direto para a equipe (Termos 8.4(d)).
+ */
 export function mensagemAoPassar(c: ContextoDoAgente, agora: Date): string {
-  const salva = c.agente?.passagem?.mensagem;
-  const base = typeof salva === 'string' && salva.trim().length >= 5 ? salva.trim() : MENSAGEM_AO_PASSAR;
-  const volta = quandoAEquipeVolta(c.loja?.business_hours, agora);
-  return volta ? `${base}\n\n${volta}` : base;
+  const texto = mensagemDePassagem(c.agente?.passagem?.mensagem, quandoAEquipeVolta(c.loja?.business_hours, agora));
+  return c.respostas === 0 && c.agente ? comApresentacao(texto, c.agente.nome, c.loja?.nome ?? '') : texto;
 }
 
 export async function atenderMensagem(deps: DependenciasDoMotor): Promise<ResultadoDoMotor> {
@@ -163,6 +181,9 @@ export async function atenderMensagem(deps: DependenciasDoMotor): Promise<Result
 
   const passar = async (motivo: MotivoDaPassagem, silencioso: boolean): Promise<ResultadoDoMotor> => {
     const semGastar = motivo === 'teto_atingido' || motivo === 'falha_da_ia';
+    // O agente parou (limite do mês ou IA com problema): o cliente recebe a
+    // mensagem de passagem em vez de silêncio, uma vez por conversa (2026-12-27).
+    const parou = semGastar;
     const resumo = await resumirConversa(paraAIA(c.mensagens), c.plataforma.modelo_apoio, {
       provedor: semGastar ? null : deps.provedor,
       registrarGasto: (modelo, r) => deps.registrarGasto('resumo', c.conversation_id, agente.id, modelo, r),
@@ -175,7 +196,10 @@ export async function atenderMensagem(deps: DependenciasDoMotor): Promise<Result
       if (!d || decidirInicio(d, deps.agora())) return nada('mudou');
     }
     await deps.passar(c.conversation_id, agente.id, motivo, fraseDoMotivo(motivo), resumo);
-    if (silencioso || !c.dentro_da_janela) return { fez: 'passou', motivo, avisouCliente: false };
+    if ((silencioso && !parou) || !c.dentro_da_janela) return { fez: 'passou', motivo, avisouCliente: false };
+    if (parou && (c.parada_avisada || !(await deps.marcarAvisoDeParada(c.conversation_id)))) {
+      return { fez: 'passou', motivo, avisouCliente: false };
+    }
     const texto = mensagemAoPassar(c, deps.agora());
     if (agente.modo_sugestao) {
       await deps.sugerir(c.conversation_id, agente.id, mensagem, 'passagem', texto);
@@ -193,7 +217,9 @@ export async function atenderMensagem(deps: DependenciasDoMotor): Promise<Result
   if (c.busca) {
     try {
       conhecimento = await deps.buscarNoQueSabe(paraAIA(c.mensagens), c.conversation_id, agente.id);
-    } catch {
+    } catch (e) {
+      const codigo = codigoDaFalha(e instanceof Error ? e.message : String(e));
+      if (codigo) await deps.avisarFalhaDaIA(codigo);
       return passar('falha_da_ia', true);
     }
   }
@@ -213,6 +239,8 @@ export async function atenderMensagem(deps: DependenciasDoMotor): Promise<Result
   );
   if (!r.ok) {
     if (r.motivo === 'ia_nao_configurada' || r.motivo === 'bloqueado') return nada('bloqueado');
+    const codigo = r.motivo === 'falha_da_ia' ? codigoDaFalha(r.detalhe) : null;
+    if (codigo) await deps.avisarFalhaDaIA(codigo);
     return passar(r.motivo, r.silencioso);
   }
 

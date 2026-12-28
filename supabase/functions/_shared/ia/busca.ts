@@ -13,7 +13,7 @@
 // Puro: banco e IA chegam por `deps`. Os fios de verdade: busca-no-banco.ts.
 // =============================================================================
 
-import { TAMANHO_DO_VETOR } from '../agentes-ia.ts';
+import { TAMANHO_DO_VETOR, type FonteDoCusto } from '../agentes-ia.ts';
 import type { MensagemDaConversa, ProvedorDeIA } from './chamar-ia.ts';
 
 export const LETRAS_DO_TRECHO = 1500;
@@ -46,7 +46,7 @@ export interface DependenciasDaBusca {
   gravar(item: string, versao: string, trechos: Array<{ texto: string; vetor: string | null }>): Promise<void>;
   buscar(texto: string, vetor: string | null, limite: number): Promise<TrechoAchado[]>;
   /** Grava tokens e custo. Lança se não gravar. */
-  registrarGasto(tokens: number, custoUsd: number): Promise<void>;
+  registrarGasto(tokens: number, custoUsd: number, fonte: FonteDoCusto): Promise<void>;
   agora?(): number;
 }
 
@@ -107,7 +107,7 @@ export async function buscarNoQueSabe(conversa: MensagemDaConversa[], deps: Depe
   /** Lança se a IA falhar ou se o gasto não gravar. */
   const embutir = async (textos: string[]): Promise<string[]> => {
     const r = await deps.provedor!.embutir!(textos);
-    await deps.registrarGasto(r.tokensEntrada, r.custoUsd);
+    await deps.registrarGasto(r.tokensEntrada, r.custoUsd, r.custoFonte);
     return textos.map((_, k) => {
       const v = vetorParaOBanco(r.vetores[k]);
       if (!v) throw new Error('vetor fora do tamanho');

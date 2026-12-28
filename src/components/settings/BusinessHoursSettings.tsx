@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { useTenant, useCan } from '@/contexts/TenantContext';
 import { useResponseRuleSettings } from '@/hooks/useResponseRule';
 import { motivoDoErro } from '@/lib/errors/mensagemDoErro';
+import { lojaComNome } from '@/lib/stores/lojaComNome';
 import {
   TIMEZONE_OPTIONS,
   WEEKDAY_KEYS,
@@ -133,7 +134,7 @@ export const BusinessHoursSettings = () => {
       <Card>
         <CardHeader>
           <CardTitle>{TITLE}</CardTitle>
-          <CardDescription>Os dias e as horas em que a Loja {tenant.name} atende.</CardDescription>
+          <CardDescription>Os dias e as horas em que a {lojaComNome(tenant.name)} atende.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm">
@@ -153,7 +154,7 @@ export const BusinessHoursSettings = () => {
       <CardHeader>
         <CardTitle>{TITLE}</CardTitle>
         <CardDescription>
-          Os dias e as horas em que a Loja {tenant.name} atende. O chatbot usa este horário para saber se está fora do
+          Os dias e as horas em que a {lojaComNome(tenant.name)} atende. O chatbot usa este horário para saber se está fora do
           horário, e a transferência por tempo sem resposta só conta os minutos dentro dele.
         </CardDescription>
       </CardHeader>

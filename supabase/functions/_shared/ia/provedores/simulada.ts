@@ -22,7 +22,7 @@ export function vetorSimulado(texto: string): number[] {
   return v;
 }
 
-type Resposta = string | { acao: 'responder' | 'passar'; motivo?: string; texto: string } | Error;
+type Resposta = string | { acao: 'responder' | 'passar'; motivo?: string; texto: string; trecho?: string } | Error;
 
 /** Responde na ordem da fila; acabou a fila, repete a última. O resumo (formato texto) recebe um resumo pronto. */
 export function criarIASimulada(...fila: Resposta[]): IASimulada {
@@ -36,7 +36,7 @@ export function criarIASimulada(...fila: Resposta[]): IASimulada {
     embutir(textos) {
       embutidos.push(...textos);
       const tokens = Math.ceil(textos.join('').length / 4);
-      return Promise.resolve({ vetores: textos.map(vetorSimulado), tokensEntrada: tokens, custoUsd: custoDaBusca(tokens) });
+      return Promise.resolve({ vetores: textos.map(vetorSimulado), tokensEntrada: tokens, custoUsd: custoDaBusca(tokens), custoFonte: 'tabela' as const });
     },
     responder(p) {
       pedidos.push(p);
@@ -44,9 +44,9 @@ export function criarIASimulada(...fila: Resposta[]): IASimulada {
       if (p.formato !== 'texto') {
         const r = fila[Math.min(i++, fila.length - 1)] ?? { acao: 'responder' as const, texto: 'Olá!' };
         if (r instanceof Error) return Promise.reject(r);
-        texto = typeof r === 'string' ? r : JSON.stringify({ motivo: 'nenhum', ...r });
+        texto = typeof r === 'string' ? r : JSON.stringify({ motivo: 'nenhum', trecho: '', ...r });
       }
-      return Promise.resolve({ texto, tokensEntrada: 1000, tokensSaida: 100, custoUsd: custoEmDolar(p.modelo, 1000, 100) });
+      return Promise.resolve({ texto, tokensEntrada: 1000, tokensSaida: 100, custoUsd: custoEmDolar(p.modelo, 1000, 100), custoFonte: 'tabela' as const, modelo: p.modelo });
     },
   };
 }

@@ -154,7 +154,7 @@ describe('Follow up', () => {
   it('ligado: diz o horário e a regra do número oficial', () => {
     passo();
     expect(screen.getByText(/das 8h às 20h/)).toBeInTheDocument();
-    expect(screen.getByText(/só sai modelo aprovado pela Meta/)).toBeInTheDocument();
+    expect(screen.getByText(/só sai template aprovado pela Meta/)).toBeInTheDocument();
     expect(screen.queryByText(/modo sugestão/)).toBeNull();
     expect(screen.queryByText(/ainda não/i)).toBeNull();
   });
@@ -168,5 +168,18 @@ describe('Follow up', () => {
     passo({ followup_ligado: false, modo_sugestao: true });
     expect(screen.queryByText(/modo sugestão/)).toBeNull();
     expect(screen.queryByText(/das 8h às 20h/)).toBeNull();
+  });
+});
+
+describe('o que foi escrito e não adicionado (C17)', () => {
+  it('avisa o painel enquanto há texto no campo, e para de avisar quando ele fica vazio', async () => {
+    const onAlterado = vi.fn();
+    comQuery(<PassoSabe agenteId={AGENTE} tenantId={LOJA} site={null} podeEditar onAlterado={onAlterado} />);
+    const campo = await screen.findByLabelText('O que o agente precisa saber');
+    expect(onAlterado).toHaveBeenLastCalledWith(false);
+    fireEvent.change(campo, { target: { value: 'Abrimos às 9h.' } });
+    await waitFor(() => expect(onAlterado).toHaveBeenLastCalledWith(true));
+    fireEvent.change(campo, { target: { value: '' } });
+    await waitFor(() => expect(onAlterado).toHaveBeenLastCalledWith(false));
   });
 });

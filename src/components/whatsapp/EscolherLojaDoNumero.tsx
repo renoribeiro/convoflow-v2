@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { useTenant } from '@/contexts/TenantContext';
 import { useMyStores } from '@/hooks/useMyStores';
 import { pedirConectarNumero } from '@/lib/whatsapp/conectarPendente';
+import { lojaComNome } from '@/lib/stores/lojaComNome';
 
 export const TEXTO_NUMERO_FICA_NA_LOJA =
   'O número de WhatsApp fica numa Loja, não na Conta. Escolha a Loja deste número.';
@@ -26,7 +27,7 @@ export function EscolherLojaDoNumero({ reabrirJanela = true }: { reabrirJanela?:
 
   const abrir = (loja: { id: string; name: string }) => {
     if (reabrirJanela) pedirConectarNumero();
-    toast.info(`Abrimos a Loja ${loja.name}.`);
+    toast.info(`Abrimos a ${lojaComNome(loja.name)}.`);
     setActiveTenant(loja.id);
   };
 
@@ -56,7 +57,7 @@ export function EscolherLojaDoNumero({ reabrirJanela = true }: { reabrirJanela?:
           {stores.map((loja) => (
             <Button key={loja.id} size="sm" variant={stores.length === 1 ? 'default' : 'outline'} onClick={() => abrir(loja)}>
               <Store className="mr-2 h-4 w-4" aria-hidden="true" />
-              {stores.length === 1 ? `Abrir a Loja ${loja.name}` : loja.name}
+              {stores.length === 1 ? `Abrir a ${lojaComNome(loja.name)}` : loja.name}
             </Button>
           ))}
         </div>

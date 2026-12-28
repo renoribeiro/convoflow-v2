@@ -3,13 +3,14 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { corpoDaRecusa, decidirAcessoDoChamador } from '../_shared/conta-acesso.ts';
 import { createLogger } from '../_shared/logger.ts';
 import { buildCorsHeaders } from '../_shared/validation.ts';
-import { MENSAGEM_AO_SEGURAR } from '../_shared/agentes-ia.ts';
+import { mensagemDePassagem } from '../_shared/agentes-ia.ts';
 import { criarGateway } from '../_shared/ia/provedores/gateway.ts';
 import { juntarConhecimento, type ItemDoConhecimento } from '../_shared/ia/conhecimento.ts';
 import { quandoAEquipeVolta, type HorarioDaLoja } from '../_shared/ia/horario.ts';
 import { buscarNoQueSabe } from '../_shared/ia/busca.ts';
 import { ligarBusca } from '../_shared/ia/busca-no-banco.ts';
 import { lerConversa, testarAgente } from '../_shared/ia/testar.ts';
+import { avisarSeForFalhaDaChave } from '../_shared/ia/avisar-falha.ts';
 
 /**
  * O chat do passo "Testar e ligar" (Agentes de IA): o Gerente ou o Gestor
@@ -102,8 +103,7 @@ Deno.serve(async (req: Request) => {
 
   const horario = (loja.settings as { business_hours?: HorarioDaLoja } | null)?.business_hours ?? null;
   const passagem = (agente.passagem ?? null) as { palavras?: unknown; depoisDeMensagens?: unknown; mensagem?: unknown } | null;
-  const base = typeof passagem?.mensagem === 'string' && passagem.mensagem.trim() ? passagem.mensagem.trim() : MENSAGEM_AO_SEGURAR;
-  const volta = quandoAEquipeVolta(horario, new Date());
+  const aoPassar = mensagemDePassagem(passagem?.mensagem, quandoAEquipeVolta(horario, new Date()));
 
   // Acima de 30 páginas, só os trechos parecidos com a pergunta (como na conversa).
   let conhecimento = juntarConhecimento((itens ?? []) as ItemDoConhecimento[]);
@@ -118,6 +118,7 @@ Deno.serve(async (req: Request) => {
     }
   } catch (e) {
     logger.error('agente-ia-teste: a busca falhou', { agenteId, error: e instanceof Error ? e.message : String(e) });
+    await avisarSeForFalhaDaChave(admin, e instanceof Error ? e.message : String(e), logger);
     return responder({ ok: false, error: TENTE_DE_NOVO }, 500);
   }
 
@@ -132,7 +133,7 @@ Deno.serve(async (req: Request) => {
       bloqueios,
     },
     passagem,
-    volta ? `${base}\n\n${volta}` : base,
+    aoPassar,
     {
       provedor,
       registrarGasto: async (modelo, r) => {
@@ -141,15 +142,22 @@ Deno.serve(async (req: Request) => {
           p_agente: agente.id,
           p_conversa: null,
           p_tipo: 'teste',
-          p_modelo: modelo,
+          p_modelo: r.modelo,
           p_entrada: r.tokensEntrada,
           p_saida: r.tokensSaida,
           p_usd: r.custoUsd,
+          p_modelo_pedido: modelo,
+          p_fonte: r.custoFonte,
         });
         if (error) throw new Error(error.message);
       },
     },
   );
   logger.info('agente-ia-teste', { agenteId, acao: resultado.acao, motivo: resultado.acao === 'passar' ? resultado.motivo : undefined });
+  if (resultado.acao === 'passar' && resultado.erro) {
+    await avisarSeForFalhaDaChave(admin, resultado.erro, logger);
+    const { erro: _erro, ...semErro } = resultado;
+    return responder({ ok: true, ...semErro }, 200);
+  }
   return responder({ ok: true, ...resultado }, 200);
 });

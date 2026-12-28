@@ -19,7 +19,7 @@ const ctx = (conversa: MensagemDaConversa[]) => ({
 });
 const gasto = () => vi.fn(async () => undefined);
 const testar = (conversa: MensagemDaConversa[], texto: string, passagem: Parameters<typeof testarAgente>[1] = null, registrarGasto = gasto()) =>
-  testarAgente(ctx(conversa), passagem, 'Vou chamar a equipe.', { provedor: criarIASimulada({ acao: 'responder', texto }), registrarGasto });
+  testarAgente(ctx(conversa), passagem, 'Vou chamar a equipe.', { provedor: criarIASimulada({ acao: 'responder', texto, trecho: 'Abrimos sábado das 9h às 13h.' }), registrarGasto });
 
 describe('o pedido que vem do navegador', () => {
   it('só aceita a conversa que termina com o cliente', () => {
@@ -53,8 +53,14 @@ describe('a conversa de teste usa o mesmo motor', () => {
   it('pedir uma pessoa passa a conversa sem chamar a IA', async () => {
     const registrar = gasto();
     const r = await testar(pergunta('quero falar com um atendente'), 'x', null, registrar);
-    expect(r).toMatchObject({ acao: 'passar', motivo: 'pediu_pessoa', texto: 'Vou chamar a equipe.' });
+    // Primeira mensagem: ele se apresenta antes de passar (Termos 8.4(d), C40).
+    expect(r).toMatchObject({ acao: 'passar', motivo: 'pediu_pessoa', texto: 'Oi! Aqui é Bia, assistente virtual da Loja Exemplo.\n\nVou chamar a equipe.' });
     expect(registrar).not.toHaveBeenCalled();
+  });
+
+  it('depois da primeira resposta, passa sem se apresentar de novo', async () => {
+    const conversa: MensagemDaConversa[] = [{ de: 'cliente', texto: 'Oi' }, { de: 'agente', texto: 'Olá' }, { de: 'cliente', texto: 'quero falar com um atendente' }];
+    expect(await testar(conversa, 'x')).toMatchObject({ acao: 'passar', texto: 'Vou chamar a equipe.' });
   });
 
   it('o número de mensagens escolhido pela Loja conta as do cliente', async () => {

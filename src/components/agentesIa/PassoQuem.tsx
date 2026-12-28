@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { DicaDoCampo } from '@/components/shared/DicaDoCampo';
+import { mudouQuem } from '@/lib/agentesIa/semSalvar';
 import { FUNCOES, TONS, conferirQuem, type DadosQuem, type Erros, type Funcao, type Tom } from '@/lib/agentesIa/passos';
 import type { AgenteIa } from '@/hooks/useAgentesIa';
 
@@ -17,9 +18,11 @@ interface Props {
   podeEditar: boolean;
   salvando: boolean;
   onSalvar: (dados: DadosQuem) => void;
+  /** Avisa o painel quando há mudança não salva (C17). */
+  onAlterado?: (mudou: boolean) => void;
 }
 
-export function PassoQuem({ agente, podeEditar, salvando, onSalvar }: Props) {
+export function PassoQuem({ agente, podeEditar, salvando, onSalvar, onAlterado }: Props) {
   const [nome, setNome] = useState(agente?.nome ?? '');
   const [funcao, setFuncao] = useState<Funcao | ''>((agente?.funcao as Funcao) ?? '');
   const [tom, setTom] = useState<Tom | ''>((agente?.tom as Tom) ?? 'amigavel');
@@ -30,6 +33,11 @@ export function PassoQuem({ agente, podeEditar, salvando, onSalvar }: Props) {
     setFuncao((agente?.funcao as Funcao) ?? '');
     setTom((agente?.tom as Tom) ?? 'amigavel');
   }, [agente?.id, agente?.nome, agente?.funcao, agente?.tom]);
+
+  const mudou = podeEditar && mudouQuem(agente, { nome, funcao, tom });
+  useEffect(() => {
+    onAlterado?.(mudou);
+  }, [mudou, onAlterado]);
 
   const salvar = () => {
     const r = conferirQuem({ nome, funcao, tom });
@@ -56,7 +64,7 @@ export function PassoQuem({ agente, podeEditar, salvando, onSalvar }: Props) {
           value={nome}
           maxLength={60}
           disabled={!podeEditar}
-          placeholder="Ex.: Ana, assistente da Loja"
+          placeholder="Ex.: Ana"
           onChange={(e) => setNome(e.target.value)}
           aria-invalid={!!erros.nome}
         />

@@ -10,15 +10,29 @@
 //
 // Nada de dado pessoal: vai o texto das mensagens e o que a Loja ensinou.
 // Telefone e nome do cliente não vão (montarPedido nem os recebe).
-// zeroDataRetention pede que o fornecedor não guarde nem treine com a conversa.
+//
+// OPCOES_DO_GATEWAY vai em TODO pedido (conversa, resumo, estudo, teste e
+// vetores da busca), e só por este arquivo sai pedido para a IA:
+//   - zeroDataRetention: só passa por fornecedor que não guarda a conversa;
+//   - disallowPromptTraining (desde 2026-12-27): só passa por fornecedor que
+//     não treina com ela. Por padrão o Gateway NÃO filtra, e o agente roda no
+//     crédito grátis: é este campo que sustenta a seção 12 da Política.
+// Sem fornecedor que cumpra os dois, o Gateway recusa, a chamada falha e a
+// conversa vai para a equipe. Tirar um dos dois deixa a Política falsa
+// (src/lib/agentesIa/gatewaySemTreino.test.ts confere).
 // =============================================================================
 
-import { custoDaBusca, custoEmDolar, MODELO_DA_BUSCA, modeloPorId, TAMANHO_DO_VETOR } from '../../agentes-ia.ts';
+import { custoDaBusca, custoDaResposta, MODELO_DA_BUSCA, modeloPorId, TAMANHO_DO_VETOR } from '../../agentes-ia.ts';
 import type { PedidoParaIA, ProvedorDeIA, RespostaDoProvedor, VetoresDoProvedor } from '../chamar-ia.ts';
 
 const ENDERECO = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 const ENDERECO_DA_BUSCA = 'https://ai-gateway.vercel.sh/v1/embeddings';
+/** Vai em todo pedido. Ver o cabeçalho: tirar qualquer um deixa a Política falsa. */
+export const OPCOES_DO_GATEWAY = Object.freeze({ zeroDataRetention: true, disallowPromptTraining: true } as const);
+const providerOptions = () => ({ gateway: { ...OPCOES_DO_GATEWAY } });
 export const TEMPO_MAXIMO_MS = 30_000;
+/** Gravado em agentes_ia_gastos.modelo quando o Gateway não disse quem respondeu. */
+export const MODELO_DESCONHECIDO = 'desconhecido';
 /** O estudo lê meses de conversa: demora mais, e ninguém está esperando no WhatsApp. */
 export const TEMPO_MAXIMO_DO_ESTUDO_MS = 90_000;
 
@@ -31,11 +45,13 @@ const FORMATO_DA_RESPOSTA = {
     schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['acao', 'motivo', 'texto'],
+      required: ['acao', 'motivo', 'texto', 'trecho'],
       properties: {
         acao: { type: 'string', enum: ['responder', 'passar'] },
         motivo: { type: 'string', enum: ['nenhum', 'pediu_pessoa', 'nao_sabe', 'reclamacao', 'pagamento'] },
         texto: { type: 'string' },
+        // A frase do conhecimento que sustenta a resposta (conferirApoio procura).
+        trecho: { type: 'string' },
       },
     },
   },
@@ -72,9 +88,40 @@ const FORMATO_DO_APRENDIZADO = {
 
 const FORMATOS = { json: FORMATO_DA_RESPOSTA, aprendizado: FORMATO_DO_APRENDIZADO } as const;
 
-interface RespostaDoGateway {
-  choices?: Array<{ message?: { content?: string | null } }>;
+/** O que o Gateway conta de cada pedido (provider_metadata.gateway). */
+interface MetaDoGateway {
+  cost?: unknown;
+  marketCost?: unknown;
+  routing?: { canonicalSlug?: unknown; originalModelId?: unknown };
+}
+type ComMeta = { provider_metadata?: { gateway?: MetaDoGateway }; providerMetadata?: { gateway?: MetaDoGateway } };
+
+interface RespostaDoGateway extends ComMeta {
+  model?: unknown;
+  choices?: Array<{ message?: { content?: string | null } & ComMeta }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+const metaDe = (...onde: Array<ComMeta | undefined>): MetaDoGateway | null => {
+  for (const x of onde) {
+    const m = x?.provider_metadata?.gateway ?? x?.providerMetadata?.gateway;
+    if (m && typeof m === 'object') return m;
+  }
+  return null;
+};
+
+/**
+ * O modelo que RESPONDEU. As regras do Vercel podem trocar o modelo pedido;
+ * o nome do pedido nunca conta como resposta (só quando o Gateway diz que foi
+ * ele). Desconhecido: null, e o custo vai pelo preço mais caro.
+ */
+export function modeloQueRespondeu(dados: RespostaDoGateway, pedido: string): string | null {
+  const meta = metaDe(dados.choices?.[0]?.message, dados);
+  const slug = meta?.routing?.canonicalSlug;
+  if (typeof slug === 'string' && slug.includes('/')) return slug;
+  const modelo = dados.model;
+  if (typeof modelo === 'string' && modelo.includes('/') && modelo !== pedido) return modelo;
+  return null;
 }
 
 export function corpoDoPedido(p: PedidoParaIA): Record<string, unknown> {
@@ -92,11 +139,11 @@ export function corpoDoPedido(p: PedidoParaIA): Record<string, unknown> {
       ...conversa.map((m) => ({ role: m.de === 'cliente' ? 'user' : 'assistant', content: m.texto })),
     ],
     ...(p.formato === 'texto' ? {} : { response_format: FORMATOS[p.formato] }),
-    providerOptions: { gateway: { zeroDataRetention: true } },
+    providerOptions: providerOptions(),
   };
 }
 
-interface VetoresDoGateway {
+interface VetoresDoGateway extends ComMeta {
   data?: Array<{ index?: number; embedding?: number[] }>;
   usage?: { prompt_tokens?: number; total_tokens?: number };
 }
@@ -114,7 +161,7 @@ export function criarGateway(chave: string | null | undefined, buscar: typeof fe
         model: MODELO_DA_BUSCA,
         input: textos,
         dimensions: TAMANHO_DO_VETOR,
-        providerOptions: { gateway: { zeroDataRetention: true } },
+        providerOptions: providerOptions(),
       }),
       signal: AbortSignal.timeout(TEMPO_MAXIMO_MS),
     });
@@ -130,7 +177,11 @@ export function criarGateway(chave: string | null | undefined, buscar: typeof fe
     });
     const contados = dados.usage?.prompt_tokens ?? dados.usage?.total_tokens;
     const tokensEntrada = typeof contados === 'number' ? contados : Math.ceil(textos.join('').length / 3);
-    return { vetores, tokensEntrada, custoUsd: custoDaBusca(tokensEntrada) };
+    const meta = metaDe(dados);
+    const real = custoDaResposta(meta, null, 0, 0);
+    return real.fonte === 'gateway'
+      ? { vetores, tokensEntrada, custoUsd: real.custoUsd, custoFonte: 'gateway' }
+      : { vetores, tokensEntrada, custoUsd: custoDaBusca(tokensEntrada), custoFonte: 'tabela' };
   };
 
   return {
@@ -155,7 +206,17 @@ export function criarGateway(chave: string | null | undefined, buscar: typeof fe
       // Sem a contagem, estima por cima (3 letras por token), para o limite valer.
       const entrada = typeof tokensEntrada === 'number' ? tokensEntrada : Math.ceil(JSON.stringify(corpoDoPedido(p)).length / 3);
       const saida = typeof tokensSaida === 'number' ? tokensSaida : Math.ceil(texto.length / 3);
-      return { texto, tokensEntrada: entrada, tokensSaida: saida, custoUsd: custoEmDolar(p.modelo, entrada, saida) };
+      // O gasto é o de verdade: o custo do Gateway, ou o preço de quem respondeu.
+      const quem = modeloQueRespondeu(dados, p.modelo);
+      const custo = custoDaResposta(metaDe(dados.choices?.[0]?.message, dados), quem, entrada, saida);
+      return {
+        texto,
+        tokensEntrada: entrada,
+        tokensSaida: saida,
+        custoUsd: custo.custoUsd,
+        custoFonte: custo.fonte,
+        modelo: quem ?? MODELO_DESCONHECIDO,
+      };
     },
     async embutir(textos: string[]): Promise<VetoresDoProvedor> {
       try {
@@ -168,6 +229,7 @@ export function criarGateway(chave: string | null | undefined, buscar: typeof fe
           vetores: partes.map((p) => p.vetores[0] ?? []),
           tokensEntrada: partes.reduce((s, p) => s + p.tokensEntrada, 0),
           custoUsd: partes.reduce((s, p) => s + p.custoUsd, 0),
+          custoFonte: partes.every((p) => p.custoFonte === 'gateway') ? 'gateway' : 'tabela',
         };
       }
     },

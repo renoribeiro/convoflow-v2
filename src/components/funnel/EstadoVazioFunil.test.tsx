@@ -58,9 +58,9 @@ describe('Gerente com a Conta em foco', () => {
   it('uma Loja só: um clique entra nela, avisa e pede para reabrir o Novo Lead', async () => {
     montar(<EstadoVazioFunil situacao="conta" acaoDepoisDaLoja="novo-lead" />);
     expect(screen.getByText(/As etapas do funil ficam em cada Loja/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Abrir a Loja Loja Centro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir a Loja Centro' }));
     expect(setActiveTenant).toHaveBeenCalledWith(LOJA_A.id);
-    expect(toastInfo).toHaveBeenCalledWith('Abrimos a Loja Loja Centro.');
+    expect(toastInfo).toHaveBeenCalledWith('Abrimos a Loja Centro.');
     expect(useFunilPendente.getState().pendente?.acao).toBe('novo-lead');
   });
 

@@ -398,6 +398,7 @@ export type Database = {
           estado: string
           inicio_em: string
           motivo: string | null
+          parada_avisada_em: string | null
           passou_em: string | null
           pausado: boolean
           pausado_em: string | null
@@ -416,6 +417,7 @@ export type Database = {
           estado?: string
           inicio_em?: string
           motivo?: string | null
+          parada_avisada_em?: string | null
           passou_em?: string | null
           pausado?: boolean
           pausado_em?: string | null
@@ -433,6 +435,7 @@ export type Database = {
           estado?: string
           inicio_em?: string
           motivo?: string | null
+          parada_avisada_em?: string | null
           passou_em?: string | null
           pausado?: boolean
           pausado_em?: string | null
@@ -546,10 +549,12 @@ export type Database = {
           cotacao_dolar: number
           created_at: string
           custo_centavos: number
+          custo_fonte: string | null
           custo_usd: number
           gasto: string
           id: string
           modelo: string
+          modelo_pedido: string | null
           tenant_id: string
           tipo: string
           tokens_entrada: number
@@ -563,10 +568,12 @@ export type Database = {
           cotacao_dolar: number
           created_at?: string
           custo_centavos?: number
+          custo_fonte?: string | null
           custo_usd?: number
           gasto: string
           id?: string
           modelo: string
+          modelo_pedido?: string | null
           tenant_id: string
           tipo: string
           tokens_entrada?: number
@@ -579,10 +586,12 @@ export type Database = {
           cotacao_dolar?: number
           created_at?: string
           custo_centavos?: number
+          custo_fonte?: string | null
           custo_usd?: number
           gasto?: string
           id?: string
           modelo?: string
+          modelo_pedido?: string | null
           tenant_id?: string
           tipo?: string
           tokens_entrada?: number
@@ -659,6 +668,7 @@ export type Database = {
           atualizado_em: string
           atualizado_por: string | null
           cotacao_dolar: number
+          falha_avisada_dia: string | null
           ia_ligada: boolean
           id: boolean
           modelo_apoio: string
@@ -673,6 +683,7 @@ export type Database = {
           atualizado_em?: string
           atualizado_por?: string | null
           cotacao_dolar?: number
+          falha_avisada_dia?: string | null
           ia_ligada?: boolean
           id?: boolean
           modelo_apoio?: string
@@ -686,6 +697,7 @@ export type Database = {
           atualizado_em?: string
           atualizado_por?: string | null
           cotacao_dolar?: number
+          falha_avisada_dia?: string | null
           ia_ligada?: boolean
           id?: boolean
           modelo_apoio?: string
@@ -7389,6 +7401,7 @@ export type Database = {
         Args: { p_estudo: string; p_resultado: Json }
         Returns: undefined
       }
+      agente_ia_avisar_falha: { Args: { p_codigo: number }; Returns: number }
       agente_ia_avisar_teto: { Args: { p_loja: string }; Returns: number }
       agente_ia_bloqueios: { Args: { p_agente: string }; Returns: string[] }
       agente_ia_buscar: {
@@ -7437,6 +7450,10 @@ export type Database = {
         Args: { p_agente: string; p_ligado: boolean }
         Returns: boolean
       }
+      agente_ia_marcar_aviso_de_parada: {
+        Args: { p_conversa: string }
+        Returns: boolean
+      }
       agente_ia_material: {
         Args: { p_agente: string; p_atendente: string; p_meses: number }
         Returns: Json
@@ -7460,8 +7477,10 @@ export type Database = {
           p_agente: string
           p_conversa: string
           p_entrada: number
+          p_fonte?: string
           p_loja: string
           p_modelo: string
+          p_modelo_pedido?: string
           p_saida: number
           p_tipo: string
           p_usd: number
@@ -8409,6 +8428,7 @@ export type Database = {
           role: string
         }[]
       }
+      loja_com_nome: { Args: { p_nome: string }; Returns: string }
       loja_contact_last_message: {
         Args: {
           p_contact_id?: string

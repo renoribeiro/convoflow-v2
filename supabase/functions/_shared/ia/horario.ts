@@ -1,5 +1,5 @@
 // O relógio do Agente de IA: se ele responde agora, e quando a equipe volta.
-// O horário da Loja é o de Configurações › Horário de atendimento
+// O horário da Loja é o de Configurações › Horário
 // (tenants.settings.business_hours), o mesmo do chatbot (isOutOfHours).
 // Arquivo puro.
 

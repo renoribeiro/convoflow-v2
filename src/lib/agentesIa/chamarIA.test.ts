@@ -76,11 +76,24 @@ describe('sem a chave, nada sai', () => {
 });
 
 describe('o pedido', () => {
+  it('agendamento: anota e passa, nunca diz que um horário está livre (sem agenda ligada)', () => {
+    const t = montarPedido(ctx({ agente: { ...ctx().agente, funcao: 'agendamento' } })).instrucoes;
+    expect(t).toContain('anotar o dia e o horário que o cliente prefere e passar para a equipe confirmar');
+    expect(t).toContain('nunca diga que um dia ou horário está livre, reservado ou marcado');
+    expect(t).not.toContain('ajudar o cliente a escolher dia e horário');
+  });
+
   it('as regras fixas vêm antes de quem é o agente', () => {
     const p = montarPedido(ctx());
     expect(p.instrucoes.indexOf('Regras que valem acima')).toBe(0);
     expect(p.instrucoes.indexOf('chave PIX')).toBeLessThan(p.instrucoes.indexOf('Você é Bia'));
-    expect(p.instrucoes).toContain('assistente virtual da Loja Loja Exemplo');
+    expect(p.instrucoes).toContain('Você é Bia, assistente virtual da Loja Exemplo.');
+    expect(p.instrucoes).not.toContain('Loja Loja');
+    // Loja sem "Loja" no nome: a palavra entra uma vez, nas regras e no "Você é".
+    const centro = montarPedido(ctx({ nomeDaLoja: 'Centro' })).instrucoes;
+    expect(centro).toContain('assistente virtual da Loja Centro.');
+    expect(centro).toContain('Você é Bia, assistente virtual da Loja Centro.');
+    expect(montarPedido(ctx({ nomeDaLoja: '' })).instrucoes).not.toMatch(/Loja a Loja|Loja Loja/);
     expect(p.instrucoes).toContain('lojaexemplo.com.br');
     expect(montarPedido(ctx({ agente: { ...ctx().agente, site: null } })).instrucoes).toContain('não mande link nenhum');
   });
@@ -102,7 +115,7 @@ describe('o pedido', () => {
     expect(corpo.model).toBe('anthropic/claude-sonnet-5.5');
     expect(corpo.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
     expect(corpo.messages[0]?.content).toContain('<conhecimento>');
-    expect(corpo.providerOptions).toEqual({ gateway: { zeroDataRetention: true } });
+    expect(corpo.providerOptions).toEqual({ gateway: { zeroDataRetention: true, disallowPromptTraining: true } });
   });
 
   it('a chave vai só no cabeçalho, e o erro não a repete', async () => {
@@ -115,10 +128,10 @@ describe('o pedido', () => {
     expect(init.body).not.toContain('FAKE-CHAVE');
   });
 
-  it('o custo sai da contagem de tokens; sem contagem, estima por cima', async () => {
+  it('o custo sai da contagem de tokens; sem saber quem respondeu, pelo preço mais caro; sem contagem, estima por cima', async () => {
     const corpo = { choices: [{ message: { content: 'x' } }] };
     const com = criarGateway('FAKE', (async () => Response.json({ ...corpo, usage: { prompt_tokens: 1_000_000, completion_tokens: 1_000_000 } })) as never)!;
-    expect((await com.responder(montarPedido(ctx()))).custoUsd).toBeCloseTo(4.5);
+    expect((await com.responder(montarPedido(ctx()))).custoUsd).toBeCloseTo(12);
     const sem = criarGateway('FAKE', (async () => Response.json(corpo)) as never)!;
     expect((await sem.responder(montarPedido(ctx()))).tokensEntrada).toBeGreaterThan(500);
   });
@@ -134,7 +147,7 @@ describe('o pedido', () => {
 describe('a resposta', () => {
   it('responde e grava o gasto com o modelo', async () => {
     const registrarGasto = gravar();
-    const provedor = criarIASimulada({ acao: 'responder', texto: 'Abrimos sim, sábado das 9h às 13h!' });
+    const provedor = criarIASimulada({ acao: 'responder', texto: 'Abrimos sim, sábado das 9h às 13h!', trecho: 'Abrimos de segunda a sábado, das 9h às 13h.' });
     await expect(chamarIA(ctx(), { provedor, registrarGasto })).resolves.toEqual({
       ok: true,
       texto: 'Abrimos sim, sábado das 9h às 13h!',
@@ -150,10 +163,11 @@ describe('a resposta', () => {
   });
 
   it('a primeira resposta sempre diz que é assistente virtual', async () => {
-    const provedor = criarIASimulada({ acao: 'responder', texto: 'Abrimos sim!' });
+    const provedor = criarIASimulada({ acao: 'responder', texto: 'Abrimos sim!', trecho: 'Abrimos de segunda a sábado' });
     const r = await chamarIA(ctx({ primeiraResposta: true }), { provedor, registrarGasto: gravar() });
     expect(r).toEqual({ ok: true, texto: 'Oi! Aqui é Bia, assistente virtual da Loja Exemplo.\n\nAbrimos sim!' });
     expect(comApresentacao('Sou a Bia, assistente virtual.', 'Bia', 'Loja')).toBe('Sou a Bia, assistente virtual.');
+    expect(comApresentacao('Abrimos sim!', 'Bia', 'Centro')).toBe('Oi! Aqui é Bia, assistente virtual da Loja Centro.\n\nAbrimos sim!');
   });
 
   it.each([

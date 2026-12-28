@@ -17,7 +17,7 @@ export function ligarBusca(
     },
     buscar: async (texto, vetor, limite) =>
       (await rpc<TrechoAchado[] | null>('agente_ia_buscar', { ...quem, p_texto: texto, p_vetor: vetor, p_limite: limite })) ?? [],
-    registrarGasto: async (tokens, custoUsd) => {
+    registrarGasto: async (tokens, custoUsd, fonte) => {
       await rpc('agente_ia_registrar_gasto', {
         ...quem,
         p_conversa: de.conversa,
@@ -26,6 +26,8 @@ export function ligarBusca(
         p_entrada: tokens,
         p_saida: 0,
         p_usd: custoUsd,
+        p_modelo_pedido: MODELO_DA_BUSCA,
+        p_fonte: fonte,
       });
     },
   };
