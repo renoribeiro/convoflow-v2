@@ -27,6 +27,8 @@ import {
   variavelUnica,
 } from './nome-do-lead.ts';
 
+import { ehPedidoParaParar } from './pedido-para-parar.ts';
+
 export type ChatbotNodeType =
   | 'start'
   | 'send_text'
@@ -542,6 +544,12 @@ export interface EngineInput {
    * antes: vale.
    */
   recebida_em?: string | null;
+  /**
+   * O webhook registrou esta mensagem como pedido para parar (palavra-chave de
+   * descadastro, só texto puro)? Quando vem, manda; sem ela, o motor confere o
+   * texto com a mesma lista (_shared/pedido-para-parar.ts).
+   */
+  pedido_para_parar?: boolean | null;
 }
 
 export interface EngineContext {
@@ -641,6 +649,61 @@ export function chegouAntesDaPergunta(
   return recebida < perguntou;
 }
 
+/** Motivos gravados em variables.__fim quando a sessão acaba sem o fluxo terminar. */
+export const VAR_FIM = `${RESERVED_VAR_PREFIX}fim`;
+export const MOTIVO_BLOCO_APAGADO = 'bloco_apagado';
+export const MOTIVO_PEDIU_PARA_PARAR = 'pediu_para_parar';
+
+/** Encerra a sessão ('abandoned') sem enviar mensagem, gravando o motivo. */
+async function encerrarSessaoSemEnviar(
+  supabase: SupabaseClientLike,
+  session: Pick<ChatbotSession, 'id' | 'variables'>,
+  motivo: string,
+): Promise<void> {
+  await updateSession(supabase, session.id, {
+    status: 'abandoned',
+    awaiting_input: false,
+    ended_at: new Date().toISOString(),
+    variables: { ...(session.variables ?? {}), [VAR_FIM]: motivo },
+  });
+}
+
+/**
+ * Valor de uma variável para o bloco Condição: a variável da sessão primeiro (o
+ * que o bot salvou), depois as do sistema (name, first_name, phone, date, time,
+ * datetime, incoming_message), senão vazio. Antes só a da sessão era lida e a
+ * condição sobre variável do sistema dava sempre falso.
+ */
+export function valorDaVariavelDaCondicao(
+  variavel: string | null | undefined,
+  daSessao: Record<string, string>,
+  doSistema: VariableContext,
+): string | null {
+  if (!variavel) return null;
+  const salva = daSessao[variavel];
+  if (salva !== undefined && salva !== null) return salva;
+  const sistema = doSistema[variavel];
+  return sistema === undefined || sistema === null ? null : String(sistema);
+}
+
+/** Como o envio terminou, para a linha da mensagem do bot: 'sent' só se saiu. */
+export function resultadoDoEnvio(
+  saiu: boolean,
+  erro?: unknown,
+): { status: 'sent' | 'failed'; error_message?: string } {
+  if (saiu) return { status: 'sent' };
+  const bruto = erro instanceof Error ? erro.message : erro == null ? '' : String(erro);
+  // O motivo vai para a tela da equipe: sem chave, sem número de telefone.
+  const limpo = bruto
+    .replace(/Bearer\s+\S+/gi, 'Bearer [oculto]')
+    .replace(/[A-Za-z0-9_-]{24,}/g, '[oculto]')
+    .replace(/\d{10,}/g, '[número]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
+  return { status: 'failed', error_message: limpo || 'O provedor não aceitou o envio.' };
+}
+
 // ---------------------------------------------------------------------------
 // Main engine entry point
 // ---------------------------------------------------------------------------
@@ -661,16 +724,39 @@ export async function processChatbotMessage(
   // ------------------------------------------------------------------
   // 1. Look for an existing active session
   // ------------------------------------------------------------------
-  const { data: session, error: sessionErr } = await (supabase
+  const { data: sessaoEncontrada, error: sessionErr } = await (supabase
     .from('chatbot_sessions')
     .select('*')
     .eq('contact_id', contact_id)
     .eq('whatsapp_instance_id', whatsapp_instance_id)
     .eq('status', 'active')
     .maybeSingle() as Promise<{ data: ChatbotSession | null; error: unknown }>);
+  let session = sessaoEncontrada;
 
   if (sessionErr) {
     logger.warn('Failed to look up active session', { error: String(sessionErr) });
+  }
+
+  // A mensagem que pede para parar não abre bot. Se há bot aberto, ele acaba
+  // aqui, sem enviar nada. Devolve acted: true para o Agente de IA também não
+  // responder a quem acabou de pedir para parar. Quem volta a escrever depois,
+  // por conta própria, é atendido como qualquer um (2026-12).
+  if (input.pedido_para_parar ?? ehPedidoParaParar(message)) {
+    if (session) {
+      logger.info('Stop request: closing active session without sending', { sessionId: session.id });
+      await encerrarSessaoSemEnviar(supabase, session, MOTIVO_PEDIU_PARA_PARAR);
+    }
+    return { acted: true, reason: 'pedido_para_parar' };
+  }
+
+  // Sessão sem bloco (o bloco foi apagado do fluxo: current_node_id vira NULL).
+  // Antes ficava 'active' para sempre e o índice de sessão ativa por contato e
+  // número barrava qualquer outro bot e o Agente de IA. Agora acaba aqui e a
+  // mensagem segue pelos gatilhos, como se não houvesse sessão.
+  if (session && !session.current_node_id) {
+    logger.warn('Active session without a current block; ending it', { sessionId: session.id });
+    await encerrarSessaoSemEnviar(supabase, session, MOTIVO_BLOCO_APAGADO);
+    session = null;
   }
 
   if (session && sessaoVencida(session)) {
@@ -851,6 +937,25 @@ async function startNewSession(
   await executeFlowFromNode(startNode, newSession, input, tenantSettings, ctx);
 }
 
+/** Contexto de troca de variáveis para reenviar uma pergunta ou um menu. */
+async function contextoDeVariaveis(
+  ctx: EngineContext,
+  input: EngineInput,
+  sessionVariables: Record<string, string>,
+): Promise<VariableContext> {
+  const { data } = await (ctx.supabase
+    .from('contacts')
+    .select('name')
+    .eq('id', input.contact_id)
+    .maybeSingle() as Promise<{ data: { name: string | null } | null; error: unknown }>);
+  return buildVariableContext({
+    contactName: data?.name ?? null,
+    phone: input.phone,
+    incomingMessage: input.message,
+    sessionVariables,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Handle reply to an existing awaiting session
 // ---------------------------------------------------------------------------
@@ -888,7 +993,7 @@ async function handleSessionReply(
 
   if (!currentNode) {
     logger.warn('Current node not found; abandoning session', { nodeId: session.current_node_id });
-    await updateSession(supabase, session.id, { status: 'abandoned', ended_at: new Date().toISOString() });
+    await encerrarSessaoSemEnviar(supabase, session, MOTIVO_BLOCO_APAGADO);
     return;
   }
 
@@ -918,8 +1023,10 @@ async function handleSessionReply(
 
     if (!isValid) {
       // Re-send the question with a short retry hint.
+      // As variáveis são trocadas como no primeiro envio (antes ia o modelo cru).
+      const varCtx = await contextoDeVariaveis(ctx, input, updatedVars);
       await sendBotMessage(
-        `${d.message ?? ''}\n\n_(Resposta inválida, tente novamente.)_`,
+        `${substituteVariables(d.message ?? '', varCtx)}\n\n_(Resposta inválida, tente novamente.)_`,
         input,
         ctx,
       );
@@ -994,7 +1101,8 @@ async function handleSessionReply(
         variables: updatedVars,
         last_activity_at: new Date().toISOString(),
       });
-      await sendBotMessage(buildOptionsText(d.message ?? '', options), input, ctx);
+      const varCtx = await contextoDeVariaveis(ctx, input, updatedVars);
+      await sendBotMessage(buildOptionsText(substituteVariables(d.message ?? '', varCtx), options), input, ctx);
       return;
     }
 
@@ -1236,7 +1344,9 @@ async function executeNode(
       // "Primeiro contato" (primeiro_contato = sim/nao): calculado uma vez por
       // sessão e guardado com prefixo reservado (não vai para o contato).
       let updatedVars: Record<string, string> | undefined;
-      let variableValue = d.variable ? (currentVars[d.variable] ?? null) : null;
+      // Variável da sessão primeiro; depois as do sistema (name, first_name,
+      // phone, date, time, datetime, incoming_message).
+      let variableValue = valorDaVariavelDaCondicao(d.variable, currentVars, varCtx);
       if (d.variable === VARIAVEL_PRIMEIRO_CONTATO && variableValue === null) {
         variableValue = currentVars[CACHE_PRIMEIRO_CONTATO]
           ?? await primeiroContato(supabase, session.tenant_id, input.contact_id, logger);
@@ -1411,6 +1521,7 @@ export async function sendBotMessage(
   }
 
   let saiu = false;
+  let erroDoEnvio: unknown = null;
   try {
     // Import provider factory dynamically to keep this file importable in test
     // environments without Deno network access.
@@ -1422,6 +1533,7 @@ export async function sendBotMessage(
     await provider.sendMessage(input.phone, text);
     saiu = true;
   } catch (err) {
+    erroDoEnvio = err;
     logger.error('Failed to send bot message via provider', {
       error: String(err),
       phone: input.phone,
@@ -1440,8 +1552,10 @@ export async function sendBotMessage(
         direction: 'outbound',
         message_type: 'text',
         content: text,
-        // O agente de IA não mostra como enviada a mensagem que não saiu.
-        status: saiu || source !== 'agente_ia' ? 'sent' : 'failed',
+        // Mensagem que não saiu nunca fica 'sent', para nenhum provedor e
+        // nenhuma origem (antes só o agente de IA era honesto; o chatbot e o
+        // aviso de espera gravavam 'sent' mesmo com o envio recusado).
+        ...resultadoDoEnvio(saiu, erroDoEnvio),
         is_from_bot: true,
         source,
       }) as unknown as Promise<void>);
@@ -1483,6 +1597,7 @@ async function sendBotMessageEvolution(
 
   let evolutionId: string | null = null;
   let sent = false;
+  let erroDoEnvio: unknown = null;
   try {
     const { ProviderFactory } = await import('./provider-factory.ts');
     const provider = await ProviderFactory.getProvider(
@@ -1492,19 +1607,21 @@ async function sendBotMessageEvolution(
     evolutionId = idDoEnvioEvolution(await provider.sendMessage(input.phone, text));
     sent = true;
   } catch (err) {
+    erroDoEnvio = err;
     logger.error('Failed to send bot message via provider', { error: String(err) });
   }
 
   if (!rowId) return sent;
   try {
-    const status = sent ? 'sent' : 'failed';
+    const { status, error_message } = resultadoDoEnvio(sent, erroDoEnvio);
+    const motivo = error_message ? { error_message } : {};
     const { error } = await (supabase
       .from('messages')
-      .update({ status, ...(evolutionId ? { evolution_message_id: evolutionId } : {}) })
+      .update({ status, ...motivo, ...(evolutionId ? { evolution_message_id: evolutionId } : {}) })
       .eq('id', rowId) as unknown as Promise<{ error: unknown }>);
     if (error && evolutionId) {
       // O id já está noutra linha (eco gravado antes): fica só a situação.
-      await (supabase.from('messages').update({ status }).eq('id', rowId) as unknown as Promise<void>);
+      await (supabase.from('messages').update({ status, ...motivo }).eq('id', rowId) as unknown as Promise<void>);
     }
   } catch (err) {
     logger.warn('Failed to update outbound bot message row', { error: String(err) });

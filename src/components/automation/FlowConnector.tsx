@@ -13,9 +13,11 @@ interface FlowConnectorProps {
   active?: boolean;
   /** Linha mais curta no topo (logo abaixo do gatilho). */
   compact?: boolean;
+  /** Gatilho da automação (a lista de passos depende dele). */
+  gatilho?: string | null;
 }
 
-export const FlowConnector: React.FC<FlowConnectorProps> = ({ onInsert, active = false, compact = false }) => {
+export const FlowConnector: React.FC<FlowConnectorProps> = ({ onInsert, active = false, compact = false, gatilho }) => {
   return (
     <div className={cn('relative flex w-full flex-col items-center', compact ? 'h-8' : 'h-12')}>
       {/* Linha */}
@@ -28,7 +30,7 @@ export const FlowConnector: React.FC<FlowConnectorProps> = ({ onInsert, active =
         )}
       />
       {/* Botão "+" central */}
-      <AddStepPopover onSelect={onInsert}>
+      <AddStepPopover onSelect={onInsert} gatilho={gatilho}>
         <button
           type="button"
           aria-label="Inserir passo aqui"

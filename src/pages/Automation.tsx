@@ -25,7 +25,8 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { getCatalogEntry, CATEGORY_STYLES } from '@/components/automation/automationCatalog';
-import { useAutomationStats, relativeTime, type FlowStat } from '@/components/automation/useAutomationStats';
+import { useAutomationStats, relativeTime, JANELA_DE_ERROS_DIAS, type FlowStat } from '@/components/automation/useAutomationStats';
+import { faltaParaAtivar } from '@/components/automation/stepValidation';
 import { cn } from '@/lib/utils';
 import {
   Workflow,
@@ -92,7 +93,7 @@ const Automation = () => {
     successMessage: 'Automação excluída com sucesso!',
     semLinhaMessage: 'Nada foi excluído: esta automação já não está nesta Loja, ou você não tem permissão para excluí-la. Atualize a página e confira.',
   });
-  const toggleFlowMutation = useSupabaseMutation({ table: 'automation_flows', operation: 'update', invalidateQueries: [['automation-flows']], successMessage: 'Situação da automação atualizado!' });
+  const toggleFlowMutation = useSupabaseMutation({ table: 'automation_flows', operation: 'update', invalidateQueries: [['automation-flows']], successMessage: 'Situação da automação atualizada!' });
   const duplicateFlowMutation = useSupabaseMutation({ table: 'automation_flows', operation: 'insert', invalidateQueries: [['automation-flows']], successMessage: 'Automação duplicada com sucesso!' });
 
   const triggerTypesPresent = useMemo(
@@ -129,6 +130,20 @@ const Automation = () => {
   };
 
   const handleToggleFlow = async (flowId: string, currentStatus: boolean) => {
+    // Ligar uma automação incompleta a faria rodar pela metade: a mesma conta do
+    // construtor, e a tela diz o que falta.
+    if (!currentStatus) {
+      const flow = flows.find((f) => f.id === flowId);
+      const falta = flow ? faltaParaAtivar(flow) : [];
+      if (falta.length > 0) {
+        toast({
+          title: 'Ainda não dá para ativar esta automação',
+          description: `Falta completar: ${falta.join('; ')}. Abra a automação, complete e ative de novo.`,
+          variant: 'destructive',
+        });
+        return;
+      }
+    }
     try {
       await toggleFlowMutation.mutateAsync({ data: { active: !currentStatus }, options: { filter: { column: 'id', operator: 'eq', value: flowId } } });
     } catch {
@@ -169,7 +184,16 @@ const Automation = () => {
 
   const statusBadge = (flow: AutomationFlow, stat?: FlowStat) => {
     if (!flow.active) return <Badge variant="secondary" className="text-xs">Inativo</Badge>;
-    if (stat && stat.failed > 0) return <Badge className="bg-destructive/10 text-destructive text-xs hover:bg-destructive/10">Com erros</Badge>;
+    if (stat && stat.failedRecent > 0) {
+      return (
+        <Badge
+          title={`Teve falha nos últimos ${JANELA_DE_ERROS_DIAS} dias`}
+          className="bg-destructive/10 text-destructive text-xs hover:bg-destructive/10"
+        >
+          Com erros ({JANELA_DE_ERROS_DIAS} dias)
+        </Badge>
+      );
+    }
     return <Badge className="bg-success/10 text-success text-xs hover:bg-success/10">Ativo</Badge>;
   };
 
@@ -336,11 +360,11 @@ const Automation = () => {
                     </div>
                     <div className="rounded-md bg-muted/50 py-1.5">
                       <p className="text-sm font-semibold">{execucoes(flow.id)}</p>
-                      <p className="text-[10px] text-muted-foreground">execuções</p>
+                      <p className="text-[10px] text-muted-foreground">execuções (30 dias)</p>
                     </div>
                     <div className="rounded-md bg-muted/50 py-1.5">
                       <p className="text-sm font-semibold">{estatisticas.falhou ? '—' : stat && stat.executions > 0 ? `${stat.successRate}%` : '--'}</p>
-                      <p className="text-[10px] text-muted-foreground">sucesso</p>
+                      <p className="text-[10px] text-muted-foreground">sucesso (30 dias)</p>
                     </div>
                   </div>
                   <p className="text-[10px] text-muted-foreground">Última execução: {estatisticas.falhou ? 'não carregou' : relativeTime(stat?.lastRun ?? null)}</p>
@@ -397,14 +421,14 @@ const Automation = () => {
                 { key: 'etapas', header: 'Etapas', headClassName: 'text-center', cellClassName: 'text-center text-sm', cell: (flow) => getStepsCount(flow.steps) },
                 {
                   key: 'execucoes',
-                  header: 'Execuções',
+                  header: 'Execuções (30 dias)',
                   headClassName: 'text-center',
                   cellClassName: 'text-center text-sm',
                   cell: (flow) => <span className="inline-flex items-center gap-1"><Activity className="h-3 w-3 text-muted-foreground" />{execucoes(flow.id)}</span>,
                 },
                 {
                   key: 'sucesso',
-                  header: 'Sucesso',
+                  header: 'Sucesso (30 dias)',
                   headClassName: 'text-center',
                   cellClassName: 'text-center text-sm',
                   cell: (flow) => {

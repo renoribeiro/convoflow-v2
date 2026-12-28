@@ -3,14 +3,14 @@
  * `{variavel}` na posição do cursor. Reutilizável por qualquer formulário que
  * precise de interpolação de variáveis (automações, etc).
  *
- * As variáveis de sistema vêm de SYSTEM_VARIABLES; as variáveis personalizadas
+ * As variáveis de sistema são as da automação (src/lib/variaveis/porLugar.ts); as variáveis personalizadas
  * (coletadas pelos chatbots da conta) são passadas em `customVariables`.
  */
 import React, { useRef } from 'react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { SYSTEM_VARIABLES } from '@/lib/chatbot/flowConstants';
+import { fichasDoLugar } from '@/lib/variaveis/porLugar';
 
 interface Props {
   value: string;
@@ -70,7 +70,7 @@ export const VariableTextField: React.FC<Props> = ({
           Inserir variável
         </p>
         <div className="flex flex-wrap gap-1">
-          {SYSTEM_VARIABLES.map((v) => (
+          {fichasDoLugar('automacao').map((v) => (
             <Badge
               key={v.token}
               variant="outline"

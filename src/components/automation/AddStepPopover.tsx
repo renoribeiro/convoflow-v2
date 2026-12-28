@@ -1,6 +1,7 @@
 /**
  * Popover categorizado com busca para inserir uma etapa. Grupos AÇÕES /
- * CONDIÇÕES / TIMING. Itens sem suporte no motor não aparecem.
+ * CONDIÇÕES / ESPERA. Itens sem suporte no motor não aparecem, salvo o
+ * Aguardar, que aparece desligado com o selo "Em breve" (passosOferecidos).
  * Ao escolher, devolve o subtipo (ex.: 'send_message').
  */
 import React, { useState } from 'react';
@@ -14,28 +15,23 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import { ACTIONS, CONDITIONS, TIMINGS, CATEGORY_STYLES, type CatalogEntry } from './automationCatalog';
+import { Badge } from '@/components/ui/badge';
+import { CATEGORY_STYLES, passosOferecidos } from './automationCatalog';
 
 interface AddStepPopoverProps {
   onSelect: (subtypeKey: string) => void;
   children: React.ReactNode;
   align?: 'center' | 'start' | 'end';
+  /** Gatilho da automação: condição que só vale com outro gatilho não aparece. */
+  gatilho?: string | null;
 }
 
-// Itens `comingSoon` (sem suporte no motor) NÃO aparecem: até 2026-10-25 eles
-// ficavam na lista, desativados, com o selo "Em breve" (achado 85 do checkup,
-// ops-privado/checkup-ux/RELATORIO_CHECKUP_UX.md). Continuam no catálogo para
-// uma etapa antiga, se existir, ainda ter nome na tela.
-const disponivel = (item: CatalogEntry) => !item.comingSoon;
+const ORDEM_DOS_GRUPOS = ['Ações', 'Condições', 'Espera'] as const;
 
-const GROUPS: { heading: string; items: CatalogEntry[] }[] = [
-  { heading: 'Ações', items: ACTIONS.filter(disponivel) },
-  { heading: 'Condições', items: CONDITIONS.filter(disponivel) },
-  { heading: 'Espera', items: TIMINGS.filter(disponivel) },
-];
-
-export const AddStepPopover: React.FC<AddStepPopoverProps> = ({ onSelect, children, align = 'center' }) => {
+export const AddStepPopover: React.FC<AddStepPopoverProps> = ({ onSelect, children, align = 'center', gatilho }) => {
   const [open, setOpen] = useState(false);
+  const oferecidos = passosOferecidos(gatilho);
+  const grupos = ORDEM_DOS_GRUPOS.map((heading) => ({ heading, items: oferecidos.filter((i) => i.grupo === heading) }));
 
   const handlePick = (key: string) => {
     onSelect(key);
@@ -50,7 +46,7 @@ export const AddStepPopover: React.FC<AddStepPopoverProps> = ({ onSelect, childr
           <CommandInput placeholder="Buscar passo..." />
           <CommandList className="max-h-80">
             <CommandEmpty>Nenhum passo encontrado.</CommandEmpty>
-            {GROUPS.map((group) => (
+            {grupos.filter((g) => g.items.length > 0).map((group) => (
               <CommandGroup key={group.heading} heading={group.heading}>
                 {group.items.map((item) => {
                   const s = CATEGORY_STYLES[item.category];
@@ -58,7 +54,8 @@ export const AddStepPopover: React.FC<AddStepPopoverProps> = ({ onSelect, childr
                     <CommandItem
                       key={item.key}
                       value={`${item.label} ${item.description}`}
-                      onSelect={() => handlePick(item.key)}
+                      disabled={!item.selecionavel}
+                      onSelect={() => item.selecionavel && handlePick(item.key)}
                       className="flex items-start gap-2.5 py-2"
                     >
                       <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md" style={s.pintura.cheio}>
@@ -67,6 +64,7 @@ export const AddStepPopover: React.FC<AddStepPopoverProps> = ({ onSelect, childr
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <span className="text-sm font-medium">{item.label}</span>
+                          {!item.selecionavel && <Badge variant="secondary" className="text-[10px]">Em breve</Badge>}
                         </div>
                         <p className="truncate text-xs text-muted-foreground">{item.description}</p>
                       </div>

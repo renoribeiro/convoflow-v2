@@ -2,6 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0'
 import { createLogger } from '../_shared/logger.ts'
 import { applyReplyCancellations } from '../_shared/followup-reply.ts'
+import { ehPedidoParaParar, normalizarPedido } from '../_shared/pedido-para-parar.ts'
+import { ehEntregaRepetida } from '../_shared/entrega-repetida.ts'
 import { corsHeaders, DataSanitizer } from '../_shared/validation.ts'
 import {
   authenticateWahaWebhook,
@@ -175,8 +177,11 @@ serve(async (req) => {
 
       // V4: opt-out por palavra-chave — apenas mensagens de texto puro.
       // WAHA SKILL.md §4.2: type='chat' indica texto simples.
+      // Guarda se ESTA mensagem foi o pedido para parar: o motor do chatbot não
+      // abre bot com ela e encerra, sem enviar nada, o que estiver aberto.
+      let pediuParar = false;
       if (phone && content && (msg.type === 'chat' || !msg.type)) {
-        await checkOptOutKeyword(supabase, instance.tenant_id, phone, content, logger);
+        pediuParar = await checkOptOutKeyword(supabase, instance.tenant_id, phone, content, logger);
       }
 
       if (phone && content) {
@@ -184,13 +189,26 @@ serve(async (req) => {
         // contact by (phone, tenant) and RETURNS its id — use that directly.
         // receber_mensagem_whatsapp (20261116000002): o mesmo, com o nome do
         // perfil que o motor traz em _data (_shared/nome-do-perfil.ts).
-        const { data: rpcResult } = await supabase.rpc('receber_mensagem_whatsapp', {
+        const { data: rpcResult, error: rpcError } = await supabase.rpc('receber_mensagem_whatsapp', {
           p_phone: phone,
           p_message_content: content,
           p_whatsapp_instance_id: instance.id,
           p_evolution_message_id: msg.id,
           p_nome: nomeDoPerfilWaha(msg, phone),
         });
+        // Entrega repetida (o WAHA mandou o mesmo evento duas vezes): o índice
+        // único do id da mensagem recusou a gravação (23505; o WAHA guarda o id
+        // dele nessa mesma coluna). A primeira entrega já avisou o bot e as
+        // automações: parar aqui evita a resposta em dobro. Só vale com o id e só
+        // para esse índice; outro erro segue como sempre, e texto igual com id
+        // diferente é outra mensagem e é processado.
+        if (ehEntregaRepetida(rpcError, typeof msg.id === 'string' ? msg.id : null)) {
+          logger.info('Repeated delivery of the same message id; skipping side effects', { id: msg.id });
+          return new Response(JSON.stringify({ success: true, duplicate: true }), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            status: 200,
+          });
+        }
         logger.info('Message processed', { id: msg.id });
 
         // Resolve contact_id: prefer the RPC result; fall back to phone+tenant.
@@ -216,6 +234,7 @@ serve(async (req) => {
             phone,
             message: content,
             recebida_em: recebidaEm,
+            pedido_para_parar: pediuParar,
           }, logger);
 
           // Follow-up: aplica o que a resposta do contato cancela (não-fatal).
@@ -307,23 +326,9 @@ async function checkOptOutKeyword(
   phone: string,
   rawText: string,
   logger: any,
-): Promise<void> {
-  const OPT_OUT_KEYWORDS = new Set([
-    'parar', 'pare', 'sair', 'cancelar', 'cancelar inscricao',
-    'descadastrar', 'stop', 'unsubscribe', 'nao quero receber',
-    'nao quero receber', 'remover',
-  ]);
-
-  // Normaliza: lowercase, trim, remove acentos, remove pontuação.
-  const normalized = rawText
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // remove diacríticos
-    .replace(/[^\w\s]/g, '')         // remove pontuação
-    .trim();
-
-  if (!OPT_OUT_KEYWORDS.has(normalized)) return;
+): Promise<boolean> {
+  if (!ehPedidoParaParar(rawText)) return false;
+  const normalized = normalizarPedido(rawText);
 
   try {
     await supabase.rpc('set_contact_opt_out_by_phone', {
@@ -339,6 +344,7 @@ async function checkOptOutKeyword(
   } catch (err: any) {
     logger.warn('set_contact_opt_out_by_phone falhou (best-effort)', { error: err.message });
   }
+  return true;
 }
 
 /**
@@ -354,6 +360,8 @@ function invokeChatbotEngine(
     message: string;
     /** Quando o webhook recebeu a mensagem (ISO). */
     recebida_em?: string | null;
+    /** Esta mensagem foi o pedido para parar (palavra-chave de descadastro). */
+    pedido_para_parar?: boolean;
   },
   logger: any,
 ): void {

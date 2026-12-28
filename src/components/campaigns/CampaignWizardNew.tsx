@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
+import { conferirTextos, fichasDoLugar } from '@/lib/variaveis/porLugar';
 import { supabase } from '@/integrations/supabase/client';
 import { isWhatsAppConnectedStatus, onlyWhatsApp } from '@/lib/whatsapp/connectionSections';
 import { useTenantId } from '@/contexts/TenantContext';
@@ -147,12 +148,11 @@ function buildTemplateCsv(): string {
 /** Tipo da mensagem com o nome que a tela mostra (o banco guarda o código). */
 const NOME_DO_TIPO: Record<string, string> = { text: 'Texto', image: 'Imagem', video: 'Vídeo', audio: 'Áudio', document: 'Documento' };
 
-const VARIABLE_CHIPS = [
-  { label: 'Nome do contato', value: '{name}' },
-  { label: 'Primeiro nome', value: '{first_name}' },
-  { label: 'Telefone', value: '{phone}' },
-  { label: 'Email', value: '{email}' },
-];
+// As fichas vêm da lista única da campanha (src/lib/variaveis/porLugar.ts); os
+// apelidos em português (nome, primeiro_nome, telefone) funcionam, mas não viram ficha.
+const VARIABLE_CHIPS = fichasDoLugar('campanha')
+  .filter((v) => ['name', 'first_name', 'phone', 'email'].includes(v.token))
+  .map((v) => ({ label: v.label, value: `{${v.token}}` }));
 
 function insertAtCursor(
   ref: React.RefObject<HTMLTextAreaElement>,
@@ -600,7 +600,18 @@ export const CampaignWizard = ({
     void handleSaveDraft();
   };
 
+  // Variável que a campanha não troca chegaria ao cliente com as chaves: a lista é
+  // fechada, então aqui não deixa salvar.
+  const variaveisQueNaoFuncionam = () => {
+    if (usaTemplate) return false;
+    const c = conferirTextos([state.message_template, state.media_caption], 'campanha');
+    if (!c.mensagem) return false;
+    toast({ title: 'Há variáveis que não funcionam', description: c.mensagem, variant: 'destructive' });
+    return true;
+  };
+
   const handleSaveDraft = async () => {
+    if (variaveisQueNaoFuncionam()) return;
     setSaving(true);
     try {
       const payload = buildPayload('draft');
@@ -617,6 +628,7 @@ export const CampaignWizard = ({
   };
 
   const handleConfirm = async () => {
+    if (variaveisQueNaoFuncionam()) return;
     setSaving(true);
     try {
       if (isInProgress && campaign) {

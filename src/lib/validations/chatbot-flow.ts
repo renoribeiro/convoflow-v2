@@ -14,7 +14,7 @@ export const StartNodeDataSchema = z.object({
 
 export const SendTextNodeDataSchema = z.object({
   message: z.string().min(1, 'A mensagem é obrigatória').max(4096, 'Mensagem muito longa'),
-  delay_seconds: z.number().int().min(0).max(300).optional().default(0),
+  delay_seconds: z.number().int().min(0).max(10, 'No máximo 10 segundos').optional().default(0),
 });
 
 export const AskQuestionNodeDataSchema = z.object({

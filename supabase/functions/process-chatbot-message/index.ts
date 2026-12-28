@@ -134,6 +134,8 @@ serve(async (req) => {
     profile_name,
     recebida_em,
   } = body as Record<string, string>;
+  // O webhook diz se esta mensagem foi o pedido para parar (boolean, não string).
+  const pedido_para_parar = (body as { pedido_para_parar?: unknown }).pedido_para_parar;
 
   if (!tenant_id || !whatsapp_instance_id || !contact_id || !phone || !message) {
     return new Response(
@@ -195,6 +197,8 @@ serve(async (req) => {
       // Quando o webhook recebeu a mensagem: o que chegou antes da pergunta do
       // bot não vale como resposta. Sem ela (ou inválida), como antes.
       recebida_em: typeof recebida_em === 'string' && !Number.isNaN(Date.parse(recebida_em)) ? recebida_em : null,
+      // Sem o campo (webhook antigo), o motor confere o texto com a mesma lista.
+      ...(typeof pedido_para_parar === 'boolean' ? { pedido_para_parar } : {}),
     };
 
     const result = await processChatbotMessage(input, {

@@ -186,3 +186,12 @@ describe('ContactsTable — busca', () => {
     expect(screen.getAllByText('Ana Beatriz Nogueira').length).toBeGreaterThan(0);
   });
 });
+
+describe('ContactsTable — pedido para parar vence a autorização', () => {
+  it('com os dois marcados, a linha diz "Pediu para parar", como o servidor faz', () => {
+    state.rows = [{ ...WA, id: 'wa-9', name: 'Contato Exemplo', opt_in_mass_message: true, opt_out_mass_message: true }];
+    renderTable();
+    expect(screen.getAllByText('Pediu para parar').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Aceita campanhas')).toBeNull();
+  });
+});

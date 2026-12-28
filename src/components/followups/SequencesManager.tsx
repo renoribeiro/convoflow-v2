@@ -19,6 +19,7 @@ import { useFollowupSequences, type SequenceWithSteps } from '@/hooks/useFollowu
 import { sequenceFormSchema } from '@/lib/validations/followup';
 import type { SequenceActionType, SequenceDelayUnit } from '@/lib/followups/types';
 import { toast } from 'sonner';
+import { conferirTextos } from '@/lib/variaveis/porLugar';
 import { useMetaWabaGroups } from '@/hooks/useMetaTemplates';
 import { EscolherTemplateDaLoja } from '@/components/templates/EscolherTemplate';
 import { TEMPLATE_VAZIO, templateCompleto, templateDoBanco, type TemplateEscolhido } from '@/lib/templates/escolherTemplate';
@@ -109,6 +110,15 @@ function SequenceBuilderModal({
     if (passoSemTemplate >= 0) {
       toast.error(`Passo ${passoSemTemplate + 1}: escolha o template aprovado e preencha as variáveis.`);
       return;
+    }
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i]!;
+      if (s.action_type !== 'whatsapp' || (s.por_template && temApiOficial)) continue;
+      const conferencia = conferirTextos([s.message_body], 'followup');
+      if (conferencia.mensagem) {
+        toast.error(`Passo ${i + 1}: ${conferencia.mensagem}`);
+        return;
+      }
     }
     const values = {
       name,

@@ -16,6 +16,8 @@ import {
 import { resolveProviderCredentials } from '../_shared/instance-credentials.ts'
 import { createLogger } from '../_shared/logger.ts'
 import { applyReplyCancellations } from '../_shared/followup-reply.ts'
+import { ehPedidoParaParar, normalizarPedido } from '../_shared/pedido-para-parar.ts'
+import { ehEntregaRepetida } from '../_shared/entrega-repetida.ts'
 import {
   validatePhoneNumber,
   validateInstanceName,
@@ -380,13 +382,16 @@ async function processIncomingMessage(
   // V4: opt-out por palavra-chave — apenas mensagens de texto puro.
   // Verifica antes do processamento normal; é idempotente e best-effort.
   // Evolution API: texto está em message.conversation ou message.extendedTextMessage.text.
+  // Guarda se ESTA mensagem foi o pedido para parar: o motor do chatbot não abre
+  // bot com ela e encerra, sem enviar nada, o que estiver aberto.
+  let pediuParar = false;
   if (messageType === 'text') {
     const rawText: string =
       messageData.message?.conversation ||
       messageData.message?.extendedTextMessage?.text ||
       '';
     if (rawText) {
-      await checkOptOutKeyword(supabase, instance.tenant_id, phone, rawText, logger);
+      pediuParar = await checkOptOutKeyword(supabase, instance.tenant_id, phone, rawText, logger);
     }
   }
 
@@ -396,7 +401,7 @@ async function processIncomingMessage(
   // da instância que as criou, em vez de migrar a cada mensagem nova.
 
   // Save message to database
-  const { data: linhaRecebida } = await supabase.from('messages').insert({
+  const { data: linhaRecebida, error: erroAoGravar } = await supabase.from('messages').insert({
     contact_id: contact.id,
     tenant_id: instance.tenant_id,
     whatsapp_instance_id: instance.id,
@@ -408,6 +413,20 @@ async function processIncomingMessage(
     // Só os campos de remetente, para conferir depois quem mandou (sem nome nem texto).
     metadata: { evolution: remetente.dados },
   }).select('id').maybeSingle()
+
+  // Entrega repetida (o Evolution mandou o mesmo evento duas vezes): o índice
+  // único do id da mensagem recusou a gravação (23505). A primeira entrega já
+  // gravou, avisou o bot e cancelou o que a resposta cancela: parar aqui evita
+  // a resposta e as automações em dobro. Só vale com o id do Evolution e só para
+  // esse índice; qualquer outro erro segue como sempre, e mensagem de texto
+  // igual com id diferente é outra mensagem e é processada.
+  if (ehEntregaRepetida(erroAoGravar, key.id)) {
+    logger.info('Repeated delivery of the same message id; skipping side effects', { id: key.id, instanceName })
+    return
+  }
+  if (erroAoGravar) {
+    logger.warn('Inbound message insert failed (continuing)', { id: key.id, code: (erroAoGravar as { code?: string }).code })
+  }
 
   // Foto, áudio, vídeo, documento, figurinha: o arquivo vem em segundo plano.
   if (linhaRecebida?.id && ehTipoDeMidia(messageType)) {
@@ -457,6 +476,7 @@ async function processIncomingMessage(
     // ainda for este (nunca um nome salvo à mão).
     profile_name: limparNomeDoPerfil(pushName, phone),
     recebida_em: recebidaEm,
+    pedido_para_parar: pediuParar,
   }, logger);
 }
 
@@ -473,23 +493,9 @@ async function checkOptOutKeyword(
   phone: string,
   rawText: string,
   logger: any,
-): Promise<void> {
-  const OPT_OUT_KEYWORDS = new Set([
-    'parar', 'pare', 'sair', 'cancelar', 'cancelar inscricao',
-    'descadastrar', 'stop', 'unsubscribe', 'nao quero receber',
-    'nao quero receber', 'remover',
-  ]);
-
-  // Normaliza: lowercase, trim, remove acentos, remove pontuação.
-  const normalized = rawText
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // remove diacríticos
-    .replace(/[^\w\s]/g, '')         // remove pontuação
-    .trim();
-
-  if (!OPT_OUT_KEYWORDS.has(normalized)) return;
+): Promise<boolean> {
+  if (!ehPedidoParaParar(rawText)) return false;
+  const normalized = normalizarPedido(rawText);
 
   try {
     await supabase.rpc('set_contact_opt_out_by_phone', {
@@ -505,6 +511,7 @@ async function checkOptOutKeyword(
   } catch (err: any) {
     logger.warn('set_contact_opt_out_by_phone falhou (best-effort)', { error: err.message });
   }
+  return true;
 }
 
 /**
@@ -521,6 +528,8 @@ function invokeChatbotEngine(
     profile_name?: string | null;
     /** Quando o webhook recebeu a mensagem (ISO). */
     recebida_em?: string | null;
+    /** Esta mensagem foi o pedido para parar (palavra-chave de descadastro). */
+    pedido_para_parar?: boolean;
   },
   logger: any,
 ): void {

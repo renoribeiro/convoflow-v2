@@ -782,9 +782,9 @@ export const ALL_TUTORIALS: Tutorial[] = [
         helpKey: 'page:chatbot-builder',
       },
       {
-        title: 'Arraste "Início do Fluxo" e ligue nele um "Enviar Texto"',
+        title: 'Ligue o "Início do Fluxo" a um "Enviar Texto"',
         body:
-          'Arraste "Início do Fluxo" para a área de desenho (só pode existir um) e depois "Enviar Texto". No tablet ou no celular, toque em "Blocos" na barra do topo e escolha cada um. Ligue a bolinha de saída do Início na entrada do Enviar Texto e escreva a saudação no painel da direita.',
+          'O "Início do Fluxo" já vem no desenho, sozinho (só pode existir um). Arraste um "Enviar Texto" para a área de desenho. No tablet ou no celular, toque em "Blocos" na barra do topo e escolha o bloco. Ligue a bolinha de saída do Início na entrada do Enviar Texto e escreva a saudação no painel da direita.',
         note: 'Bloco solto não executa. Se não houver seta ligando, aquele trecho nunca roda.',
       },
       {

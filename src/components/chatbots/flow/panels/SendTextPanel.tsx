@@ -58,14 +58,17 @@ const SendTextPanel: React.FC<Props> = ({ data, variables, onChange }) => {
       />
 
       <div className="space-y-1">
-        <Label>Atraso antes de enviar (segundos)</Label>
+        <Label htmlFor="send-text-atraso">Atraso antes de enviar (segundos)</Label>
         <Input
+          id="send-text-atraso"
           type="number"
           min={0}
-          max={300}
+          max={10}
           value={data.delay_seconds ?? 0}
-          onChange={(e) => handleChange({ delay_seconds: parseInt(e.target.value) || 0 })}
+          onChange={(e) => handleChange({ delay_seconds: Math.min(10, Math.max(0, parseInt(e.target.value) || 0)) })}
         />
+        {errors.delay_seconds && <p className="text-xs text-destructive">{errors.delay_seconds}</p>}
+        <p className="text-[10px] text-muted-foreground">No máximo 10 segundos: valores maiores são cortados em 10.</p>
       </div>
     </div>
   );

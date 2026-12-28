@@ -30,6 +30,14 @@ import { corsHeaders, DataSanitizer } from '../_shared/validation.ts'
 import { conferirFollowup, decidirFollowup, type ContextoDoFollowup } from '../_shared/ia/followup.ts'
 import { ProviderFactory } from '../_shared/provider-factory.ts'
 import {
+  ESPERA_DA_JANELA_MINUTOS,
+  MOTIVO_NAO_RECEBER,
+  contatoPediuParaNaoReceber,
+  decidirJanela,
+  decidirNovaTentativa,
+  fimDaReserva,
+} from '../_shared/envio-automatico.ts'
+import {
   addDelay,
   buildFollowupVariables,
   extractMessageId,
@@ -48,6 +56,29 @@ const MAX_ATTEMPTS = 3
 
 /** Erro de conformidade (janela de 24h) — terminal, não deve ser repetido. */
 class ComplianceError extends Error {}
+
+/** Não deu para conferir a janela de 24h: nada é enviado, tenta de novo em alguns minutos. */
+class JanelaNaoConferida extends Error {}
+
+/** Quantas vezes o envio agendado tenta conferir a janela antes de desistir (5 min entre elas). */
+const TENTATIVAS_DA_JANELA = 6
+
+/**
+ * Reserva o passo da sequência antes de enviar: só uma rodada consegue mudar
+ * o horário do passo que ela leu. A outra vê zero linhas e pula. A reserva
+ * adia o próximo horário; se a rodada cair no meio, o passo volta depois dela.
+ */
+async function reivindicarPasso(supabase: SupabaseClient, enr: any): Promise<boolean> {
+  const { data } = await supabase
+    .from('followup_sequence_enrollments')
+    .update({ next_run_at: fimDaReserva(new Date()), updated_at: new Date().toISOString() })
+    .eq('id', enr.id)
+    .eq('status', 'active')
+    .eq('current_step', enr.current_step)
+    .eq('next_run_at', enr.next_run_at)
+    .select('id')
+  return !!data && data.length > 0
+}
 
 // ── Resolução de instância ────────────────────────────────────────────────────
 // Usa a instância explícita do follow-up/enrollment; senão a primeira instância
@@ -105,8 +136,12 @@ async function sendWhatsApp(
       p_instance_id: instanceRow.id,
       p_phone: phone,
     })
-    // Em caso de erro do RPC, bloqueamos por precaução (fail-safe).
-    if (isFreeFormBlocked({ isOfficial, isTemplate, inWindow: !winErr && inWindow === true })) {
+    // Erro do RPC: não envia e não cancela. A rodada tenta de novo em alguns minutos.
+    const janela = decidirJanela({ erro: !!winErr, dentro: typeof inWindow === 'boolean' ? inWindow : null })
+    if (janela === 'nao_conferiu') {
+      throw new JanelaNaoConferida('Não foi possível conferir a janela de 24 horas do WhatsApp.')
+    }
+    if (isFreeFormBlocked({ isOfficial, isTemplate, inWindow: janela === 'dentro' })) {
       throw new ComplianceError(
         'Bloqueado por conformidade: fora da janela de 24h. Número oficial (Meta) só pode ' +
           'enviar template aprovado para contatos frios. Configure um template aprovado no follow up.',
@@ -236,7 +271,7 @@ serve(async (req) => {
 
       const { data: contact } = await supabase
         .from('contacts')
-        .select('phone, name, email, whatsapp_instance_id')
+        .select('phone, name, email, whatsapp_instance_id, opt_out_mass_message')
         .eq('id', fu.contact_id)
         .maybeSingle()
 
@@ -247,6 +282,16 @@ serve(async (req) => {
           error_message: 'Contato sem telefone válido.', attempts: (fu.attempts ?? 0) + 1,
         }).eq('id', fu.id)
         stats.failed++
+        continue
+      }
+
+      // Quem pediu para não receber não recebe envio agendado. O motivo fica no follow up.
+      if (contatoPediuParaNaoReceber(contact)) {
+        await supabase.from('individual_followups').update({
+          status: 'cancelled', cancelled_at: new Date().toISOString(),
+          error_message: MOTIVO_NAO_RECEBER,
+        }).eq('id', fu.id)
+        stats.blocked++
         continue
       }
 
@@ -299,7 +344,22 @@ serve(async (req) => {
         })
       } catch (err: any) {
         const attempts = (fu.attempts ?? 0) + 1
-        if (err instanceof ComplianceError) {
+        if (err instanceof JanelaNaoConferida) {
+          // Não enviou nada: volta para a fila em alguns minutos, até o limite.
+          const decisao = decidirNovaTentativa({ tentativasFeitas: attempts, maximo: TENTATIVAS_DA_JANELA, agora: new Date() })
+          if (decisao.acao === 'recolocar') {
+            await supabase.from('individual_followups').update({
+              status: 'scheduled', scheduled_at: decisao.em.toISOString(),
+              error_message: decisao.motivo, attempts, updated_at: new Date().toISOString(),
+            }).eq('id', fu.id)
+          } else {
+            await supabase.from('individual_followups').update({
+              status: 'cancelled', cancelled_at: new Date().toISOString(),
+              error_message: decisao.motivo, attempts,
+            }).eq('id', fu.id)
+            stats.failed++
+          }
+        } else if (err instanceof ComplianceError) {
           await supabase.from('individual_followups').update({
             status: 'cancelled', cancelled_at: new Date().toISOString(),
             error_message: err.message, attempts,
@@ -430,11 +490,13 @@ serve(async (req) => {
 
         const { data: contact } = await supabase
           .from('contacts')
-          .select('phone, name, email, whatsapp_instance_id')
+          .select('phone, name, email, whatsapp_instance_id, opt_out_mass_message')
           .eq('id', enr.contact_id)
           .maybeSingle()
 
         if (step.action_type === 'manual_task') {
+          // Duas rodadas ao mesmo tempo não criam a tarefa duas vezes.
+          if (!(await reivindicarPasso(supabase, enr))) continue
           // Cria a tarefa para o operador e PAUSA a cadência até a conclusão.
           const { data: created } = await supabase.from('individual_followups').insert({
             tenant_id: enr.tenant_id,
@@ -461,6 +523,15 @@ serve(async (req) => {
         }
 
         // action_type === 'whatsapp'
+        // Quem pediu para não receber sai da sequência, com o motivo.
+        if (contatoPediuParaNaoReceber(contact)) {
+          await supabase.from('followup_sequence_enrollments').update({
+            status: 'stopped_manual', stopped_at: new Date().toISOString(),
+            stopped_reason: MOTIVO_NAO_RECEBER, next_run_at: null, updated_at: new Date().toISOString(),
+          }).eq('id', enr.id).eq('status', 'active')
+          stats.blocked++
+          continue
+        }
         const phone = (contact?.phone || '').replace(/\D/g, '')
         if (!phone) {
           // Sem telefone — pula o passo e avança para não travar a cadência.
@@ -494,6 +565,8 @@ serve(async (req) => {
             continue
           }
         }
+        // Duas rodadas ao mesmo tempo não mandam o mesmo passo duas vezes.
+        if (!(await reivindicarPasso(supabase, enr))) continue
         try {
           const { msgId, mirrorContent } = await sendWhatsApp(supabase, instanceRow, phone, {
             messageBody: step.message_body,
@@ -531,7 +604,14 @@ serve(async (req) => {
           await advanceEnrollment(supabase, enr, steps, new Date(), logger)
           stats.advanced++
         } catch (err: any) {
-          if (err instanceof ComplianceError) {
+          if (err instanceof JanelaNaoConferida) {
+            // Não conferiu a janela: nada saiu, o passo volta em alguns minutos.
+            await supabase.from('followup_sequence_enrollments').update({
+              next_run_at: addDelay(new Date(), ESPERA_DA_JANELA_MINUTOS, 'minutes').toISOString(),
+              updated_at: new Date().toISOString(),
+            }).eq('id', enr.id)
+            stats.failed++
+          } else if (err instanceof ComplianceError) {
             // Fora da janela: pausa a cadência (não há como enviar agora).
             await supabase.from('followup_sequence_enrollments').update({
               status: 'stopped_manual', stopped_at: new Date().toISOString(),

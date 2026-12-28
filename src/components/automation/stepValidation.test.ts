@@ -40,3 +40,41 @@ describe('Agendar follow up', () => {
     expect(validateStep(passo({ type: 'schedule_followup', message: 'Confirmando a visita?' })).complete).toBe(true);
   });
 });
+
+describe('faltaParaAtivar', () => {
+  it('sem passos: pede ao menos um passo', async () => {
+    const { faltaParaAtivar } = await import('./stepValidation');
+    expect(faltaParaAtivar({ trigger_type: 'message_received', trigger_config: {}, steps: [] })).toEqual([
+      'adicione pelo menos um passo',
+    ]);
+  });
+
+  it('diz qual passo está incompleto e o que falta', async () => {
+    const { faltaParaAtivar } = await import('./stepValidation');
+    const falta = faltaParaAtivar({
+      trigger_type: 'message_received',
+      trigger_config: {},
+      steps: [
+        { id: 'a', type: 'action', config: { type: 'add_tag', tag_name: 'vip' } },
+        { id: 'b', type: 'action', config: { type: 'send_message' } },
+      ],
+    });
+    expect(falta).toEqual(['Passo 2 (Enviar Mensagem): Resposta rápida ou mensagem personalizada']);
+  });
+
+  it('aceita os passos em texto JSON, como vêm do banco antigo', async () => {
+    const { faltaParaAtivar } = await import('./stepValidation');
+    const steps = JSON.stringify([{ id: 'a', type: 'action', config: { type: 'send_message', custom_message: 'Oi' } }]);
+    expect(faltaParaAtivar({ trigger_type: 'message_received', trigger_config: {}, steps })).toEqual([]);
+  });
+
+  it('gatilho incompleto também conta', async () => {
+    const { faltaParaAtivar } = await import('./stepValidation');
+    const falta = faltaParaAtivar({
+      trigger_type: 'variable_captured',
+      trigger_config: {},
+      steps: [{ id: 'a', type: 'action', config: { type: 'add_tag', tag_name: 'vip' } }],
+    });
+    expect(falta).toEqual(['Gatilho (Variável Capturada): Variável']);
+  });
+});

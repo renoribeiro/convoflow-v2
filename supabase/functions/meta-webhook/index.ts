@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { createLogger } from '../_shared/logger.ts';
 import { applyReplyCancellations } from '../_shared/followup-reply.ts';
+import { ehPedidoParaParar, normalizarPedido } from '../_shared/pedido-para-parar.ts';
 import { corsHeaders, DataSanitizer } from '../_shared/validation.ts';
 import { verifyMetaSignatureAny, matchVerifyToken } from '../_shared/cryptoSignature.ts';
 import { appSlotName, isDuplicateInsertError, summarizeDelivery, type MetaAppSlot } from '../_shared/meta-webhook-delivery.ts';
@@ -273,23 +274,9 @@ async function checkOptOutKeyword(
   phone: string,
   rawText: string,
   logger: ReturnType<typeof createLogger>,
-): Promise<void> {
-  const OPT_OUT_KEYWORDS = new Set([
-    'parar', 'pare', 'sair', 'cancelar', 'cancelar inscricao',
-    'descadastrar', 'stop', 'unsubscribe', 'nao quero receber',
-    'nao quero receber', 'remover',
-  ]);
-
-  // Normaliza: lowercase, trim, remove acentos, remove pontuação.
-  const normalized = rawText
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // remove diacríticos
-    .replace(/[^\w\s]/g, '')         // remove pontuação
-    .trim();
-
-  if (!OPT_OUT_KEYWORDS.has(normalized)) return;
+): Promise<boolean> {
+  if (!ehPedidoParaParar(rawText)) return false;
+  const normalized = normalizarPedido(rawText);
 
   try {
     await supabase.rpc('set_contact_opt_out_by_phone', {
@@ -305,6 +292,7 @@ async function checkOptOutKeyword(
   } catch (err: any) {
     logger.warn('set_contact_opt_out_by_phone falhou (best-effort)', { error: err.message });
   }
+  return true;
 }
 
 async function handleIncomingMessage(
@@ -335,8 +323,11 @@ async function handleIncomingMessage(
   }
 
   // V4: checagem de opt-out por palavra-chave — apenas mensagens de texto puro.
+  // Guarda se ESTA mensagem foi o pedido para parar: o motor do chatbot não abre
+  // bot com ela e encerra, sem enviar nada, o que estiver aberto.
+  let pediuParar = false;
   if (msg.type === 'text' && msg.text?.body) {
-    await checkOptOutKeyword(supabase, instance.tenant_id, rawPhone, msg.text.body, logger);
+    pediuParar = await checkOptOutKeyword(supabase, instance.tenant_id, rawPhone, msg.text.body, logger);
   }
 
   // Webhooks are at-least-once. Drop duplicates before invoking the RPC so we
@@ -469,6 +460,7 @@ async function handleIncomingMessage(
       phone,
       message: content,
       recebida_em: recebidaEm,
+      pedido_para_parar: pediuParar,
     }, logger);
 
     // Follow-up: aplica o que a resposta do contato cancela (não-fatal).
@@ -859,6 +851,8 @@ function invokeChatbotEngine(
     message: string;
     /** Quando o webhook recebeu a mensagem (ISO). */
     recebida_em?: string | null;
+    /** Esta mensagem foi o pedido para parar (palavra-chave de descadastro). */
+    pedido_para_parar?: boolean;
   },
   logger: ReturnType<typeof createLogger>,
 ): void {

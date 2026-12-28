@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ReactFlow,
@@ -51,6 +51,9 @@ import { useChatbotFlowFull, useSaveFlow, useUpdateChatbotMeta } from '@/hooks/u
 import {
   validateFlowForPublish,
   FLOW_NODE_CONNECTION_ERROR,
+  FLOW_BLOCK_ERROR,
+  variaveisGravadasPelosBlocos,
+  avisoDeVariaveisDoBot,
   type FlowValidationResult,
 } from '@/lib/chatbot/flowEngine';
 import {
@@ -119,6 +122,8 @@ function dbEdgesToFlow(dbEdges: any[]): Edge[] {
 // usuário caçar. Aqui o bloco é nomeado pelo rótulo da paleta e por um trecho
 // do texto que ELE escreveu — é assim que ele reconhece o bloco.
 // ---------------------------------------------------------------------------
+const EM_ANDAMENTO_SEGUEM_O_NOVO = 'As conversas em andamento passam a seguir o desenho novo.';
+
 function describeNode(node: Node): string {
   const blockLabel = BLOCK_BY_TYPE[node.type as ChatbotNodeType]?.label ?? node.type ?? 'Bloco';
   const data = (node.data ?? {}) as Record<string, unknown>;
@@ -164,6 +169,14 @@ const ChatbotFlowBuilder: React.FC = () => {
   const [nodeErrors, setNodeErrors] = useState<Record<string, string>>({});
 
   // Publish error modal
+  // Variáveis que algum bloco deste bot grava: é o que as listas e a Condição oferecem.
+  const variaveisDoBot = useMemo<ChatbotVariableRow[]>(
+    () =>
+      [...variaveisGravadasPelosBlocos(nodes.map((n) => ({ node_type: n.type as ChatbotNodeType, data: n.data })))]
+        .sort()
+        .map((name) => ({ id: name, chatbot_id: '', tenant_id: '', name, default_value: null, created_at: '' })),
+    [nodes]
+  );
   const [publishModal, setPublishModal] = useState<{ open: boolean; result?: FlowValidationResult }>({ open: false });
 
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
@@ -519,8 +532,18 @@ const ChatbotFlowBuilder: React.FC = () => {
     publish: publishFlag,
   });
 
+  // Variável que o chatbot não troca chegaria ao cliente com as chaves: avisa, mas
+  // deixa salvar (a lista do bot é aberta, a tela não confere todas).
+  const avisarVariaveisSemEfeito = () => {
+    const aviso = avisoDeVariaveisDoBot(
+      nodes.map((n) => ({ node_type: n.type as ChatbotNodeType, data: n.data }))
+    );
+    if (aviso) toast.warning('Confira as variáveis dos textos', { description: aviso, duration: 10000 });
+  };
+
   const handleSave = async () => {
     if (!chatbotId) return;
+    avisarVariaveisSemEfeito();
     try {
       // Update name if changed
       if (flowData && botName !== flowData.chatbot.name) {
@@ -528,7 +551,9 @@ const ChatbotFlowBuilder: React.FC = () => {
       }
       await saveFlow.mutateAsync(buildSavePayload(false));
       setIsDirty(false);
-      toast.success('Fluxo salvo com sucesso');
+      toast.success('Fluxo salvo com sucesso', {
+        description: flowData?.chatbot.is_published ? EM_ANDAMENTO_SEGUEM_O_NOVO : undefined,
+      });
     } catch (err: any) {
       // Error = validação do fluxo (frase nossa); objeto do banco = frase padrão.
       toast.error('Não foi possível salvar o chatbot', { description: err instanceof Error ? err.message : motivoDoErro(err) });
@@ -544,11 +569,13 @@ const ChatbotFlowBuilder: React.FC = () => {
     });
     const edgesForValidation = edges.map((e) => ({
       source_node_id: e.source,
+      target_node_id: e.target,
       source_handle: e.sourceHandle ?? 'default',
     }));
 
+    avisarVariaveisSemEfeito();
     const result = validateFlowForPublish(nodesForValidation, edgesForValidation);
-    setNodeErrors(result.nodeErrors);
+    setNodeErrors({ ...result.nodeErrors, ...result.blockErrors });
 
     if (!result.valid) {
       setPublishModal({ open: true, result });
@@ -561,7 +588,13 @@ const ChatbotFlowBuilder: React.FC = () => {
       }
       await saveFlow.mutateAsync(buildSavePayload(true));
       setIsDirty(false);
-      toast.success('Chatbot publicado com sucesso!');
+      toast.success('Chatbot publicado com sucesso!', { description: EM_ANDAMENTO_SEGUEM_O_NOVO });
+      const soltos = Object.keys(result.avisos).length;
+      if (soltos > 0) {
+        toast.warning(`Este bot tem ${soltos} bloco${soltos > 1 ? 's' : ''} solto${soltos > 1 ? 's' : ''}.`, {
+          description: 'Nada leva até eles a partir do Início, então eles nunca rodam. Ligue ao fluxo ou apague quando quiser: isso não impede publicar.',
+        });
+      }
     } catch (err: any) {
       toast.error('Não foi possível publicar o chatbot', { description: err instanceof Error ? err.message : motivoDoErro(err) });
     }
@@ -810,7 +843,7 @@ const ChatbotFlowBuilder: React.FC = () => {
           <div className="w-72 border-l bg-card shrink-0 flex flex-col">
             <NodeConfigPanel
               node={selectedNode}
-              variables={variables}
+              variables={variaveisDoBot}
               onDataChange={handleNodeDataChange}
               onSave={handleSave}
               onClose={() => setSelectedNode(null)}
@@ -839,7 +872,7 @@ const ChatbotFlowBuilder: React.FC = () => {
               {selectedNode && (
                 <NodeConfigPanel
                   node={selectedNode}
-                  variables={variables}
+                  variables={variaveisDoBot}
                   onDataChange={handleNodeDataChange}
                   onSave={handleSave}
                   onClose={() => setSelectedNode(null)}
@@ -869,7 +902,7 @@ const ChatbotFlowBuilder: React.FC = () => {
                   genérico de conexão sai daqui: quem responde por ele é a lista
                   de blocos abaixo, que diz QUAL bloco e leva até ele. */}
               {(publishModal.result?.errors ?? [])
-                .filter((err) => err !== FLOW_NODE_CONNECTION_ERROR)
+                .filter((err) => err !== FLOW_NODE_CONNECTION_ERROR && err !== FLOW_BLOCK_ERROR)
                 .map((err, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm">
                     <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
@@ -877,6 +910,38 @@ const ChatbotFlowBuilder: React.FC = () => {
                   </li>
                 ))}
             </ul>
+
+            {Object.keys(publishModal.result?.blockErrors ?? {}).length > 0 && (
+              <div className="space-y-2 py-2">
+                <p className="text-sm">Estes blocos não vão funcionar como estão:</p>
+                <ul className="space-y-2">
+                  {Object.entries(publishModal.result?.blockErrors ?? {}).map(([nodeId, message]) => {
+                    const node = nodes.find((n) => n.id === nodeId);
+                    return (
+                      <li
+                        key={nodeId}
+                        className="rounded-md border border-destructive/40 bg-destructive/5 p-2 space-y-1"
+                      >
+                        <p className="text-sm font-medium">
+                          {node ? describeNode(node) : 'Bloco removido do fluxo'}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{message}</p>
+                        {node && (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            className="h-auto p-0 text-xs"
+                            onClick={() => focusNode(nodeId)}
+                          >
+                            Ver no fluxo
+                          </Button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
 
             {Object.keys(publishModal.result?.nodeErrors ?? {}).length > 0 && (
               <div className="space-y-2 py-2">

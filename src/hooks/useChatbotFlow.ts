@@ -391,7 +391,7 @@ export function useSaveFlow() {
       if (publish) {
         const validationResult = validateFlowForPublish(
           nodes.map((n) => ({ id: n.id, node_type: n.node_type, data: n.data })),
-          edges.map((e) => ({ source_node_id: e.source_node_id, source_handle: e.source_handle }))
+          edges.map((e) => ({ source_node_id: e.source_node_id, target_node_id: e.target_node_id, source_handle: e.source_handle }))
         );
         if (!validationResult.valid) {
           const err = new Error('Fluxo inválido para publicação');

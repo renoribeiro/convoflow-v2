@@ -4,6 +4,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { validateNodeData } from '@/lib/validations/chatbot-flow';
 import { CONDITION_ONLY_VARIABLES, SYSTEM_VARIABLES } from '@/lib/chatbot/flowConstants';
+import { condicaoSempreFalsa } from '@/lib/chatbot/flowEngine';
+import { AlertTriangle } from 'lucide-react';
 import type { ConditionNodeData, ChatbotVariableRow } from '@/types/chatbot-flow.types';
 
 interface Props {
@@ -41,11 +43,17 @@ const ConditionPanel: React.FC<Props> = ({ data, variables, onChange }) => {
     validate(next);
   };
 
+  // `variables` aqui são só as que algum bloco do bot grava (a tela monta a lista pelos blocos).
+  const gravadas = new Set(variables.map((v) => v.name));
   const allVarOptions = [
     ...SYSTEM_VARIABLES.map((v) => ({ value: v.token, label: `{${v.token}} (${v.label})` })),
     ...CONDITION_ONLY_VARIABLES.map((v) => ({ value: v.token, label: `{${v.token}} (${v.label})` })),
     ...variables.map((v) => ({ value: v.name, label: `{${v.name}}` })),
   ];
+  const semGravador = condicaoSempreFalsa(data.variable, gravadas);
+  if (semGravador && data.variable && !allVarOptions.some((o) => o.value === data.variable)) {
+    allVarOptions.push({ value: data.variable, label: `{${data.variable}} (nenhum bloco grava)` });
+  }
 
   const hideValue = data.operator === 'empty' || data.operator === 'not_empty';
 
@@ -64,6 +72,12 @@ const ConditionPanel: React.FC<Props> = ({ data, variables, onChange }) => {
           </SelectContent>
         </Select>
         {errors.variable && <p className="text-xs text-destructive">{errors.variable}</p>}
+        {semGravador && (
+          <p role="alert" className="flex items-start gap-1.5 text-xs text-warning">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+            Nenhum bloco deste bot grava esta variável. Esta condição vai dar sempre Falso.
+          </p>
+        )}
       </div>
 
       <div className="space-y-1">

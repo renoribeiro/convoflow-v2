@@ -1,6 +1,7 @@
 /**
  * Estatísticas de automação agregadas por fluxo, em UMA query (execuções do
- * tenant). Usado pela lista e pelo cabeçalho do construtor. Se a leitura
+ * tenant nos últimos 30 dias, no máximo 5000 linhas; "Com erros" olha só os
+ * últimos 7 dias). Usado pela lista e pelo cabeçalho do construtor. Se a leitura
  * falhar, `falhou` liga e a tela mostra "—" no lugar dos números, nunca 0
  * (lote E do checkup 2026-12).
  */
@@ -12,39 +13,61 @@ export interface FlowStat {
   executions: number;
   completed: number;
   failed: number;
+  /** Falhas dos últimos 7 dias: é o que acende o selo "Com erros". */
+  failedRecent: number;
   running: number;
   successRate: number;
   lastRun: string | null;
 }
 
-const EMPTY: FlowStat = { executions: 0, completed: 0, failed: 0, running: 0, successRate: 0, lastRun: null };
+export const JANELA_DE_ESTATISTICAS_DIAS = 30;
+export const JANELA_DE_ERROS_DIAS = 7;
+const LIMITE_DE_LINHAS = 5000;
+const DIA_MS = 86_400_000;
+
+const EMPTY: FlowStat = { executions: 0, completed: 0, failed: 0, failedRecent: 0, running: 0, successRate: 0, lastRun: null };
+
+export function agregarExecucoes(
+  rows: { flow_id: string; status: string; started_at: string }[],
+  agora: Date = new Date(),
+): Map<string, FlowStat> {
+  const corteDeErro = agora.getTime() - JANELA_DE_ERROS_DIAS * DIA_MS;
+  const map = new Map<string, FlowStat>();
+  for (const r of rows) {
+    if (!r.flow_id) continue;
+    const cur = map.get(r.flow_id) ?? { ...EMPTY };
+    cur.executions++;
+    if (r.status === 'completed') cur.completed++;
+    else if (r.status === 'failed') {
+      cur.failed++;
+      if (new Date(r.started_at).getTime() >= corteDeErro) cur.failedRecent++;
+    } else if (r.status === 'running') cur.running++;
+    if (!cur.lastRun || r.started_at > cur.lastRun) cur.lastRun = r.started_at;
+    map.set(r.flow_id, cur);
+  }
+  map.forEach((v) => {
+    v.successRate = v.executions > 0 ? Math.round((v.completed / v.executions) * 100) : 0;
+  });
+  return map;
+}
 
 export function useAutomationStats() {
+  const desde = useMemo(() => new Date(Date.now() - JANELA_DE_ESTATISTICAS_DIAS * DIA_MS).toISOString(), []);
   const leitura = useSupabaseQuery({
     table: 'automation_executions',
-    queryKey: ['automation-stats'],
+    queryKey: ['automation-stats', JANELA_DE_ESTATISTICAS_DIAS],
     select: 'flow_id, status, started_at',
+    filters: [{ column: 'started_at', operator: 'gte', value: desde }],
+    order: { column: 'started_at', ascending: false },
+    limit: LIMITE_DE_LINHAS,
     silent: true,
   });
   const rows = leitura.data ?? [];
 
-  const byFlow = useMemo(() => {
-    const map = new Map<string, FlowStat>();
-    for (const r of rows as unknown as { flow_id: string; status: string; started_at: string }[]) {
-      if (!r.flow_id) continue;
-      const cur = map.get(r.flow_id) ?? { ...EMPTY };
-      cur.executions++;
-      if (r.status === 'completed') cur.completed++;
-      else if (r.status === 'failed') cur.failed++;
-      else if (r.status === 'running') cur.running++;
-      if (!cur.lastRun || r.started_at > cur.lastRun) cur.lastRun = r.started_at;
-      map.set(r.flow_id, cur);
-    }
-    map.forEach((v) => {
-      v.successRate = v.executions > 0 ? Math.round((v.completed / v.executions) * 100) : 0;
-    });
-    return map;
-  }, [rows]);
+  const byFlow = useMemo(
+    () => agregarExecucoes(rows as unknown as { flow_id: string; status: string; started_at: string }[]),
+    [rows],
+  );
 
   return {
     byFlow,

@@ -307,15 +307,15 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
     }
     if (!atual) {
       return {
-        title: `Marcar que ${nome} não quer receber campanhas?`,
-        description: `${nome} fica fora de todas as campanhas em massa, até alguém desmarcar.`,
-        confirmText: 'Marcar que não quer',
+        title: `Marcar que ${nome} pediu para parar de receber mensagens automáticas?`,
+        description: `${nome} fica fora das campanhas, das automações, das sequências e dos follow ups agendados, até alguém desmarcar. Se a pessoa escrever por conta própria, o chatbot ainda responde.`,
+        confirmText: 'Marcar que pediu para parar',
       };
     }
     return {
-      title: `Voltar a incluir ${nome} nas campanhas?`,
+      title: `Voltar a mandar mensagens automáticas para ${nome}?`,
       description: `Só faça isso se ${nome} pediu para voltar a receber. Quem pediu para sair e continua recebendo pode denunciar o número.`,
-      confirmText: 'Voltar a incluir',
+      confirmText: 'Voltar a mandar',
     };
   };
 
@@ -441,6 +441,20 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
         <Badge variant="secondary" className="bg-destructive/10 text-destructive w-fit">
           Bloqueado
         </Badge>
+      ) : contact.opt_out_mass_message ? (
+        // Pedido para parar vem antes da autorização: é o que o servidor obedece
+        // (automação, sequência, follow up e campanha não enviam).
+        <button
+          type="button"
+          title="Pediu para não receber mensagens automáticas (campanhas, automações, sequências e follow ups agendados). Clique para voltar a incluir."
+          onClick={() => setConsentAlvo({ contactId: contact.id, nome: contact.name || 'este contato', campo: 'opt_out', atual: !!contact.opt_out_mass_message })}
+          disabled={consentMutation.isPending}
+          className="w-fit"
+        >
+          <Badge variant="secondary" className="bg-warning/10 text-warning hover:bg-warning/20 cursor-pointer w-fit">
+            Pediu para parar
+          </Badge>
+        </button>
       ) : contact.opt_in_mass_message ? (
         <button
           type="button"
@@ -451,18 +465,6 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
         >
           <Badge className="bg-success/10 text-success hover:bg-success/20 cursor-pointer w-fit">
             Aceita campanhas
-          </Badge>
-        </button>
-      ) : contact.opt_out_mass_message ? (
-        <button
-          type="button"
-          title="Pediu para não receber campanhas. Clique para voltar a incluir."
-          onClick={() => setConsentAlvo({ contactId: contact.id, nome: contact.name || 'este contato', campo: 'opt_out', atual: !!contact.opt_out_mass_message })}
-          disabled={consentMutation.isPending}
-          className="w-fit"
-        >
-          <Badge variant="secondary" className="bg-warning/10 text-warning hover:bg-warning/20 cursor-pointer w-fit">
-            Não quer campanhas
           </Badge>
         </button>
       ) : (
@@ -479,12 +481,12 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
           </button>
           <button
             type="button"
-            title="Marcar que não quer receber campanhas"
+            title="Marcar que pediu para não receber mensagens automáticas (campanhas, automações, sequências e follow ups agendados)"
             onClick={() => setConsentAlvo({ contactId: contact.id, nome: contact.name || 'este contato', campo: 'opt_out', atual: false })}
             disabled={consentMutation.isPending}
           >
             <Badge variant="outline" className="hover:bg-warning/10 cursor-pointer text-xs">
-              Não quer campanhas
+              Pediu para parar
             </Badge>
           </button>
         </div>
@@ -560,7 +562,7 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
       header: (
         <span className="inline-flex items-center gap-1.5">
           Consentimento
-          <DicaDoCampo rotulo="Consentimento" texto="Aceita campanhas: autorizou receber. Não quer campanhas: fica fora de toda campanha. Só marque Aceita campanhas com a autorização da pessoa." />
+          <DicaDoCampo rotulo="Consentimento" texto="Aceita campanhas: autorizou receber. Pediu para parar: fica fora de campanhas, automações, sequências e follow ups agendados. Só marque Aceita campanhas com a autorização da pessoa." />
         </span>
       ),
       cardFull: true,

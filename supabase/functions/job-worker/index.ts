@@ -6,6 +6,16 @@ import { createLogger } from '../_shared/logger.ts'
 import { corsHeaders, DataSanitizer } from '../_shared/validation.ts'
 import { ProviderFactory } from '../_shared/provider-factory.ts'
 import { guardBackendCaller } from '../_shared/backend-gate.ts'
+import {
+  MOTIVO_NAO_RECEBER,
+  contatoPediuParaNaoReceber,
+  decidirJanela,
+  decidirNovaTentativa,
+  idDoProvedor,
+  linhaDaMensagemAutomatica,
+  origemDoEnvio,
+  resultadoDoEnvio,
+} from '../_shared/envio-automatico.ts'
 
 interface Job {
   id: string
@@ -30,6 +40,12 @@ interface JobData {
   incomingMessage?: string;
   [key: string]: unknown;
 }
+
+/** Envio cancelado de propósito (ex.: o contato pediu para não receber). Sem nova tentativa. */
+class EnvioCancelado extends Error {}
+
+/** Não deu para conferir algo antes de enviar (janela de 24h, "não receber"): nada sai, tenta de novo depois. */
+class NaoConferiu extends Error {}
 
 serve(async (req) => {
   const logger = createLogger(req);
@@ -130,15 +146,46 @@ serve(async (req) => {
           logger.info(`Job ${job.id} completed successfully`, { jobId: job.id })
 
         } catch (jobError: any) {
-          logger.error(`Job ${job.id} failed`, { jobId: job.id, error: jobError.message })
-          
-          await supabase.rpc('complete_job', {
-            p_job_id: job.id,
-            p_success: false,
-            p_error_message: jobError.message
-          })
+          if (jobError instanceof EnvioCancelado) {
+            // Cancelado de propósito: o motivo fica no job, para quem olhar depois.
+            await supabase.from('job_queue').update({
+              status: 'cancelled',
+              completed_at: new Date().toISOString(),
+              error_message: jobError.message,
+            }).eq('id', job.id)
+            logger.info(`Job ${job.id} cancelado`, { jobId: job.id })
+          } else if (jobError instanceof NaoConferiu) {
+            // Não conferiu: nada foi enviado. Volta para a fila daqui a pouco, até o limite.
+            const { data: linha } = await supabase.from('job_queue')
+              .select('max_attempts').eq('id', job.id).maybeSingle()
+            const decisao = decidirNovaTentativa({
+              tentativasFeitas: (job.current_attempts ?? 0) + 1,
+              maximo: linha?.max_attempts,
+              agora: new Date(),
+            })
+            if (decisao.acao === 'recolocar') {
+              await supabase.from('job_queue').update({
+                status: 'pending',
+                scheduled_at: decisao.em.toISOString(),
+                error_message: decisao.motivo,
+              }).eq('id', job.id)
+              logger.warn(`Job ${job.id} volta para a fila`, { jobId: job.id, motivo: jobError.message })
+            } else {
+              await supabase.rpc('complete_job', { p_job_id: job.id, p_success: false, p_error_message: decisao.motivo })
+              errorCount++
+              logger.error(`Job ${job.id} não enviado: sem conferir`, { jobId: job.id })
+            }
+          } else {
+            logger.error(`Job ${job.id} failed`, { jobId: job.id, error: jobError.message })
 
-          errorCount++
+            await supabase.rpc('complete_job', {
+              p_job_id: job.id,
+              p_success: false,
+              p_error_message: jobError.message
+            })
+
+            errorCount++
+          }
         }
 
         jobsProcessed++
@@ -181,7 +228,9 @@ async function processJob(supabase: SupabaseClient, job: Job, logger: any) {
 
   switch (job_type) {
     case 'send_message':
-      await processSendMessage(supabase, job_data, tenant_id, logger)
+      // O automation-processor enfileira com source 'automation'. Job sem
+      // origem também vale automação: a linha sai como mensagem de bot.
+      await processSendMessage(supabase, job_data, tenant_id, logger, origemDoEnvio(job_data))
       break
       
     case 'campaign_message':
@@ -201,11 +250,36 @@ async function processJob(supabase: SupabaseClient, job: Job, logger: any) {
   }
 }
 
-async function processSendMessage(supabase: SupabaseClient, jobData: JobData, tenantId: string, logger: any) {
+async function processSendMessage(
+  supabase: SupabaseClient,
+  jobData: JobData,
+  tenantId: string,
+  logger: any,
+  // Só o job send_message (automação) passa a origem. Campanha, follow up e
+  // chatbot_response chamam sem ela e seguem como antes (linha gravada depois do envio).
+  origem?: string,
+) {
   const { instanceName, phone, message, contactId } = jobData
 
   if (!phone || !message) {
       throw new Error("Missing phone or message in job data");
+  }
+
+  // 0. "Não quero receber": nada automático sai para quem pediu. A conferência
+  // é refeita aqui porque o pedido pode ter chegado depois de a etapa enfileirar.
+  if (origem !== undefined && contactId) {
+    const { data: contato, error: contatoError } = await supabase
+      .from('contacts')
+      .select('opt_out_mass_message')
+      .eq('id', contactId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle()
+    if (contatoError) {
+      throw new NaoConferiu(`Não conferi o pedido de não receber: ${contatoError.message}`)
+    }
+    if (contatoPediuParaNaoReceber(contato)) {
+      throw new EnvioCancelado(MOTIVO_NAO_RECEBER)
+    }
   }
 
   // 1. Fetch Instance Configuration (Provider Agnostic)
@@ -222,45 +296,81 @@ async function processSendMessage(supabase: SupabaseClient, jobData: JobData, te
 
   // Gate de janela de 24h — obrigatório para instâncias oficiais (Meta Cloud API).
   // Cf. meta-cloud-api/SKILL.md §8.3 e whatsapp-policies/SKILL.md §1.2.
-  // Em erro de RPC, fazemos fail-open (a Meta rejeita com 131047 se realmente fora da janela).
+  // Erro do RPC NÃO libera o envio: nada sai, o job volta para a fila e tenta de novo.
   if ((instance.provider ?? 'evolution') === 'official') {
+    let erroDaJanela = true
+    let dentro: boolean | null = null
     try {
-      const { data: withinWindow, error: windowError } = await supabase.rpc(
+      const { data, error } = await supabase.rpc(
         'is_within_service_window',
         { p_instance_id: instance.id, p_phone: phone }
       );
-      if (windowError) {
-        logger.warn('is_within_service_window RPC falhou — prosseguindo (fail-open)', {
+      erroDaJanela = !!error
+      dentro = typeof data === 'boolean' ? data : null
+      if (error) {
+        logger.warn('is_within_service_window RPC falhou — envio adiado', {
           instanceId: instance.id,
-          error: windowError.message,
+          error: error.message,
         });
-      } else if (withinWindow === false) {
-        throw new Error(
-          'Fora da janela de 24h: número oficial exige template aprovado.'
-        );
       }
     } catch (windowErr: any) {
-      // Se a exceção foi criada por nós (fora da janela), propaga.
-      if (windowErr.message?.startsWith('Fora da janela')) throw windowErr;
-      // Falha de RPC: fail-open.
-      logger.warn('is_within_service_window falhou inesperadamente — fail-open', {
-        error: windowErr.message,
+      logger.warn('is_within_service_window falhou inesperadamente — envio adiado', {
+        error: windowErr?.message,
       });
+    }
+    const janela = decidirJanela({ erro: erroDaJanela, dentro })
+    if (janela === 'fora') {
+      throw new Error('Fora da janela de 24h: número oficial exige template aprovado.');
+    }
+    if (janela === 'nao_conferiu') {
+      throw new NaoConferiu('Não consegui conferir a janela de 24h.');
     }
   }
 
   // 2. Instantiate Provider
   const provider = await ProviderFactory.getProvider(instance, supabase);
 
+  // Automação: a linha entra ANTES do envio, como mensagem de bot com a origem,
+  // para o eco do Evolution a reconhecer (mesma ideia do sendBotMessage do chatbot).
+  let linhaId: string | null = null
+  if (origem !== undefined && contactId) {
+    const { data: linha, error: linhaError } = await supabase
+      .from('messages')
+      .insert(linhaDaMensagemAutomatica({
+        contactId, tenantId, instanceId: instance.id, content: message, source: origem,
+      }))
+      .select('id')
+      .single()
+    if (linhaError) {
+      logger.warn('Não consegui gravar a linha da mensagem automática antes do envio', { error: linhaError.message })
+    }
+    linhaId = linha?.id ?? null
+  }
+
   // 3. Send Message
-  const result = await provider.sendMessage(phone, message);
+  let result: any
+  try {
+    result = await provider.sendMessage(phone, message);
+  } catch (sendErr: any) {
+    if (linhaId) {
+      await supabase.from('messages')
+        .update(resultadoDoEnvio({ saiu: false, erro: sendErr?.message }))
+        .eq('id', linhaId)
+    }
+    throw sendErr
+  }
 
   // 4. Save to Database
-  if (contactId) {
-    // Note: 'result.key.id' works for Evolution. Waha might return different structure.
-    // Ideally we normalize result in the provider too. For now we use best effort.
-    const messageId = result.key?.id || result.id || result.messageId || 'unknown';
-
+  // O id do provedor ou NULL: um texto fixo repetido quebrava o índice único do id.
+  const messageId = idDoProvedor(result)
+  if (linhaId) {
+    const patch = resultadoDoEnvio({ saiu: true, id: messageId })
+    const { error: updError } = await supabase.from('messages').update(patch).eq('id', linhaId)
+    if (updError && messageId) {
+      // O id já está noutra linha (o eco chegou antes): fica só a situação.
+      await supabase.from('messages').update({ status: 'sent' }).eq('id', linhaId)
+    }
+  } else if (contactId && origem === undefined) {
     await supabase.from('messages').insert({
       contact_id: contactId,
       tenant_id: tenantId,
@@ -268,7 +378,7 @@ async function processSendMessage(supabase: SupabaseClient, jobData: JobData, te
       direction: 'outbound',
       message_type: 'text',
       content: message,
-      evolution_message_id: messageId,
+      ...(messageId ? { evolution_message_id: messageId } : {}),
       status: 'sent',
     })
   }

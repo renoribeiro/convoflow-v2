@@ -79,7 +79,7 @@ export const BuilderHeader: React.FC<BuilderHeaderProps> = ({
         <div className="flex items-center gap-3">
           {stat && stat.executions > 0 && (
             <div className="hidden items-center gap-3 text-xs text-muted-foreground sm:flex">
-              <span className="inline-flex items-center gap-1"><Activity className="h-3.5 w-3.5" /> {stat.executions} execuções</span>
+              <span className="inline-flex items-center gap-1"><Activity className="h-3.5 w-3.5" /> {stat.executions} execuções (30 dias)</span>
               <span className="inline-flex items-center gap-1 text-success"><CheckCircle2 className="h-3.5 w-3.5" /> {stat.successRate}%</span>
             </div>
           )}

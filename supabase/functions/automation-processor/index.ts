@@ -13,6 +13,19 @@ import {
   type ConditionOperator,
 } from '../_shared/variable-substitution.ts';
 import { gravarNomePorAutomacao } from '../_shared/nome-por-automacao.ts';
+import {
+  MOTIVO_NAO_RECEBER,
+  MOTIVO_REPETICAO_DE_ETAPA,
+  contatoPediuParaNaoReceber,
+  decidirJanela,
+  desdeDaRepeticao,
+  repeticaoDeEtapaExcedida,
+} from '../_shared/envio-automatico.ts';
+
+// Etapa que não rodou de propósito (ex.: o contato pediu para não receber): o
+// fluxo segue para as próximas etapas e o motivo fica gravado na execução.
+type PassoPulado = { pulado: string };
+type ResultadoDoPasso = boolean | PassoPulado;
 
 interface AutomationTrigger {
   type: string;
@@ -172,6 +185,36 @@ serve(async (req) => {
       try {
         // Verificar se o gatilho deve ser executado baseado na configuração
         if (await shouldExecuteTrigger(flow.trigger_config, trigger.data, logger)) {
+          // Freio de repetição: mudar de etapa que dispara automação que muda de
+          // etapa não pode girar sem fim. Uma única contagem; se ela falhar, não bloqueia.
+          if (trigger.type === 'funnel_stage_changed' && trigger.contact_id) {
+            const { count: jaRodou, error: contagemError } = await supabaseClient
+              .from('automation_executions')
+              .select('id', { count: 'exact', head: true })
+              .eq('tenant_id', trigger.tenant_id)
+              .eq('flow_id', flow.id)
+              .eq('contact_id', trigger.contact_id)
+              .neq('status', 'cancelled')
+              .gte('started_at', desdeDaRepeticao(new Date()));
+            if (contagemError) {
+              logger.warn('Freio de repetição: não consegui contar as execuções', { flowId: flow.id, error: contagemError.message });
+            } else if (repeticaoDeEtapaExcedida(jaRodou ?? 0)) {
+              logger.warn('Automação parada pelo freio de repetição', { flowId: flow.id });
+              await supabaseClient.from('automation_executions').insert({
+                tenant_id: trigger.tenant_id,
+                flow_id: flow.id,
+                contact_id: trigger.contact_id,
+                trigger_data: trigger.data,
+                status: 'cancelled',
+                current_step: 0,
+                execution_data: {},
+                error_message: MOTIVO_REPETICAO_DE_ETAPA,
+                completed_at: new Date().toISOString(),
+              });
+              continue;
+            }
+          }
+
           logger.info('Triggering flow', { flowName: flow.name, flowId: flow.id });
 
           // Criar nova execução
@@ -453,23 +496,31 @@ async function executeNextStep(
       logger
     );
 
+    const pulado = typeof stepResult === 'object' && stepResult !== null ? stepResult.pulado : null;
+    const passoOk = pulado !== null || stepResult === true;
+
     // Atualizar log do step
     if (stepLog) {
       await supabaseClient
         .from('automation_step_logs')
         .update({
-          status: stepResult ? 'completed' : 'failed',
+          status: pulado !== null ? 'skipped' : passoOk ? 'completed' : 'failed',
           completed_at: new Date().toISOString(),
-          output_data: stepResult ? { success: true } : { success: false }
+          output_data: pulado !== null
+            ? { success: true, skipped: true, reason: pulado }
+            : passoOk ? { success: true } : { success: false }
         })
         .eq('id', stepLog.id);
     }
 
-    if (stepResult) {
-      // Avançar para próximo step
+    if (passoOk) {
+      // Avançar para próximo step (etapa pulada deixa o motivo na execução)
       await supabaseClient
         .from('automation_executions')
-        .update({ current_step: executionData.current_step + 1 })
+        .update({
+          current_step: executionData.current_step + 1,
+          ...(pulado !== null ? { error_message: pulado } : {}),
+        })
         .eq('id', executionId);
 
       // Executar próximo step diretamente (sem setTimeout que não é confiável em Deno Edge Functions)
@@ -485,7 +536,7 @@ async function executeNextStep(
         .eq('id', executionId);
     }
 
-    return stepResult;
+    return passoOk;
   } catch (error: any) {
     logger.error('Error executing step', { error: error.message });
     
@@ -511,7 +562,7 @@ async function executeStepByType(
   executionData: Record<string, unknown>,
   varCtx: VariableContext,
   logger: any
-): Promise<boolean> {
+): Promise<ResultadoDoPasso> {
   try {
     logger.info(`Executing step type: ${stepType}`, { config: stepConfig });
 
@@ -750,14 +801,14 @@ async function scheduleSendMessage(
   contactId: string,
   varCtx: VariableContext,
   logger: any
-): Promise<boolean> {
+): Promise<ResultadoDoPasso> {
   try {
     // 1. Resolver o contato → tenant, telefone e instância associada.
     //    service_role ignora RLS; precisamos do tenant_id explícito para o job
     //    E para recortar a resposta rápida por Conta no passo 2.
     const { data: contact, error: contactErr } = await supabaseClient
       .from('contacts')
-      .select('tenant_id, phone, whatsapp_instance_id')
+      .select('tenant_id, phone, whatsapp_instance_id, opt_out_mass_message')
       .eq('id', contactId)
       .maybeSingle();
 
@@ -767,6 +818,12 @@ async function scheduleSendMessage(
         error: contactErr?.message,
       });
       return false;
+    }
+    // Quem pediu para não receber não recebe mensagem automática. A etapa é
+    // pulada (as outras seguem) e o motivo fica no registro da execução.
+    if (contatoPediuParaNaoReceber(contact)) {
+      logger.info('send_message: contato pediu para não receber — etapa pulada', { contactId });
+      return { pulado: MOTIVO_NAO_RECEBER };
     }
     if (!contact.whatsapp_instance_id) {
       logger.error('send_message: contato sem instância de WhatsApp associada', { contactId });
@@ -827,18 +884,20 @@ async function scheduleSendMessage(
 
     // 4. Gate proativo de 24h para instâncias oficiais (Meta Cloud API): evita
     //    enfileirar um job fadado ao erro. O job-worker reverifica antes do envio.
-    //    Fail-open em erro de RPC (a Meta rejeita com 131047 se realmente fora da janela).
+    //    Erro do RPC NÃO é "dentro": enfileira mesmo assim só porque o job-worker
+    //    confere de novo e, se também não conseguir, não envia e tenta mais tarde.
     if ((instance.provider ?? 'evolution') === 'official') {
       const { data: withinWindow, error: windowError } = await supabaseClient.rpc(
         'is_within_service_window',
         { p_instance_id: instance.id, p_phone: contact.phone }
       );
-      if (windowError) {
-        logger.warn('send_message: is_within_service_window falhou — fail-open', {
+      const janela = decidirJanela({ erro: !!windowError, dentro: typeof withinWindow === 'boolean' ? withinWindow : null });
+      if (janela === 'nao_conferiu') {
+        logger.warn('send_message: não consegui conferir a janela de 24h — o job-worker confere de novo antes de enviar', {
           instanceId: instance.id,
-          error: windowError.message,
+          error: windowError?.message,
         });
-      } else if (withinWindow === false) {
+      } else if (janela === 'fora') {
         logger.warn('send_message: bloqueado — fora da janela de 24h (instância oficial)', {
           contactId,
           instanceId: instance.id,
@@ -921,13 +980,13 @@ async function scheduleFollowup(
   contactId: string,
   varCtx: VariableContext,
   logger: any
-): Promise<boolean> {
+): Promise<ResultadoDoPasso> {
   try {
     // Resolve a conta (tenant) e a instância a partir do contato — service_role
     // ignora RLS, então precisamos do tenant_id explícito para isolar a inserção.
     const { data: contact, error: contactErr } = await supabaseClient
       .from('contacts')
-      .select('tenant_id, whatsapp_instance_id, name')
+      .select('tenant_id, whatsapp_instance_id, name, opt_out_mass_message')
       .eq('id', contactId)
       .maybeSingle();
 
@@ -963,6 +1022,13 @@ async function scheduleFollowup(
     const task =
       substituteVariables(stepConfig.followup_task || '', varCtx).trim() ||
       (message ? `Follow up automático: ${message.slice(0, 80)}` : 'Follow up automático');
+
+    // Follow up agendado é envio automático: quem pediu para não receber não
+    // ganha um. A tarefa manual (uma pessoa liga ou escreve) continua valendo.
+    if (mode === 'scheduled' && contatoPediuParaNaoReceber(contact)) {
+      logger.info('schedule_followup: contato pediu para não receber — envio agendado não criado', { contactId });
+      return { pulado: MOTIVO_NAO_RECEBER };
+    }
 
     const row: Record<string, unknown> = {
       tenant_id: contact.tenant_id,

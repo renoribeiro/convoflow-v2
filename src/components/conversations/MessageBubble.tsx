@@ -19,6 +19,7 @@ import {
   Reply,
   SmilePlus,
   Trash2,
+  Workflow,
   Zap,
 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -360,6 +361,16 @@ function OriginBadge({ message }: { message: RenderableMessage }) {
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-sm font-medium bg-primary/20 text-primary-foreground">
         <BrainCircuit className="w-3 h-3" />
         {message.sugestao_ia ? 'Sugestão do Agente de IA' : 'Agente de IA'}
+      </span>
+    );
+  }
+
+  // Automação vem antes do chatbot: a mensagem dela também grava is_from_bot.
+  if (source === 'automation') {
+    return (
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-sm font-medium bg-accent/15 text-accent">
+        <Workflow className="w-3 h-3" />
+        Automação
       </span>
     );
   }

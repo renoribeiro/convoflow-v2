@@ -102,6 +102,10 @@ export interface CatalogEntry {
    * catálogo para uma automação antiga que já o usa abrir e mostrar o que é.
    */
   naoOferecer?: boolean;
+  /** Com `comingSoon`: aparece na lista de passos, desligado e com o selo "Em breve". */
+  listarEmBreve?: boolean;
+  /** Condição que só funciona depois deste gatilho (outro gatilho: aviso, e não é oferecida). */
+  soComGatilho?: string;
   /** chave em src/lib/help/featureHelp.ts para o painel de ajuda rico */
   helpKey?: string;
 }
@@ -167,12 +171,12 @@ export const TRIGGERS: CatalogEntry[] = [
     key: 'contact_created',
     category: 'trigger',
     label: 'Novo Contato',
-    description: 'Dispara quando um novo contato é criado.',
+    description: 'Dispara quando um contato novo do WhatsApp é criado.',
     Icon: UserPlus,
     helpKey: 'trigger:contact_created',
-    fields: [
-      { key: 'source', type: 'select', label: 'Fonte', options: [{ id: 'whatsapp', name: 'WhatsApp' }, { id: 'website', name: 'Site' }, { id: 'manual', name: 'Manual' }], advanced: true },
-    ],
+    // Sem filtro de Fonte: o gatilho do banco só manda a origem do cadastro
+    // (lead_source_id), nunca `source`, então o filtro nunca casava (C12).
+    fields: [],
   },
   {
     key: 'funnel_stage_changed',
@@ -322,6 +326,7 @@ export const CONDITIONS: CatalogEntry[] = [
     description: 'Continua apenas se a mensagem contiver as palavras indicadas.',
     Icon: MessageSquare,
     helpKey: 'condition:message_contains',
+    soComGatilho: 'message_received',
     fields: [
       { key: 'keywords', type: 'array', label: 'Palavras-chave', required: true },
       { key: 'case_sensitive', type: 'boolean', label: 'Sensível a maiúsculas', advanced: true },
@@ -339,7 +344,11 @@ export const TIMINGS: CatalogEntry[] = [
     key: 'delay',
     category: 'delay',
     label: 'Aguardar',
-    description: 'Espera um tempo definido antes da próxima ação.',
+    // O automation-processor só registra "simulated" e segue para o passo seguinte
+    // (C11). Não se escolhe em passo novo; o antigo continua abrindo, com aviso.
+    comingSoon: true,
+    listarEmBreve: true,
+    description: 'Esperar um tempo antes da próxima ação.',
     Icon: Clock,
     helpKey: 'action:delay',
     fields: [
@@ -350,6 +359,8 @@ export const TIMINGS: CatalogEntry[] = [
   // --- Em breve ---
   { key: 'wait_for_reply', category: 'delay', label: 'Esperar Resposta', description: 'Pausa até o contato responder.', Icon: MessageSquare, comingSoon: true, fields: [] },
 ];
+
+export const TEXTO_DO_PASSO_EM_BREVE = 'Em breve. Hoje a automação não espera: o passo seguinte acontece na hora.';
 
 export const ALL_ENTRIES: CatalogEntry[] = [...TRIGGERS, ...ACTIONS, ...CONDITIONS, ...TIMINGS];
 
@@ -364,6 +375,54 @@ const BY_KEY: Record<string, CatalogEntry> = ALL_ENTRIES.reduce((acc, e) => {
   acc[e.key] = e;
   return acc;
 }, {} as Record<string, CatalogEntry>);
+
+export interface PassoOferecido extends CatalogEntry {
+  grupo: 'Ações' | 'Condições' | 'Espera';
+  /** Falso: aparece com o selo "Em breve" e não dá para escolher. */
+  selecionavel: boolean;
+}
+
+/**
+ * Os passos que a lista de "inserir passo" mostra para a automação com este
+ * gatilho. Passo sem suporte no motor não aparece, salvo os marcados com
+ * `listarEmBreve`; condição que só vale com outro gatilho não aparece.
+ */
+export function passosOferecidos(gatilho?: string | null): PassoOferecido[] {
+  const grupos: { grupo: PassoOferecido['grupo']; itens: CatalogEntry[] }[] = [
+    { grupo: 'Ações', itens: ACTIONS },
+    { grupo: 'Condições', itens: CONDITIONS },
+    { grupo: 'Espera', itens: TIMINGS },
+  ];
+  return grupos.flatMap(({ grupo, itens }) =>
+    itens
+      .filter((i) => !i.comingSoon || i.listarEmBreve)
+      .filter((i) => !i.soComGatilho || i.soComGatilho === gatilho)
+      .map((i) => ({ ...i, grupo, selecionavel: !i.comingSoon })),
+  );
+}
+
+/** Aviso que o passo mostra na tela (passo antigo que não funciona como parece). */
+export function avisoDoPasso(entry: CatalogEntry | undefined, gatilho?: string | null): string | null {
+  if (!entry) return null;
+  if (entry.comingSoon && entry.key === 'delay') return TEXTO_DO_PASSO_EM_BREVE;
+  if (entry.soComGatilho && entry.soComGatilho !== gatilho) {
+    const nome = getCatalogEntry(entry.soComGatilho)?.label ?? entry.soComGatilho;
+    return `Esta condição só funciona depois do gatilho ${nome}. Com o gatilho desta automação ela não encontra mensagem e a automação para aqui.`;
+  }
+  return null;
+}
+
+/** Tira do gatilho as chaves que a tela não oferece mais (Novo Contato: `source`). */
+export function limparConfigDoGatilho(
+  tipo: string | null | undefined,
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  if (tipo === 'contact_created' && 'source' in config) {
+    const { source: _fonte, ...resto } = config;
+    return resto;
+  }
+  return config;
+}
 
 /** Busca a definição de catálogo por subtipo (ex.: 'send_message'). */
 export function getCatalogEntry(key: string | undefined | null): CatalogEntry | undefined {

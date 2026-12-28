@@ -28,16 +28,19 @@ import { StepConfigPanel, type FonteDeOpcoes, type LeituraQueFalhou } from './St
 import { BuilderHeader } from './BuilderHeader';
 import { EmptyBuilder } from './EmptyBuilder';
 import { logger } from '@/lib/logger';
+import { conferirTextos } from '@/lib/variaveis/porLugar';
 import { useAutomationStats } from './useAutomationStats';
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog';
 import {
   getCatalogEntry,
   UNKNOWN_ENTRY,
   gatilhosOferecidos,
+  limparConfigDoGatilho,
+  TEXTO_DO_PASSO_EM_BREVE,
+  avisoDoPasso,
   CONTACT_FIELD_OPTIONS,
   OPERATOR_OPTIONS,
   FOLLOWUP_TYPE_NAMES,
-  DELAY_TYPE_NAMES,
   type CatalogEntry,
   type StepCategory,
 } from './automationCatalog';
@@ -92,7 +95,7 @@ function summarize(
     case 'schedule_followup':
       return config.delay_hours ? `${nomeDaOpcao(FOLLOWUP_TYPE_NAMES, config.followup_type || 'whatsapp')} em ${config.delay_hours} h` : '';
     case 'delay':
-      return config.delay_value ? `Aguardar ${config.delay_value} ${nomeDaOpcao(DELAY_TYPE_NAMES, config.delay_type || 'minutes').toLowerCase()}` : '';
+      return TEXTO_DO_PASSO_EM_BREVE;
     case 'variable_condition':
       return config.variable ? `{${config.variable}} ${nomeDaOpcao(OPERATOR_OPTIONS, config.operator)} ${config.value || ''}`.trim() : '';
     case 'contact_has_tag':
@@ -110,6 +113,15 @@ function summarize(
     default:
       return '';
   }
+}
+
+/** Os textos que o cliente recebe numa automação (mensagem, follow up, valor gravado, etiqueta). */
+function textosDaAutomacao(steps: AutomationStep[]): string[] {
+  return steps.flatMap((s) =>
+    ['custom_message', 'message', 'value', 'tag_name']
+      .filter((k) => s.type === 'action' && typeof s.config?.[k] === 'string')
+      .map((k) => s.config[k] as string),
+  );
 }
 
 /** O fluxo sem o id, para comparar o que está na tela com o que está salvo. */
@@ -258,6 +270,13 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
       if (flow.active && flow.steps.some((s) => !validateStep(s).complete)) {
         missing.push('complete os passos marcados como "Incompleto" ou deixe a automação inativa');
       }
+      const variaveisFora = conferirTextos(textosDaAutomacao(flow.steps), 'automacao', [
+        ...customVariables,
+        ...flow.steps.map((s) => s.config?.custom_key).filter((k): k is string => typeof k === 'string' && !!k),
+      ]);
+      if (variaveisFora.mensagem) {
+        toast({ title: 'Confira as variáveis dos textos', description: variaveisFora.mensagem });
+      }
       if (missing.length > 0) {
         toast({ title: 'Faltou preencher', description: `Para salvar: ${missing.join('; ')}.`, variant: 'destructive' });
         return;
@@ -269,7 +288,7 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
         active: flow.active,
         trigger_type: flow.trigger_type,
         steps: flow.steps,
-        trigger_config: flow.trigger_config,
+        trigger_config: limparConfigDoGatilho(flow.trigger_type, flow.trigger_config),
       };
 
       if (flowId) {
@@ -342,6 +361,7 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
           config={selectedStepObj.config}
           onChange={(key, value) => updateStepConfig(selectedStepObj.id, key, value)}
           onChangeType={(subtype) => setStepSubtype(selectedStepObj.id, subtype)}
+          gatilho={flow.trigger_type}
           funnelStages={funnelStages}
           quickReplies={quickReplies}
           customVariables={customVariables}
@@ -427,7 +447,7 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
                   const v = validateStep(step);
                   return (
                     <div key={step.id} className="flex flex-col items-center">
-                      <FlowConnector active={flow.active} onInsert={(sub) => handleInsert(i, sub)} />
+                      <FlowConnector active={flow.active} gatilho={flow.trigger_type} onInsert={(sub) => handleInsert(i, sub)} />
                       <StepCard
                         category={(entry.category as StepCategory) ?? 'action'}
                         Icon={entry.Icon}
@@ -443,7 +463,7 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
                 })}
 
                 {/* Conector final (adicionar etapa) */}
-                <FlowConnector active={flow.active} onInsert={(sub) => handleInsert(flow.steps.length, sub)} />
+                <FlowConnector active={flow.active} gatilho={flow.trigger_type} onInsert={(sub) => handleInsert(flow.steps.length, sub)} />
               </div>
             </div>
           )}

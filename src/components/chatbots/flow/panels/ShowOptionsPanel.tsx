@@ -23,6 +23,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { validateNodeData } from '@/lib/validations/chatbot-flow';
 import VariableChips from './VariableChips';
+import DicaDoCampo from '@/components/shared/DicaDoCampo';
 import type { ShowOptionsNodeData, ShowOptionsOption, ChatbotVariableRow } from '@/types/chatbot-flow.types';
 
 interface Props {
@@ -53,12 +54,19 @@ const SortableOption: React.FC<SortableOptionProps> = ({ option, onUpdate, onRem
           placeholder="Texto que o cliente vê"
           className="h-7 text-xs"
         />
-        <Input
-          value={option.value}
-          onChange={(e) => onUpdate(option.id, 'value', e.target.value)}
-          placeholder="Valor salvo na variável"
-          className="h-7 text-xs"
-        />
+        <div className="flex items-center gap-1">
+          <Input
+            value={option.value}
+            onChange={(e) => onUpdate(option.id, 'value', e.target.value)}
+            placeholder="Outra resposta aceita"
+            aria-label="Outra resposta aceita"
+            className="h-7 text-xs"
+          />
+          <DicaDoCampo
+            rotulo="Outra resposta aceita"
+            texto="Se o cliente digitar isto, vale como esta opção. Não é guardado."
+          />
+        </div>
       </div>
       <button
         onClick={() => onRemove(option.id)}

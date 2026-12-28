@@ -14,7 +14,6 @@ const SAMPLE: Record<string, string> = {
   date: '24/06/2026',
   time: '09:00',
   datetime: '24/06/2026 09:00',
-  incoming_message: 'Olá!',
 };
 
 function fillSample(template: string, customVariables: string[]): string {

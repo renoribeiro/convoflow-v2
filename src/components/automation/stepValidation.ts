@@ -61,3 +61,37 @@ export function validateStep(step: { config?: Record<string, unknown> }): StepVa
   }
   return validateConfig(entry, cfg);
 }
+
+/**
+ * O que ainda falta para uma automação poder ficar ativa (a mesma conta que o
+ * construtor faz ao salvar). Lista vazia = pode ativar. Aceita `steps` como vêm
+ * do banco (lista ou texto JSON).
+ */
+export function faltaParaAtivar(flow: {
+  trigger_type?: string | null;
+  trigger_config?: Record<string, unknown> | null;
+  steps: unknown;
+}): string[] {
+  let steps: { config?: Record<string, unknown> }[] = [];
+  try {
+    const parsed = typeof flow.steps === 'string' ? JSON.parse(flow.steps) : flow.steps;
+    if (Array.isArray(parsed)) steps = parsed;
+  } catch {
+    steps = [];
+  }
+  if (steps.length === 0) return ['adicione pelo menos um passo'];
+
+  const falta: string[] = [];
+  const gatilho = getCatalogEntry(flow.trigger_type);
+  if (gatilho) {
+    const v = validateConfig(gatilho, flow.trigger_config ?? {});
+    if (!v.complete) falta.push(`Gatilho (${gatilho.label}): ${v.missing.join(', ')}`);
+  }
+  steps.forEach((s, i) => {
+    const v = validateStep(s);
+    if (v.complete) return;
+    const nome = getCatalogEntry(s.config?.type as string)?.label ?? 'tipo não escolhido';
+    falta.push(`Passo ${i + 1} (${nome}): ${v.missing.join(', ')}`);
+  });
+  return falta;
+}

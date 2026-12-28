@@ -36,6 +36,7 @@ import {
   instanteEmBrasilia,
 } from '@/lib/datas/brasilia';
 import { toast } from 'sonner';
+import { conferirTextos } from '@/lib/variaveis/porLugar';
 import { contactChannel, contactIdentifier } from '@/lib/contacts/identity';
 import { contactAllowedInFollowupMode, followupPickerContacts } from '@/lib/followups/contactPicker';
 import { useWhatsAppInstancesSafe } from '@/hooks/useWhatsAppApi';
@@ -212,6 +213,10 @@ export const FollowupScheduler = ({ onClose, followup = null }: FollowupSchedule
         if (!templateCompleto(template)) e.template = 'Escolha o template e preencha as variáveis';
       } else if (!formData.messageBody.trim()) {
         e.messageBody = 'Escreva a mensagem a enviar';
+      } else {
+        // Lista fechada: variável fora dela sairia com as chaves para o cliente.
+        const conferencia = conferirTextos([formData.messageBody], 'followup');
+        if (conferencia.mensagem) e.messageBody = conferencia.mensagem;
       }
     }
 
@@ -724,7 +729,7 @@ export const FollowupScheduler = ({ onClose, followup = null }: FollowupSchedule
               />
               {errors.messageBody && <p className="text-sm text-destructive mt-1">{errors.messageBody}</p>}
               <p className="text-xs text-muted-foreground mt-1">
-                Variáveis: {'{{contact_name}}'}, {'{{primeiro_nome}}'}, {'{{telefone}}'}
+                Variáveis: {'{{contact_name}}'}, {'{{primeiro_nome}}'}, {'{{telefone}}'}, {'{{email}}'}
               </p>
             </div>
           )}

@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/select';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { HelpCircle, Clock, Sparkles } from 'lucide-react';
+import { HelpCircle, Clock, Sparkles, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { VariableTextField } from '@/components/shared/VariableTextField';
 import { FeatureHelp } from '@/components/shared/FeatureHelp';
@@ -28,6 +28,7 @@ import { MessagePreview } from './MessagePreview';
 import { AddStepPopover } from './AddStepPopover';
 import {
   CATEGORY_STYLES,
+  avisoDoPasso,
   type CatalogEntry,
   type CatalogField,
 } from './automationCatalog';
@@ -42,6 +43,8 @@ interface StepConfigPanelProps {
   quickReplies: { id: string; name: string; content?: string }[];
   customVariables: string[];
   attemptedSave?: boolean;
+  /** Gatilho da automação: algumas condições só valem com um gatilho. */
+  gatilho?: string | null;
   /** Para etapas sem tipo definido ainda: troca o subtipo. */
   onChangeType?: (subtype: string) => void;
   /**
@@ -78,6 +81,7 @@ export const StepConfigPanel: React.FC<StepConfigPanelProps> = ({
   quickReplies,
   customVariables,
   attemptedSave = false,
+  gatilho,
   onChangeType,
   listasQueFalharam = {},
 }) => {
@@ -212,7 +216,7 @@ export const StepConfigPanel: React.FC<StepConfigPanelProps> = ({
     return (
       <div className="space-y-3 p-4">
         <p className="text-sm text-muted-foreground">Escolha o que este passo deve fazer:</p>
-        <AddStepPopover onSelect={onChangeType} align="start">
+        <AddStepPopover onSelect={onChangeType} align="start" gatilho={gatilho}>
           <button type="button" className="w-full rounded-lg border border-dashed p-3 text-sm hover:bg-muted">
             + Escolher o tipo do passo
           </button>
@@ -242,6 +246,13 @@ export const StepConfigPanel: React.FC<StepConfigPanelProps> = ({
       {/* Corpo */}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <p className="text-xs text-muted-foreground">{entry.description}</p>
+
+        {avisoDoPasso(entry, gatilho) && (
+          <div role="alert" className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 p-2.5">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
+            <p className="text-[11px] text-warning">{avisoDoPasso(entry, gatilho)}</p>
+          </div>
+        )}
 
         {mainFields.map((field) => renderFieldRow(field))}
 
