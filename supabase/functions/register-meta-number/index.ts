@@ -5,6 +5,7 @@ import { createLogger } from '../_shared/logger.ts';
 import { buildCorsHeaders } from '../_shared/validation.ts';
 import { can, CAPABILITY_DENIAL_MESSAGES, statusDenialMessage } from '../_shared/capabilities.ts';
 import { META_GRAPH_VERSION } from '../_shared/meta-versoes.ts';
+import { decideInstanceAccess } from '../_shared/instance-access.ts';
 import {
   desfechoDoRegistro,
   escolherPinDoRegistro,
@@ -150,10 +151,16 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ success: false, error: 'Número não encontrado. Recarregue a página.' }, 404);
   }
 
-  // Super admins can operate across tenants; regular users are restricted to their own.
-  // Enum user_role usa 'superadmin'; 'super_admin' é legado aceito por compat.
-  const isSuperAdmin = callerProfile.role === 'superadmin' || callerProfile.role === 'super_admin';
-  if (!isSuperAdmin && instance.tenant_id !== callerProfile.tenant_id) {
+  // Mesma regra do envio (instance-access.ts): superadmin, a própria Loja, ou o
+  // Gerente numa Loja da Conta dele (achado C04: o tutorial manda o Gerente
+  // digitar o PIN numa Loja escolhida no topo, e a função recusava). Loja de
+  // outra Conta continua recusada.
+  const { data: instanceTenant } = await supabaseAdmin
+    .from('tenants')
+    .select('id, kind, parent_tenant_id')
+    .eq('id', instance.tenant_id)
+    .maybeSingle();
+  if (!decideInstanceAccess(callerProfile, instance, instanceTenant ?? null).allowed) {
     return jsonResponse({ success: false, error: 'Você não tem acesso a este número. Peça ao Gestor da Loja.' }, 403);
   }
 

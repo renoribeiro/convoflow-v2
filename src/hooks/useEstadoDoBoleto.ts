@@ -21,6 +21,8 @@ export function useEstadoDoBoleto(contaId: string | null, ativo: boolean) {
   return {
     estado: consulta.data ?? null,
     carregando: ativo && !!contaId && consulta.isLoading,
+    /** A leitura falhou (rede, servidor): a tela mostra o erro, nunca "Assinar agora". */
+    erro: ativo && !!contaId && consulta.isError,
     recarregar: consulta.refetch,
   };
 }

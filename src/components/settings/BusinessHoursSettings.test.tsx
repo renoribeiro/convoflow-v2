@@ -50,13 +50,29 @@ beforeEach(() => {
 });
 
 describe('BusinessHoursSettings', () => {
-  it('abre com o padrão seg a sex 09 às 18, "Tudo salvo" e salvar desabilitado', () => {
+  it('sem nada gravado: mostra o padrão seg a sex 09 às 18, diz que não está salvo e deixa salvar (achado C27)', () => {
     abrir();
     expect(dia('Segunda')).toBeChecked();
     expect(dia('Sábado')).not.toBeChecked();
     expect(dia('Domingo')).not.toBeChecked();
     expect(screen.getByLabelText(/Segunda abre às/i)).toHaveValue('09:00');
     expect(screen.getByLabelText(/Segunda fecha às/i)).toHaveValue('18:00');
+    expect(screen.getByText('Ainda não salvo. Confira e clique em "Salvar horário".')).toBeInTheDocument();
+    expect(salvar()).toBeEnabled();
+  });
+
+  it('sem nada gravado: salvar o padrão como está grava o horário', async () => {
+    const user = userEvent.setup();
+    abrir();
+    await user.click(salvar());
+    expect(updateTenantSettings).toHaveBeenCalledTimes(1);
+    const [patch] = updateTenantSettings.mock.calls[0]!;
+    expect(patch.business_hours.schedule['1']).toEqual({ start: '09:00', end: '18:00' });
+  });
+
+  it('com o horário gravado e nada mudado: "Tudo salvo" e salvar desabilitado', () => {
+    estado.settings = { business_hours: { timezone: 'America/Sao_Paulo', schedule: { '1': { start: '09:00', end: '18:00' } } } };
+    abrir();
     expect(screen.getByText('Tudo salvo.')).toBeInTheDocument();
     expect(salvar()).toBeDisabled();
   });

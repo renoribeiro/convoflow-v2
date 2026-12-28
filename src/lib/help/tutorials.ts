@@ -624,7 +624,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Abra Configurações › Horário, ajuste os dias e clique em "Salvar horário"',
         body:
-          'Escolha o fuso, ligue os dias em que a Loja atende e ajuste as horas de abrir e fechar. É o horário que o chatbot usa para "fora do horário" e que a transferência por tempo sem resposta usa para contar minutos. Ele tem botão próprio: salvar o horário não liga nenhuma outra regra.',
+          'Escolha o fuso, ligue os dias em que a Loja atende e ajuste as horas de abrir e fechar. É o horário que o chatbot usa para "fora do horário" e que a transferência por tempo sem resposta usa para contar minutos. Ele tem botão próprio: salvar o horário não liga nenhuma outra regra. Se a tela diz "Ainda não salvo", o horário mostrado é o padrão: clique em "Salvar horário" mesmo sem mudar nada, para gravar.',
         screen: '/dashboard/settings',
         helpKey: 'page:settings-horario',
       },

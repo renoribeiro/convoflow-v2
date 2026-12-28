@@ -68,7 +68,18 @@ export interface CancelConfirmation {
  * que acontece e em que data. Sem data (o Stripe não devolveu), não inventa:
  * fala "no fim do teste" / "no fim do período já pago".
  */
-export function cancelConfirmation(phase: CancelPhase, endsAtIso: string | null | undefined): CancelConfirmation {
+/** O boleto da mensalidade em aberto da assinatura atual, como a tela o tem. */
+export interface BoletoDaMensalidadeEmAberto {
+  valorCentavos: number;
+  venceEm: string;
+  bloqueiaEm: string | null;
+}
+
+export function cancelConfirmation(
+  phase: CancelPhase,
+  endsAtIso: string | null | undefined,
+  boletoEmAberto: BoletoDaMensalidadeEmAberto | null = null,
+): CancelConfirmation {
   const data = dataCurta(endsAtIso);
 
   if (phase === 'trial') {
@@ -88,9 +99,33 @@ export function cancelConfirmation(phase: CancelPhase, endsAtIso: string | null 
     };
   }
 
-  const pagoAte = data ? `Você já pagou até ${data} e continua usando o ConvoFlow até essa data.` : 'Você continua usando o ConvoFlow até o fim do período já pago.';
   const depois = data ? `Depois de ${data}` : 'Depois do fim do período já pago';
   const ate = data ? `Até ${data}` : 'Até o fim do período já pago';
+
+  // Boleto do mês em aberto: o período ainda NÃO foi pago (achado do item 6).
+  if (boletoEmAberto) {
+    const valor = (boletoEmAberto.valorCentavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ');
+    const vence = dataCurta(boletoEmAberto.venceEm);
+    const bloqueia = dataCurta(boletoEmAberto.bloqueiaEm);
+    return {
+      title: 'Cancelar a assinatura?',
+      paragraphs: [
+        `O boleto desta mensalidade, de ${valor}${vence ? `, que vence em ${vence}` : ''}, continua devido: cancelar não apaga essa mensalidade.`,
+        bloqueia
+          ? `Se ele não for pago, o acesso da Conta é bloqueado à 0h de ${bloqueia}.`
+          : 'Se ele não for pago, o acesso da Conta é bloqueado 4 dias depois do vencimento.',
+        data
+          ? `Pago o boleto, você continua usando o ConvoFlow até ${data}. Depois disso, nenhuma mensalidade nova é cobrada.`
+          : 'Pago o boleto, você continua usando o ConvoFlow até o fim deste período. Depois disso, nenhuma mensalidade nova é cobrada.',
+        `${depois}, o sistema fica bloqueado para você e para todas as Lojas da Conta.`,
+        `${ate}, dá para desfazer o cancelamento aqui mesmo.`,
+      ],
+      confirmLabel: 'Cancelar a assinatura',
+      keepLabel: 'Manter a assinatura',
+    };
+  }
+
+  const pagoAte = data ? `Você já pagou até ${data} e continua usando o ConvoFlow até essa data.` : 'Você continua usando o ConvoFlow até o fim do período já pago.';
   return {
     title: 'Cancelar a assinatura?',
     paragraphs: [

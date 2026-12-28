@@ -59,6 +59,8 @@ export interface EstadoDoBoleto {
   } | null;
   em_atraso: boolean;
   bloqueado: boolean;
+  /** Boletos de mensalidade em aberto (o servidor conta; antigo: 0). */
+  renovacoes_em_aberto: number;
 }
 
 /** Estado vazio: monta o boleto recém gerado antes de o servidor responder de novo. */
@@ -69,6 +71,7 @@ export const ESTADO_SEM_BOLETO: EstadoDoBoleto = {
   ultimo: null,
   em_atraso: false,
   bloqueado: false,
+  renovacoes_em_aberto: 0,
 };
 
 export type ResultadoDaAssinaturaPorBoleto =
@@ -88,6 +91,8 @@ export function lerEstado(data: unknown): EstadoDoBoleto | null {
     ultimo: d.ultimo && typeof d.ultimo === 'object' ? d.ultimo : null,
     em_atraso: d.em_atraso === true,
     bloqueado: d.bloqueado === true,
+    renovacoes_em_aberto:
+      typeof d.renovacoes_em_aberto === 'number' && Number.isFinite(d.renovacoes_em_aberto) ? Math.max(0, Math.floor(d.renovacoes_em_aberto)) : 0,
   };
 }
 
@@ -160,6 +165,17 @@ export interface SituacaoDoBoleto {
 }
 
 /**
+ * O acesso bloqueado volta só com TODOS os boletos de mensalidade vencidos
+ * pagos (boleto_trava_acesso olha cada um). A tela mostra um por vez.
+ */
+export function textoTodosOsBoletos(emAberto: number): string {
+  if (emAberto > 1) {
+    return `Há ${emAberto} boletos de mensalidade em aberto, e o acesso só volta quando todos forem pagos: depois de pagar este, o próximo aparece aqui. A liberação vem em até 1 dia útil depois do último pagamento.`;
+  }
+  return 'O acesso volta quando todos os boletos de mensalidade vencidos estiverem pagos, em até 1 dia útil depois do pagamento.';
+}
+
+/**
  * O que a tela diz sobre o boleto da Conta. Null = nada a dizer (a Conta não
  * usa boleto, ou paga com cartão).
  *
@@ -200,9 +216,12 @@ export function situacaoDoBoleto(
       return {
         chave: 'bloqueado',
         titulo: 'Acesso bloqueado por falta de pagamento',
-        descricao: b.boleto_valendo
-          ? 'O boleto da mensalidade passou do prazo. Pague o boleto abaixo: o acesso volta assim que o pagamento for confirmado, em até 1 dia útil.'
-          : 'O boleto da mensalidade venceu e passou do prazo. Gere um novo boleto e pague: o acesso volta assim que o pagamento for confirmado, em até 1 dia útil.',
+        descricao:
+          (b.boleto_valendo
+            ? 'O boleto da mensalidade passou do prazo. Pague o boleto abaixo.'
+            : 'O boleto da mensalidade venceu e passou do prazo. Gere um novo boleto e pague.') +
+          ' ' +
+          textoTodosOsBoletos(e.renovacoes_em_aberto),
         tom: 'danger',
         bloqueio: null,
         adicionaisTravados: true,
@@ -240,7 +259,7 @@ export function situacaoDoBoleto(
       return {
         chave: 'vencido',
         titulo: 'Boleto vencido, gere um novo',
-        descricao: 'O boleto da mensalidade venceu sem pagamento. Clique em "Gerar novo boleto" e pague o novo.',
+        descricao: 'O boleto da mensalidade venceu sem pagamento. Clique em "Gerar novo boleto": o novo vale 5 dias, mas o dia do bloqueio não muda, porque conta do vencimento da mensalidade. Pague antes da data de bloqueio.',
         tom: 'warning',
         bloqueio,
         adicionaisTravados: e.em_atraso,

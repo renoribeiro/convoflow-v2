@@ -37,6 +37,14 @@ import {
 } from '@/lib/billing/checkout';
 import { describeSubscription, type BadgeTone } from '@/lib/billing/subscriptionView';
 import {
+  linhasDaConfirmacao,
+  rotuloDeAssinarComLojas,
+  textoDaPrimeiraCobranca,
+} from '@/lib/billing/primeiraCobranca';
+import { TRIAL_OFFER_ENABLED } from '@/lib/billing/trialOffer';
+import { subscriptionUnlocks } from '@/lib/access/tenantAccess';
+import { ErroAoLerOBoleto } from '@/components/billing/PagarEmAberto';
+import {
   cancelConfirmation,
   dataCurta,
   subscriptionActions,
@@ -93,7 +101,8 @@ export const SubscriptionSettings = () => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [buyingSlots, setBuyingSlots] = useState(false);
-  const [extraSlots, setExtraSlots] = useState(1);
+  // null = a pessoa ainda não escolheu: vale o padrão calculado mais abaixo.
+  const [extraSlotsEscolhido, setExtraSlots] = useState<number | null>(null);
 
   // Cancelar / desfazer / cartão (entrega 3)
   const [dialogoAberto, setDialogoAberto] = useState(false);
@@ -103,6 +112,7 @@ export const SubscriptionSettings = () => {
   // Contratar lojas com assinatura ativa cobra na hora, e desfazer o
   // cancelamento volta a cobrar: os dois pedem confirmação (achado 115).
   const [confirmarLojas, setConfirmarLojas] = useState(false);
+  const [confirmarAssinarComLojas, setConfirmarAssinarComLojas] = useState(false);
   const [confirmarRetomada, setConfirmarRetomada] = useState(false);
   const [aguardandoStripe, setAguardandoStripe] = useState(false);
   // Boleto (sessão 3): a forma escolhida e o boleto que acabou de ser gerado.
@@ -140,6 +150,20 @@ export const SubscriptionSettings = () => {
   const boleto = useEstadoDoBoleto(contaId, isGerente);
   // Assinar exige os dados (o create-checkout-session recusa sem eles).
   const podeIrAoCheckout = dadosFiscais.completos;
+
+  // Teste grátis: quem decide é o servidor; a tela pergunta o mesmo (C24).
+  // Antes dos returns (regra dos hooks): a assinatura vem da linha da Conta.
+  const perguntarTeste = isGerente && !!contaId && TRIAL_OFFER_ENABLED && !subscriptionUnlocks(conta?.subscription_status ?? null);
+  const consultaTeste = useQuery({
+    queryKey: [QUERY_KEYS.TENANT, 'paywall-teste', contaId, dadosFiscais.dados?.tax_id ?? null],
+    enabled: perguntarTeste,
+    retry: false,
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await supabase.rpc('teste_gratis_disponivel', { p_tenant_id: contaId as string });
+      if (error) throw error;
+      return typeof data === 'string' ? data : null;
+    },
+  });
 
   /**
    * O estado da Conta volta pelo stripe-webhook, não pela edge function. Depois
@@ -227,6 +251,17 @@ export const SubscriptionSettings = () => {
   const escolherForma = isGerente && !temAssinatura && !!estadoDoBoleto?.liberado && !estadoDoBoleto.boleto;
   const porBoleto = escolherForma && forma === 'boleto';
   const adicionaisTravados = !!estadoDoBoleto?.em_atraso;
+  // Cartão recusado (pagamento pendente fora do boleto): o servidor recusa
+  // mudar Lojas extras com 409 (store-slots); o botão diz por quê.
+  const cartaoRecusado = temAssinatura && !pagaPorBoleto && conta?.subscription_status === 'past_due';
+
+  const primeiraCobranca = (formaDaCobranca: 'cartao' | 'boleto', lojasExtras = 0) =>
+    textoDaPrimeiraCobranca({
+      forma: formaDaCobranca,
+      ofertaLigada: TRIAL_OFFER_ENABLED,
+      resposta: consultaTeste.data,
+      lojasExtras,
+    });
   // No boleto, "pagamento pendente" não é cartão recusado: quem explica é o quadro do boleto.
   const situacao =
     pagaPorBoleto && temAssinatura
@@ -244,6 +279,11 @@ export const SubscriptionSettings = () => {
   const includedSlots = (conta as { store_slots_included?: number }).store_slots_included ?? INCLUDED_SLOTS;
   const purchasedExtra = (conta as { store_slots_extra?: number }).store_slots_extra ?? 0;
   const totalSlots = includedSlots + purchasedExtra;
+  // Conta sem assinatura com Lojas extras dadas à mão: ao assinar, o webhook
+  // grava as extras que entram na assinatura (slotQuantityFromSubscription) no
+  // lugar das de hoje. Por isso assinar já vem com elas, e não com o plano só.
+  const extrasDadasAMao = temAssinatura ? 0 : purchasedExtra;
+  const extraSlots = extraSlotsEscolhido ?? Math.max(1, extrasDadasAMao);
 
   const quandoGerouOBoleto = async (r: ResultadoDaAssinaturaPorBoleto) => {
     if (r.situacao === 'boleto') {
@@ -451,7 +491,15 @@ export const SubscriptionSettings = () => {
     }
   };
 
-  const confirmacao = previa?.phase ? cancelConfirmation(previa.phase, previa.endsAt) : null;
+  // Boleto da mensalidade em aberto: a janela diz que ele continua devido e a data do bloqueio.
+  const boletoDoMes = estadoDoBoleto?.boleto && !estadoDoBoleto.boleto.primeira && estadoDoBoleto.boleto.situacao === 'aberto'
+    ? {
+      valorCentavos: estadoDoBoleto.boleto.valor_centavos,
+      venceEm: estadoDoBoleto.boleto.vence_em,
+      bloqueiaEm: estadoDoBoleto.boleto.bloqueia_em,
+    }
+    : null;
+  const confirmacao = previa?.phase ? cancelConfirmation(previa.phase, previa.endsAt, previa.phase === 'paid' ? boletoDoMes : null) : null;
 
   const quadroDadosFiscais =
     contaFiscalId && (isGerente || isSuperAdmin) ? (
@@ -541,7 +589,7 @@ export const SubscriptionSettings = () => {
             </ul>
           </div>
           {escolherForma ? (
-            <EscolhaDaForma forma={forma} onChange={setForma} notaCartao="A cobrança começa hoje, no cartão." id="forma-aba" />
+            <EscolhaDaForma forma={forma} onChange={setForma} notaCartao={primeiraCobranca('cartao')} id="forma-aba" />
           ) : null}
         </CardContent>
         <CardFooter className="flex flex-col items-stretch gap-2 md:flex-row md:justify-end md:items-center">
@@ -598,7 +646,23 @@ export const SubscriptionSettings = () => {
                   Preencha e salve os dados para a nota fiscal acima para assinar.
                 </span>
               ) : null}
-              {porBoleto ? (
+              {isGerente && boleto.erro ? (
+                <div className="w-full md:max-w-sm">
+                  <ErroAoLerOBoleto onTentar={() => boleto.recarregar()} />
+                </div>
+              ) : extrasDadasAMao > 0 ? (
+                <Button
+                  onClick={() => {
+                    setExtraSlots(extrasDadasAMao);
+                    setConfirmarAssinarComLojas(true);
+                  }}
+                  disabled={loading || buyingSlots || !podeIrAoCheckout}
+                  className="bg-success hover:bg-success/90 w-full md:w-auto text-success-foreground"
+                  data-testid="assinar-com-extras-dadas"
+                >
+                  {rotuloDeAssinarComLojas(extrasDadasAMao)}
+                </Button>
+              ) : porBoleto ? (
                 <div className="w-full md:max-w-sm">
                   <GerarBoletoDaAssinatura desabilitado={!podeIrAoCheckout} onPronto={quandoGerouOBoleto} id="boleto-aba" />
                 </div>
@@ -678,7 +742,7 @@ export const SubscriptionSettings = () => {
                 <span className="font-semibold">{includedSlots}</span>
               </div>
               <div className="rounded-md border px-3 py-2">
-                <span className="text-muted-foreground">Extras contratadas:</span>{' '}
+                <span className="text-muted-foreground">{temAssinatura ? 'Extras contratadas:' : 'Extras liberadas:'}</span>{' '}
                 <span className="font-semibold">{purchasedExtra}</span>
               </div>
               <div className="rounded-md border px-3 py-2">
@@ -686,6 +750,11 @@ export const SubscriptionSettings = () => {
                 <span className="font-semibold">{totalSlots}</span>
               </div>
             </div>
+            {extrasDadasAMao > 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground" data-testid="extras-dadas-a-mao">
+                {extrasDadasAMao === 1 ? 'A Loja extra de hoje foi liberada' : `As ${extrasDadasAMao} Lojas extras de hoje foram liberadas`} pelo ConvoFlow. Ao assinar, a Conta fica com as Lojas extras que entram na assinatura: por isso assinar já vem com {extrasDadasAMao}.
+              </p>
+            ) : null}
           </CardContent>
           <CardFooter className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
             <div className="flex items-center gap-2">
@@ -706,14 +775,26 @@ export const SubscriptionSettings = () => {
               <span className="text-xs text-muted-foreground sm:mr-auto" data-testid="lojas-travadas-boleto">
                 Travado até o boleto vencido ser pago.
               </span>
+            ) : cartaoRecusado ? (
+              <span className="text-xs text-muted-foreground sm:mr-auto" data-testid="lojas-travadas-cartao">
+                Travado enquanto o cartão estiver recusado: atualize o cartão no quadro acima e, quando a cobrança passar, dá para contratar.
+              </span>
             ) : null}
-            {/* Sem assinatura, o checkout do Stripe já é a confirmação. */}
+            {/* Sem assinatura: assinar com as Lojas extras, depois de ver o total. */}
             <Button
-              onClick={() => (temAssinatura ? setConfirmarLojas(true) : handleBuySlots())}
-              disabled={buyingSlots || adicionaisTravados || primeiroBoletoEmAberto || (!temAssinatura && !podeIrAoCheckout)}
+              onClick={() => (temAssinatura ? setConfirmarLojas(true) : setConfirmarAssinarComLojas(true))}
+              disabled={
+                buyingSlots ||
+                adicionaisTravados ||
+                cartaoRecusado ||
+                primeiroBoletoEmAberto ||
+                (!temAssinatura && (!podeIrAoCheckout || (isGerente && boleto.erro)))
+              }
             >
               {buyingSlots ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Contratar {extraSlots} Loja{extraSlots > 1 ? 's' : ''} por {SLOT_PRICE_LABEL}/mês cada
+              {temAssinatura
+                ? `Contratar ${extraSlots} Loja${extraSlots > 1 ? 's' : ''} por ${SLOT_PRICE_LABEL}/mês cada`
+                : rotuloDeAssinarComLojas(extraSlots)}
             </Button>
           </CardFooter>
         </Card>
@@ -739,6 +820,28 @@ export const SubscriptionSettings = () => {
           </>
         }
         confirmText={`Contratar ${extraSlots} Loja${extraSlots > 1 ? 's' : ''} por ${emReais(extraSlots * SLOT_PRICE_CENTAVOS)}/mês`}
+        isLoading={buyingSlots}
+        icon={<Store className="h-5 w-5" />}
+      />
+
+      <ConfirmationDialog
+        isOpen={confirmarAssinarComLojas}
+        onClose={() => setConfirmarAssinarComLojas(false)}
+        onConfirm={async () => {
+          setConfirmarAssinarComLojas(false);
+          await handleBuySlots();
+        }}
+        title={`Assinar com ${extraSlots} Loja${extraSlots > 1 ? 's' : ''} extra${extraSlots > 1 ? 's' : ''}?`}
+        description={
+          <div className="space-y-2" data-testid="confirmacao-assinar-com-lojas">
+            {linhasDaConfirmacao(extraSlots).map((l) => (
+              <p key={l}>{l}</p>
+            ))}
+            <p>{primeiraCobranca(porBoleto ? 'boleto' : 'cartao', extraSlots)}</p>
+            <p>Para reduzir as Lojas extras depois, escreva para contato@convoflow.com.br.</p>
+          </div>
+        }
+        confirmText={porBoleto ? 'Gerar o boleto' : 'Ir para o pagamento'}
         isLoading={buyingSlots}
         icon={<Store className="h-5 w-5" />}
       />

@@ -138,6 +138,10 @@ function deps(caller: Caller | null = GERENTE, conta: ContaRow | null = CONTA): 
         chamadas.push({ metodo: 'createPortalSession', params });
         return { url: 'https://billing.stripe.com/p/session/x' };
       },
+      listOpenInvoices: async (id) => {
+        chamadas.push({ metodo: 'listOpenInvoices', id });
+        return faturasAbertas;
+      },
     },
   };
 }
@@ -145,7 +149,10 @@ function deps(caller: Caller | null = GERENTE, conta: ContaRow | null = CONTA): 
 const updatesDaAssinatura = () => chamadas.filter((c) => c.metodo === 'updateSubscription');
 const updatesDoCliente = () => chamadas.filter((c) => c.metodo === 'updateCustomer');
 
+let faturasAbertas: Array<{ id: string; status: string | null; hosted_invoice_url: string | null; created: number }> = [];
+
 beforeEach(() => {
+  faturasAbertas = [];
   sub = assinaturaEmTeste();
   cliente = { id: 'cus_1', default_source: null, invoice_settings: { default_payment_method: 'pm_cli' } };
   pmsDoCliente = { pm_sub: 'cus_1', pm_cli: 'cus_1' };
@@ -429,6 +436,41 @@ describe('Atualizar cartão', () => {
     const r = await manageSubscription('card_sync', deps());
     expect(r.body.cardSynced).toBe(false);
     expect(updatesDaAssinatura()).toEqual([]);
+  });
+});
+
+describe('Pagar o que está em aberto (tela de bloqueio com a assinatura viva)', () => {
+  beforeEach(() => {
+    sub = { ...assinaturaPaga(), status: 'unpaid' };
+  });
+
+  it('devolve a página do Stripe da mensalidade em aberto mais antiga', async () => {
+    faturasAbertas = [
+      { id: 'in_nova', status: 'open', hosted_invoice_url: 'https://invoice.stripe.com/i/nova', created: 200 },
+      { id: 'in_velha', status: 'open', hosted_invoice_url: 'https://invoice.stripe.com/i/velha', created: 100 },
+    ];
+    const r = await manageSubscription('open_invoice', deps());
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: true, url: 'https://invoice.stripe.com/i/velha', abertas: 2 });
+    expect(chamadas.find((c) => c.metodo === 'listOpenInvoices')!.id).toBe(sub.id);
+  });
+
+  it('sem mensalidade em aberto, diz isso (e não manda assinar de novo)', async () => {
+    const r = await manageSubscription('open_invoice', deps());
+    expect(r.status).toBe(409);
+    expect(r.body).toMatchObject({ error: MSG.semFaturaAberta, code: 'no_open_invoice' });
+  });
+
+  it('assinatura encerrada não tem o que pagar por aqui', async () => {
+    sub = { ...sub, status: 'canceled' };
+    faturasAbertas = [{ id: 'in_x', status: 'open', hosted_invoice_url: 'https://invoice.stripe.com/i/x', created: 1 }];
+    expect((await manageSubscription('open_invoice', deps())).status).toBe(409);
+  });
+
+  it('só o Gerente', async () => {
+    faturasAbertas = [{ id: 'in_x', status: 'open', hosted_invoice_url: 'https://invoice.stripe.com/i/x', created: 1 }];
+    const r = await manageSubscription('open_invoice', deps({ ...GERENTE, role: 'gestor' }));
+    expect(r.status).toBe(403);
   });
 });
 

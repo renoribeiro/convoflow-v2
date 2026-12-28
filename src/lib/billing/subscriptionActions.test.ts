@@ -101,6 +101,21 @@ describe('cancelConfirmation — o aviso diz o que acontece e quando', () => {
     expect(c.confirmLabel).toBe('Cancelar a assinatura');
   });
 
+  it('boleto do mês em aberto: ele continua devido, a data do bloqueio, e nada novo depois', () => {
+    const c = cancelConfirmation('paid', '2027-02-10T12:00:00.000Z', {
+      valorCentavos: 49990,
+      venceEm: '2027-01-15T12:00:00.000Z',
+      bloqueiaEm: '2027-01-19T03:00:00.000Z',
+    });
+    const texto = c.paragraphs.join(' ');
+    expect(texto).toContain('O boleto desta mensalidade, de R$ 499,90, que vence em 15/01/2027, continua devido: cancelar não apaga essa mensalidade.');
+    expect(texto).toContain('Se ele não for pago, o acesso da Conta é bloqueado à 0h de 19/01/2027.');
+    expect(texto).toContain('Pago o boleto, você continua usando o ConvoFlow até 10/02/2027. Depois disso, nenhuma mensalidade nova é cobrada.');
+    // O que era mentira com o boleto em aberto:
+    expect(texto).not.toContain('Você já pagou até');
+    expect(texto).not.toContain('Não haverá nova cobrança.');
+  });
+
   it('os dois textos são diferentes', () => {
     expect(cancelConfirmation('trial', FIM).paragraphs).not.toEqual(cancelConfirmation('paid', FIM).paragraphs);
   });

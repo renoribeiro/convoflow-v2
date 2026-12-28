@@ -20,7 +20,10 @@
 //      resultado é exatamente o comportamento anterior a esta mudança — ou
 //      seja, a degradação nunca é pior do que era antes.
 //
-// Se mudar a regra aqui, mude na função SQL junto. Os dois textos são curtos de
+// Se mudar a regra aqui, mude na função SQL junto (e o boleto em
+// boleto_trava_acesso). tenantAccessEspelho.test.ts e
+// docs/teste_regra_de_acesso_espelho.sql rodam a mesma tabela de casos nos dois
+// lados. Os dois textos são curtos de
 // propósito para que a divergência salte aos olhos numa revisão.
 // =============================================================================
 
@@ -46,12 +49,50 @@ export function subscriptionUnlocks(status: string | null | undefined): boolean 
 /** De onde vem o acesso. Mesma união do `useTenantAccess`. */
 export type AccessSource = 'bypass' | 'paid' | 'manual' | 'locked';
 
-/** As quatro colunas de `tenants` que decidem acesso. Nenhuma outra importa. */
+/**
+ * As colunas de `tenants` que decidem acesso. A quinta, `subscription_id`,
+ * só conta junto com os boletos (ver `boletoTravaAcesso`).
+ */
 export interface AccessRow {
+  /** Só para o boleto: de qual assinatura são os boletos que trancam. */
+  subscription_id?: string | null;
   kind?: string | null;
   parent_tenant_id?: string | null;
   subscription_status?: string | null;
   manual_access_granted?: boolean | null;
+}
+
+/**
+ * Um boleto como `public.boleto_trava_acesso` o lê (migração 20261215000001).
+ * O navegador não lê a tabela `boletos`: quem tem a lista (a função
+ * `cobranca-boleto`, ação `estado`) passa os boletos para cá.
+ */
+export interface BoletoDaTrava {
+  situacao: 'aberto' | 'pago' | 'anulado' | string;
+  primeira: boolean;
+  stripe_subscription_id: string | null;
+  /** ISO; coluna gerada: 0h de Brasília do 4º dia depois do vencimento. */
+  bloqueia_em: string | null;
+}
+
+/**
+ * O boleto tranca a Conta? Espelho de `public.boleto_trava_acesso(uuid)`:
+ * renovação (nunca o primeiro boleto) em aberto, da assinatura atual (ou com a
+ * Conta sem assinatura gravada, o `coalesce(..., true)` do SQL), cuja hora do
+ * bloqueio já chegou. Basta um: o acesso só volta com TODOS pagos.
+ */
+export function boletoTravaAcesso(
+  assinaturaDaConta: string | null | undefined,
+  boletos: readonly BoletoDaTrava[] | null | undefined,
+  agora: Date = new Date(),
+): boolean {
+  return (boletos ?? []).some((b) => {
+    if (b.situacao !== 'aberto' || b.primeira) return false;
+    const daAssinaturaAtual = !assinaturaDaConta || !b.stripe_subscription_id || assinaturaDaConta === b.stripe_subscription_id;
+    if (!daAssinaturaAtual) return false;
+    if (!b.bloqueia_em) return false;
+    return new Date(b.bloqueia_em).getTime() <= agora.getTime();
+  });
 }
 
 export interface AccessDecision {
@@ -94,11 +135,18 @@ export function billingRowFor<T extends AccessRow>(
 export function resolveTenantAccess(
   row: AccessRow | null | undefined,
   parent: AccessRow | null | undefined,
+  /** Os boletos da Conta de cobrança. Sem a lista, o boleto não tranca (degradação). */
+  boletos: readonly BoletoDaTrava[] = [],
+  agora: Date = new Date(),
 ): AccessDecision {
   const cobranca = billingRowFor(row, parent);
 
   if (!cobranca) return { unlocked: false, source: 'locked' };
-  if (subscriptionUnlocks(cobranca.subscription_status)) return { unlocked: true, source: 'paid' };
+  // Mesma ordem do SQL: assinatura que libera E nenhum boleto vencido além do
+  // prazo; senão a liberação manual ainda vale (ela ganha do boleto).
+  if (subscriptionUnlocks(cobranca.subscription_status) && !boletoTravaAcesso(cobranca.subscription_id, boletos, agora)) {
+    return { unlocked: true, source: 'paid' };
+  }
   if (cobranca.manual_access_granted === true) return { unlocked: true, source: 'manual' };
 
   return { unlocked: false, source: 'locked' };

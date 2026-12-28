@@ -236,8 +236,9 @@ describe('dados para a nota fiscal (parte 1)', () => {
     expect(semBoleto()).toEqual([]);
     // Com o boleto desligado (resposta vazia) não há escolha de forma de pagamento.
     expect(screen.queryByTestId('forma-de-pagamento')).toBeNull();
-    // Loja extra antes de assinar também passa pelo checkout: travada igual.
-    expect(botao(/Contratar 1 Loja/)).toBeDisabled();
+    // Loja extra antes de assinar é assinar com Lojas extras (item 7): travada igual.
+    expect(botao(/Assinar com 1 Loja extra/)).toBeDisabled();
+    expect(botao(/Contratar 1 Loja/)).toBeNull();
     // o email do login já vem sugerido
     expect(screen.getByLabelText('Email para receber a nota')).toHaveValue('eu@exemplo.com.br');
   });
@@ -262,6 +263,23 @@ describe('dados para a nota fiscal (parte 1)', () => {
     } finally {
       Object.defineProperty(window, 'location', { configurable: true, value: original });
     }
+  });
+
+  it('Conta liberada à mão com Lojas extras: assinar já vem com elas e mostra o total antes', async () => {
+    tenant = { ...SEM_ASSINATURA, manual_access_granted: true, store_slots_extra: 2 };
+    renderizar();
+    expect(await screen.findByTestId('extras-dadas-a-mao')).toHaveTextContent('As 2 Lojas extras de hoje foram liberadas pelo ConvoFlow.');
+    // O plano sozinho tiraria as 2 Lojas: o botão do plano já vem com elas.
+    expect(botao(/Assinar por/)).toBeNull();
+    const assinar = await screen.findByTestId('assinar-com-extras-dadas');
+    expect(assinar).toHaveTextContent('Assinar com 2 Lojas extras');
+    expect(screen.getByLabelText('Quantas Lojas extras?')).toHaveValue(2);
+    await waitFor(() => expect(assinar).toBeEnabled());
+    fireEvent.click(assinar);
+    const confirmacao = await screen.findByTestId('confirmacao-assinar-com-lojas');
+    expect(confirmacao).toHaveTextContent('2 Lojas extras: R$ 199,80 por mês.');
+    expect(confirmacao).toHaveTextContent('Total: R$ 699,70 por mês.');
+    expect(mockInvoke).not.toHaveBeenCalledWith('create-checkout-session', expect.anything());
   });
 
   it('Conta com acesso manual não paga: sem o selo de obrigatório', async () => {

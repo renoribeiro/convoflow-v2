@@ -111,6 +111,9 @@ const renderPaywall = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Como o servidor responde de verdade: um objeto, nunca undefined. (Undefined
+  // quebrava a leitura do boleto, e leitura que falha esconde "Assinar agora".)
+  mockInvoke.mockImplementation(async () => ({ data: {}, error: null }));
   role = 'gerente';
   tenant = CONTA;
   profile = { tenant_id: 'conta-1' };

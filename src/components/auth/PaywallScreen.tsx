@@ -15,6 +15,7 @@ import { motivoSemAssinatura } from '@/lib/billing/subscriptionView';
 import { useDadosFiscais } from '@/hooks/useDadosFiscais';
 import { useEstadoDoBoleto } from '@/hooks/useEstadoDoBoleto';
 import { BoletoDaConta } from '@/components/billing/BoletoDaConta';
+import { AssinaturaAindaAberta, ErroAoLerOBoleto, TEXTO_ASSINATURA_CANCELADA } from '@/components/billing/PagarEmAberto';
 import { EscolhaDaForma, GerarBoletoDaAssinatura, type FormaDePagamento } from '@/components/billing/FormaDePagamento';
 import {
   ESTADO_SEM_BOLETO,
@@ -31,6 +32,7 @@ import {
   trialChargeDateLabel,
 } from '@/lib/billing/trialOffer';
 import {
+  caminhoDoBloqueio,
   checkoutReturnFrom,
   CONFIRMACAO_INTERVALO_MS,
   CONFIRMACAO_LIMITE_MS,
@@ -177,6 +179,8 @@ export const PaywallScreen = () => {
       return (data?.subscription_status as string | null | undefined) ?? null;
     },
   });
+
+  const caminho = caminhoDoBloqueio({ status: statusDaConta.data, erroDoBoleto: boleto.erro });
 
   const variante = paywallVariant({
     role,
@@ -543,8 +547,18 @@ export const PaywallScreen = () => {
                 ) : (
                   <>Sua Conta não está ativa. </>
                 )}
-                {statusDaConta.isSuccess ? `${motivoSemAssinatura(statusDaConta.data)} ` : null}
-                Assine para liberar o sistema para todas as suas Lojas.
+                {statusDaConta.isSuccess
+                  ? `${
+                      // Assinatura viva com mensalidade em aberto: "não tem assinatura"
+                      // contradizia o aviso logo abaixo ("continua de pé").
+                      caminho === 'pagar_em_aberto' && (statusDaConta.data === 'past_due' || statusDaConta.data === 'active')
+                        ? 'A mensalidade da sua assinatura está em aberto.'
+                        : motivoSemAssinatura(statusDaConta.data)
+                    } `
+                  : null}
+                {caminho === 'pagar_em_aberto'
+                  ? 'Pague o que está em aberto para liberar o sistema para todas as suas Lojas.'
+                  : 'Assine para liberar o sistema para todas as suas Lojas.'}
               </>
             ) : (
               <>
@@ -588,6 +602,19 @@ export const PaywallScreen = () => {
                 <Info className="h-4 w-4" />
                 <AlertTitle>{situacaoBoleto.titulo}</AlertTitle>
                 <AlertDescription>{situacaoBoleto.descricao}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            {caminho === 'pagar_em_aberto' ? <AssinaturaAindaAberta status={statusDaConta.data} /> : null}
+            {caminho === 'erro_do_boleto' ? <ErroAoLerOBoleto onTentar={() => boleto.recarregar()} /> : null}
+
+            {caminho === 'assinar' ? (
+            <>
+            {statusDaConta.data === 'canceled' ? (
+              <Alert data-testid="assinatura-antiga-cancelada">
+                <Info className="h-4 w-4" />
+                <AlertTitle>A assinatura nova é separada da antiga</AlertTitle>
+                <AlertDescription>{TEXTO_ASSINATURA_CANCELADA}</AlertDescription>
               </Alert>
             ) : null}
 
@@ -639,6 +666,8 @@ export const PaywallScreen = () => {
               </Button>
             )}
             {faltamDadosFiscais ? <AvisoDadosFiscais /> : null}
+            </>
+            ) : null}
 
             <Button
               variant="outline"

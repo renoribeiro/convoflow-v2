@@ -49,6 +49,26 @@ export function paywallVariant(i: PaywallInputs): PaywallVariant {
   return 'assinar';
 }
 
+/**
+ * Status em que a assinatura ainda existe no Stripe e cobra (o servidor recusa
+ * outra: _shared/assinatura-viva.ts). Sem "active"/"trialing": esses liberam a
+ * Conta e não chegam à tela de bloqueio.
+ */
+export const STATUS_DE_ASSINATURA_EM_ABERTO = ['past_due', 'unpaid', 'incomplete', 'paused'] as const;
+
+export type CaminhoDoBloqueio = 'erro_do_boleto' | 'pagar_em_aberto' | 'assinar';
+
+/**
+ * O que a tela de bloqueio oferece ao Gerente quando não há boleto para
+ * mostrar. Leitura do boleto que falhou vem primeiro: sem ela não dá para
+ * saber se a Conta já tem um boleto, e assinar de novo cobraria duas vezes.
+ */
+export function caminhoDoBloqueio(i: { status: string | null | undefined; erroDoBoleto: boolean }): CaminhoDoBloqueio {
+  if (i.erroDoBoleto) return 'erro_do_boleto';
+  if ((STATUS_DE_ASSINATURA_EM_ABERTO as readonly string[]).includes(i.status ?? '')) return 'pagar_em_aberto';
+  return 'assinar';
+}
+
 /** A resposta de public.teste_gratis_disponivel, nas duas perguntas da tela. */
 export function lerDisponibilidadeDoTeste(
   resposta: string | null | undefined,

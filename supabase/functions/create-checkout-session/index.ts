@@ -17,6 +17,7 @@ import {
 } from "../_shared/billing-details.ts";
 import { clienteDaConta, naoExiste } from "../_shared/stripe-cliente.ts";
 import { MSG_PRIMEIRO_EM_ABERTO } from "../_shared/boleto.ts";
+import { conferirAntesDeAssinarDeNovo, portaDoStripe } from "../_shared/assinatura-viva.ts";
 
 // =============================================================================
 // create-checkout-session
@@ -302,6 +303,18 @@ serve(async (req) => {
       email: user.email ?? null,
       atual: (tenant.stripe_customer_id as string | null) ?? null,
     });
+
+    // Nunca uma segunda assinatura com a primeira viva no Stripe (a linha da
+    // Conta pode estar atrasada). Faturas que sobraram de assinatura encerrada
+    // deixam de ser cobradas sozinhas (_shared/assinatura-viva.ts).
+    const conferencia = await conferirAntesDeAssinarDeNovo(portaDoStripe(stripe), customerId);
+    if (!conferencia.ok) {
+      return new Response(
+        JSON.stringify({ error: conferencia.mensagem, code: conferencia.codigo }),
+        { status: conferencia.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     // Nome, e-mail e endereço da nota no cliente do Stripe; o CPF/CNPJ só no
     // metadata. Toda vez: o Gerente pode ter corrigido os dados desde a última.
     await stripe.customers.update(

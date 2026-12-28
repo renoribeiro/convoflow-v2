@@ -112,13 +112,21 @@ describe('decideInstanceAccess', () => {
       .toEqual({ allowed: false, reason: 'foreign_tenant' });
   });
 
-  it('as três edge functions buscam o status do perfil antes de decidir', async () => {
+  it('as edge functions buscam o status do perfil antes de decidir', async () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
-    for (const fn of ['whatsapp-send-message', 'list-whatsapp-templates', 'instagram-send-message']) {
+    for (const fn of ['whatsapp-send-message', 'list-whatsapp-templates', 'instagram-send-message', 'whatsapp-meta-setup', 'register-meta-number']) {
       const src = readFileSync(resolve(__dirname, `../../../supabase/functions/${fn}/index.ts`), 'utf-8');
       expect(src, fn).toMatch(/from\('profiles'\)\s*\.select\('[^']*\bstatus\b[^']*'\)/);
       expect(src, fn).toContain('decideInstanceAccess(');
     }
+  });
+
+  it('registrar o número (PIN) segue a mesma regra: nada de comparar só o tenant do perfil (achado C04)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const src = readFileSync(resolve(__dirname, '../../../supabase/functions/register-meta-number/index.ts'), 'utf-8');
+    expect(src).toContain(".select('id, kind, parent_tenant_id')");
+    expect(src).not.toMatch(/instance\.tenant_id !== callerProfile\.tenant_id/);
   });
 });

@@ -51,6 +51,8 @@ export const INCLUDED_SLOTS = 5;
 export const SLOT_PRICE_LABEL = 'R$ 99,90';
 /** O mesmo preço em centavos, para a confirmação somar o total (N lojas x preço). */
 export const SLOT_PRICE_CENTAVOS = 9990;
+/** O plano em centavos, para a confirmação de assinar com Lojas extras somar o total. */
+export const PLAN_PRICE_CENTAVOS = 49990;
 
 /** "R$ 199,80": valor em centavos no formato da tela. */
 export const emReais = (centavos: number): string =>

@@ -118,6 +118,8 @@ describe('visita comum ("Esqueci minha senha")', () => {
     expect(email).toBe('alguem@exemplo.com');
     expect(opcoes?.redirectTo).toContain('/definir-senha');
     expect(screen.getByText(/Enviamos um código de 6 dígitos para alguem@exemplo.com/)).toBeInTheDocument();
+    // A validade é a do Supabase Auth (mailer_otp_exp = 3600) e a dos emails (achado C28).
+    expect(screen.getByText(/Ele vale por 1 hora./)).toBeInTheDocument();
   });
 
   it('não confirma se o email existe: com erro, a tela segue igual', async () => {

@@ -715,6 +715,8 @@ export interface EstadoDoBoleto {
   em_atraso: boolean;
   /** Há renovação que passou do bloqueio (boleto_trava_acesso). */
   bloqueado: boolean;
+  /** Quantos boletos de mensalidade estão em aberto: o acesso só volta com todos pagos. */
+  renovacoes_em_aberto: number;
 }
 
 /**
@@ -768,5 +770,6 @@ export function estadoParaTela(
       : null,
     em_atraso: renovacoes.some((l) => Date.parse(l.em_atraso_desde) <= t),
     bloqueado: renovacoes.some((l) => Date.parse(l.bloqueia_em) <= t),
+    renovacoes_em_aberto: renovacoes.length,
   };
 }

@@ -30,7 +30,7 @@ vi.mock('@/lib/signup/release', async (importOriginal) => {
 import LandingPage from '@/pages/LandingPage';
 import { COMO_CANCELAR_NO_TESTE, TRIAL_DAYS } from '@/lib/billing/trialOffer';
 import { LIMITES_PADRAO } from '@/lib/billing/limitesDoTesteTexto';
-import { BOLETO_SEM_TESTE } from '@/lib/landing/boletoSemTeste';
+import { BOLETO_PRAZOS, BOLETO_SEM_OFERTA, BOLETO_SEM_TESTE, CANCELAMENTO_NA_VENDA } from '@/lib/landing/boletoSemTeste';
 
 function renderPagina() {
   return render(
@@ -93,6 +93,10 @@ describe('página de vendas com o cadastro e o teste ligados', () => {
     expect(preco).toHaveTextContent('Um teste por CNPJ ou CPF, com limites de uso até o primeiro pagamento.');
     // C03/T06 do checkup de dezembro: o boleto não tem teste, e a página diz.
     expect(preco).toHaveTextContent(BOLETO_SEM_TESTE);
+    // Item 11: os prazos do boleto e o cancelamento como ele é.
+    expect(preco).toHaveTextContent(BOLETO_PRAZOS);
+    expect(screen.getByTestId('preco-cancelamento')).toHaveTextContent(CANCELAMENTO_NA_VENDA);
+    expect(document.body.textContent).not.toMatch(/Cancele quando quiser/);
   });
 
   it('a FAQ ganha "Como funciona o teste grátis?" e o cancelamento cita o teste', () => {
@@ -150,5 +154,12 @@ describe('cadastro ligado sem a oferta (combinação que outro teste proíbe)', 
       expect(a!.getAttribute('href')).toBe('/cadastro');
     }
     expect(container.textContent).not.toMatch(/grátis|teste/i);
+  });
+
+  it('sem a oferta, o preço ainda diz os prazos do boleto e o cancelamento como ele é (item 11)', () => {
+    renderPagina();
+    expect(screen.getByTestId('preco-boleto')).toHaveTextContent(BOLETO_SEM_OFERTA);
+    expect(screen.getByTestId('preco-cancelamento')).toHaveTextContent(CANCELAMENTO_NA_VENDA);
+    expect(document.body.textContent).not.toMatch(/Cancele quando quiser/);
   });
 });

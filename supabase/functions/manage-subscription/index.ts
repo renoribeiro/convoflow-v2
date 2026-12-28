@@ -90,6 +90,8 @@ Deno.serve(async (req) => {
           ...(params as Record<string, unknown>),
           ...(configuracaoDoPortal ? { configuration: configuracaoDoPortal } : {}),
         } as never) as never,
+      listOpenInvoices: async (subscriptionId) =>
+        ((await stripe.invoices.list({ subscription: subscriptionId, status: 'open', limit: 24 })).data ?? []) as never,
     }
     : null;
 

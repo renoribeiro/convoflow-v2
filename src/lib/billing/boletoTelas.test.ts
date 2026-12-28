@@ -67,7 +67,7 @@ const dia = (d: string) => new Date(`${d}T12:00:00-03:00`);
 describe('estadoParaTela (servidor)', () => {
   it('sem linhas: nada a mostrar, só a liberação', () => {
     expect(estadoParaTela([], null, false, dia('2026-12-10'))).toEqual({
-      liberado: false, forma: null, boleto: null, ultimo: null, em_atraso: false, bloqueado: false,
+      liberado: false, forma: null, boleto: null, ultimo: null, em_atraso: false, bloqueado: false, renovacoes_em_aberto: 0,
     });
     expect(estadoParaTela([], SUB, true, dia('2026-12-10')).liberado).toBe(true);
   });
@@ -87,6 +87,16 @@ describe('estadoParaTela (servidor)', () => {
     const r = estadoParaTela(l, null, true, dia('2026-12-20'));
     expect(r).toMatchObject({ forma: 'boleto', em_atraso: false, bloqueado: false });
     expect(r.boleto).toMatchObject({ primeira: true, bloqueia_em: null, pode_gerar_novo: false });
+  });
+
+  it('conta os boletos de mensalidade em aberto (o primeiro boleto não conta)', () => {
+    const l = [
+      linha({ dia: '2026-12-20', primeira: true, stripe_invoice_id: 'in_FAKEp' }),
+      linha({ dia: '2026-11-10', stripe_invoice_id: 'in_FAKEb' }),
+      linha({ dia: '2026-12-10', stripe_invoice_id: 'in_FAKEa' }),
+      linha({ dia: '2026-10-10', stripe_invoice_id: 'in_FAKEc', situacao: 'pago' }),
+    ];
+    expect(estadoParaTela(l, SUB, true, dia('2026-12-20')).renovacoes_em_aberto).toBe(2);
   });
 
   it('mostra a mensalidade antes da primeira e a mais antiga primeiro', () => {
@@ -155,6 +165,8 @@ describe('situacaoDoBoleto (tela)', () => {
 
     const no11 = situacaoDoBoleto(estado(l, dia('2026-12-11')), { agora: dia('2026-12-11'), temAssinatura: true });
     expect(no11).toMatchObject({ chave: 'vencido', titulo: 'Boleto vencido, gere um novo', adicionaisTravados: true });
+    // Achado C25: o boleto novo vale 5 dias, mas o bloqueio não anda junto.
+    expect(no11?.descricao).toContain('o dia do bloqueio não muda');
     expect(no11?.bloqueio?.frase).toBe('Faltam 3 dias para o bloqueio: sem pagamento, o acesso da Conta é bloqueado à 0h de 14/12/2026.');
 
     const no13 = situacaoDoBoleto(estado(l, dia('2026-12-13')), { agora: dia('2026-12-13'), temAssinatura: true });
@@ -167,6 +179,16 @@ describe('situacaoDoBoleto (tela)', () => {
     expect(situacaoDoBoleto(estado(pago, dia('2026-12-12')), { temAssinatura: true })).toMatchObject({
       chave: 'pago', titulo: 'Pago', tom: 'success',
     });
+  });
+
+  it('bloqueado: diz que o acesso só volta com TODOS os boletos de mensalidade pagos', () => {
+    const um = [linha({ dia: '2026-12-10' })];
+    const s1 = situacaoDoBoleto(estado(um, dia('2026-12-14')), { agora: dia('2026-12-14'), temAssinatura: true });
+    expect(s1?.descricao).toContain('O acesso volta quando todos os boletos de mensalidade vencidos estiverem pagos');
+
+    const dois = [linha({ dia: '2026-11-10', stripe_invoice_id: 'in_FAKEnov' }), linha({ dia: '2026-12-10', stripe_invoice_id: 'in_FAKEdez' })];
+    const s2 = situacaoDoBoleto(estado(dois, dia('2026-12-14')), { agora: dia('2026-12-14'), temAssinatura: true });
+    expect(s2?.descricao).toContain('Há 2 boletos de mensalidade em aberto, e o acesso só volta quando todos forem pagos');
   });
 
   it('em atraso com um boleto novo valendo: aguardando, mas adicionais travados e o bloqueio à vista', () => {

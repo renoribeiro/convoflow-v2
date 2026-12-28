@@ -10,7 +10,7 @@ import { COMO_CANCELAR_NO_TESTE, TRIAL_DAYS } from '@/lib/billing/trialOffer';
 import { INCLUDED_SLOTS, PLAN_PRICE_LABEL, SLOT_PRICE_LABEL } from '@/lib/billing/checkout';
 import { API_ADDON_PRICE_LABEL } from '@/lib/api/release';
 import { BOLETO_NA_AJUDA } from '@/lib/billing/boletoAjuda';
-import { BOLETO_SEM_TESTE } from '@/lib/landing/boletoSemTeste';
+import { BOLETO_PRAZOS, BOLETO_SEM_OFERTA, BOLETO_SEM_TESTE, CANCELAMENTO_NA_VENDA } from '@/lib/landing/boletoSemTeste';
 
 export const PricingSection = () => {
   const navigate = useNavigate();
@@ -116,11 +116,18 @@ export const PricingSection = () => {
                   Você cadastra o cartão ao começar e nada é cobrado nos {TRIAL_DAYS} dias de teste. A
                   primeira mensalidade só é cobrada no dia em que o teste termina. Para não pagar nada,{' '}
                   {COMO_CANCELAR_NO_TESTE}. Um teste por CNPJ ou CPF, com limites de uso até o primeiro pagamento.
-                  {BOLETO_NA_AJUDA ? ` ${BOLETO_SEM_TESTE}` : null}
+                  {BOLETO_NA_AJUDA ? ` ${BOLETO_SEM_TESTE} ${BOLETO_PRAZOS}` : null}
+                </p>
+              ) : BOLETO_NA_AJUDA ? (
+                <p
+                  data-testid="preco-boleto"
+                  className="text-sm text-muted-foreground px-4 sm:px-0 mb-2 max-w-xl mx-auto"
+                >
+                  {BOLETO_SEM_OFERTA}
                 </p>
               ) : null}
-              <p className="text-sm text-muted-foreground px-4 sm:px-0">
-                Cancele quando quiser, sem multa nem fidelidade
+              <p data-testid="preco-cancelamento" className="text-sm text-muted-foreground px-4 sm:px-0">
+                {CANCELAMENTO_NA_VENDA}
               </p>
             </div>
 

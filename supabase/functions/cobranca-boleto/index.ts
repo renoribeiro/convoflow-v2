@@ -25,6 +25,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Stripe from "npm:stripe@14.14.0";
 import { can, CAPABILITY_DENIAL_MESSAGES, statusDenialMessage } from "../_shared/capabilities.ts";
 import { checkoutBlockReason } from "../_shared/subscription-state.ts";
+import { conferirAntesDeAssinarDeNovo, portaDoStripe } from "../_shared/assinatura-viva.ts";
 import { decideCheckoutAttendants, grantedAttendants, ATTENDANT_PRODUCT_ENV, type PriceLike } from "../_shared/attendant-billing.ts";
 import {
   BILLING_DETAILS_MISSING_MESSAGE,
@@ -239,6 +240,12 @@ Deno.serve(async (req) => {
       email: user.email ?? null,
       atual: (conta.stripe_customer_id as string | null) ?? null,
     });
+
+    // A mesma conferência do cartão: nunca uma segunda assinatura com a
+    // primeira viva no Stripe (_shared/assinatura-viva.ts).
+    const conferencia = await conferirAntesDeAssinarDeNovo(portaDoStripe(stripe), clienteId);
+    if (!conferencia.ok) return json({ error: conferencia.mensagem, code: conferencia.codigo }, conferencia.status);
+
     try {
       await stripe.customers.update(clienteId, stripeCustomerUpdate(nota as BillingDetailsRow, contaId) as Stripe.CustomerUpdateParams);
     } catch (err) {

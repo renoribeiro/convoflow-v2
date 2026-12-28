@@ -220,7 +220,7 @@ export function ProfileSettings() {
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
             <Label htmlFor="email">Email</Label>
-            <DicaDoCampo rotulo="Email" texto="É o seu login e não muda por aqui. Para trocar, fale com quem administra a sua Conta." />
+            <DicaDoCampo rotulo="Email" texto="É o seu login e não muda por aqui. Para trocar, escreva para contato@convoflow.com.br." />
           </div>
           <Input
             id="email"

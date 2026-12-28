@@ -43,13 +43,14 @@
 // Contrato
 // ---------------------------------------------------------------------------
 
-export type ManageAction = 'preview' | 'schedule_cancel' | 'undo_cancel' | 'card_portal' | 'card_sync';
+export type ManageAction = 'preview' | 'schedule_cancel' | 'undo_cancel' | 'card_portal' | 'card_sync' | 'open_invoice';
 
 export const MANAGE_ACTIONS: readonly ManageAction[] = [
   'preview',
   'schedule_cancel',
   'undo_cancel',
   'card_portal',
+  'open_invoice',
   'card_sync',
 ];
 
@@ -111,6 +112,16 @@ export interface StripePort {
   updateCustomer(id: string, params: Record<string, unknown>, idempotencyKey: string): Promise<CustomerLike>;
   retrievePaymentMethod(id: string): Promise<PaymentMethodLike>;
   createPortalSession(params: Record<string, unknown>): Promise<{ url: string }>;
+  /** Faturas em aberto da assinatura, para pagar pela página do Stripe. */
+  listOpenInvoices(subscriptionId: string): Promise<OpenInvoiceLike[]>;
+}
+
+export interface OpenInvoiceLike {
+  id: string;
+  status: string | null;
+  hosted_invoice_url: string | null;
+  /** Segundos desde 1970 (o Stripe). */
+  created: number;
 }
 
 export interface ManageDeps {
@@ -155,6 +166,8 @@ export const MSG = {
   cobrancaDesligada: 'A cobrança online está fora do ar. Fale com o suporte.',
   acaoInvalida: 'Ação inválida.',
   falhaStripe: 'O Stripe não respondeu agora. Tente de novo em alguns minutos.',
+  semFaturaAberta:
+    'Não há mensalidade em aberto nesta assinatura. Se você acabou de pagar, clique em "Já paguei, reconferir acesso".',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -447,6 +460,25 @@ async function portal(deps: ManageDeps): Promise<ManageResult> {
 }
 
 /**
+ * A mensalidade em aberto mais antiga da assinatura atual, para o Gerente
+ * pagar pela página do Stripe (cartão novo ou o mesmo). É o caminho da tela de
+ * bloqueio quando a assinatura ainda vive: pagar, não assinar de novo.
+ */
+async function faturaEmAberto(deps: ManageDeps): Promise<ManageResult> {
+  const c = await comAssinatura(deps);
+  if (!c.ok) return c.result;
+  const { sub, stripe } = c;
+  if (['canceled', 'incomplete_expired'].includes(sub.status)) return erro(409, MSG.jaEncerrada, 'ended');
+
+  const abertas = (await stripe.listOpenInvoices(sub.id))
+    .filter((f) => f.status === 'open' && typeof f.hosted_invoice_url === 'string' && f.hosted_invoice_url.startsWith('https://'))
+    .sort((a, b) => a.created - b.created);
+  const primeira = abertas[0];
+  if (!primeira) return erro(409, MSG.semFaturaAberta, 'no_open_invoice');
+  return { status: 200, body: { ok: true, url: primeira.hosted_invoice_url, abertas: abertas.length } };
+}
+
+/**
  * Depois do portal: o fluxo grava o cartão novo como padrão do CLIENTE. Se a
  * assinatura tem um cartão próprio (o checkout pode gravar lá), é ele que o
  * Stripe cobra — então alinhamos a assinatura ao cartão novo.
@@ -495,6 +527,8 @@ export async function manageSubscription(action: unknown, deps: ManageDeps): Pro
         return await portal(deps);
       case 'card_sync':
         return await sincronizarCartao(deps);
+      case 'open_invoice':
+        return await faturaEmAberto(deps);
     }
   } catch (e) {
     deps.log('error', 'manage-subscription: falha', {

@@ -2,7 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { mensagemDaEdgeFunction } from '@/lib/edgeFunctionError';
 import type { CancelPhase } from '@/lib/billing/subscriptionActions';
 
-export type ManageAction = 'preview' | 'schedule_cancel' | 'undo_cancel' | 'card_portal' | 'card_sync';
+export type ManageAction = 'preview' | 'schedule_cancel' | 'undo_cancel' | 'card_portal' | 'card_sync' | 'open_invoice';
 
 export interface ManageResponse {
   ok: true;
@@ -23,6 +23,7 @@ const FALHA: Record<ManageAction, string> = {
   undo_cancel: 'Não foi possível desfazer o cancelamento agora.',
   card_portal: 'Não foi possível abrir a troca de cartão agora.',
   card_sync: 'Não foi possível conferir o cartão novo agora.',
+  open_invoice: 'Não foi possível abrir a mensalidade em aberto agora.',
 };
 
 /**

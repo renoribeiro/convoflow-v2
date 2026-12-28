@@ -179,7 +179,7 @@ export function checkCapacityFits(
       error:
         `A Conta tem ${lojasEmUso} ${lojasEmUso === 1 ? 'Loja' : 'Lojas'} em uso e ` +
         `essa mudança deixaria só ${capacidade} ${capacidade === 1 ? 'vaga' : 'vagas'}. ` +
-        'Exclua Lojas antes de reduzir.',
+        'Para reduzir as Lojas extras, escreva para contato@convoflow.com.br.',
     };
   }
   return { ok: true };

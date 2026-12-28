@@ -60,6 +60,10 @@ export const BusinessHoursSettings = () => {
   const errors = useMemo(() => validateBusinessHours(hours), [hours]);
   const hasErrors = !!errors.schedule || !!(errors.days && Object.keys(errors.days).length > 0);
   const isDirty = !sameBusinessHours(hours, saved.business_hours);
+  // Achado C27: sem nada gravado a tela mostra o padrão; ele precisa poder ser
+  // salvo como está (o passo "Primeiros passos" só conta o horário gravado).
+  const naoSalvo = !saved.businessHoursSaved;
+  const podeSalvar = isDirty || naoSalvo;
 
   const setDay = (key: WeekdayKey, patch: { open?: boolean; start?: string; end?: string }) => {
     setHours((prev) => {
@@ -236,8 +240,13 @@ export const BusinessHoursSettings = () => {
 
         <Separator />
         <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-muted-foreground">{isDirty ? 'Você tem alterações não salvas.' : 'Tudo salvo.'}</p>
-          <Button onClick={handleSave} disabled={!isDirty || hasErrors || isSaving}>
+          <p className="text-sm text-muted-foreground">{isDirty
+              ? 'Você tem alterações não salvas.'
+              : naoSalvo
+                ? 'Ainda não salvo. Confira e clique em "Salvar horário".'
+                : 'Tudo salvo.'}
+          </p>
+          <Button onClick={handleSave} disabled={!podeSalvar || hasErrors || isSaving}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
             Salvar horário
           </Button>
