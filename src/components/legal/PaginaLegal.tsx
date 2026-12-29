@@ -4,6 +4,7 @@ import { MessageSquare } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { VoltarParaOndeEstava } from '@/components/shared/VoltarParaOndeEstava';
+import { VersaoEscolhida } from '@/components/legal/versaoEscolhida';
 import {
   type VersaoDoTexto,
   dataNumerica,
@@ -34,14 +35,17 @@ interface PaginaLegalProps {
  * Sem escolha, abre a versão EM VIGOR no dia de Brasília: é a que o cadastro
  * aceita. Com ?versao=aaaa-mm-dd abre outra versão da lista (a anunciada, ou uma
  * antiga), sempre dizendo a situação dela e com o link para a em vigor. Versão
- * desconhecida no endereço cai na em vigor.
+ * desconhecida no endereço cai na em vigor. Os links de um texto para o outro
+ * (LinkEntreTextos, a partir da versão de 2026-12-29) levam a versão escolhida;
+ * sem escolha, abrem a em vigor.
  */
 export function PaginaLegal({ titulo, sufixoDaData, caminho, versoes, textos, hoje }: PaginaLegalProps) {
   const [params] = useSearchParams();
   const dia = hoje ?? diaEmBrasilia(new Date());
   const emVigor = versaoEmVigor(versoes, dia);
   const pedida = params.get('versao');
-  const versao = pedida && textos[pedida] && versoes.some((v) => v.versao === pedida) ? pedida : emVigor.versao;
+  const escolhida = pedida && textos[pedida] && versoes.some((v) => v.versao === pedida) ? pedida : null;
+  const versao = escolhida ?? emVigor.versao;
   const Texto = textos[versao];
   if (!Texto) throw new Error(`Sem texto para a versão ${versao}`);
 
@@ -69,7 +73,10 @@ export function PaginaLegal({ titulo, sufixoDaData, caminho, versoes, textos, ho
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
               <div className="space-y-8">
-                <Texto />
+                {/* Os links entre Termos e Política mantêm a versão escolhida (LinkEntreTextos). */}
+                <VersaoEscolhida.Provider value={escolhida}>
+                  <Texto />
+                </VersaoEscolhida.Provider>
               </div>
             </CardContent>
           </Card>

@@ -38,10 +38,15 @@ export interface VersaoDoTexto {
  *   teste e a devolução à mão). Em vigor até 08/01/2027.
  * - 2026-12-10: Agentes de IA (4.1, 4.3, 4.7 e a nova 8.4). Anunciada em
  *   10/12/2026 (aviso termos-2026-12-10), vale desde 09/01/2027.
+ * - 2026-12-29: checkup 2026-12, item 4 (Instagram nas seções 2; boleto em 4.2,
+ *   4.3, 4.4 e 4.6; cancelamento com mensalidade em atraso em 4.5; lojas
+ *   adicionais em 4.1; cobrança da Meta em 4.7; como avisamos, na 10).
+ *   Anunciada em 29/12/2026 (aviso termos-2026-12-29), vale desde 28/01/2027.
  */
 export const VERSOES_DOS_TERMOS: readonly VersaoDoTexto[] = [
   { versao: '2026-11-09', valeDesde: null },
   { versao: '2026-12-10', valeDesde: '2027-01-09' },
+  { versao: '2026-12-29', valeDesde: '2027-01-28' },
 ];
 
 /**
@@ -51,10 +56,15 @@ export const VERSOES_DOS_TERMOS: readonly VersaoDoTexto[] = [
  *   Cloudflare; seção 7 com os 90 dias dos cadastros). Em vigor até 08/01/2027.
  * - 2026-12-10: Agentes de IA (seções 2, 3, 5, 7 e a nova 12). Anunciada em
  *   10/12/2026, vale desde 09/01/2027.
+ * - 2026-12-29: checkup 2026-12, item 4 (Instagram nas seções 1, 2, 3 e 6;
+ *   boleto nas 3 e 7; a lista completa de quem recebe dados na 5; o que o
+ *   servidor Evolution guarda na 6; Turnstile e a fonte na 9; como avisamos, na
+ *   10). Anunciada em 29/12/2026, vale desde 28/01/2027.
  */
 export const VERSOES_DA_POLITICA: readonly VersaoDoTexto[] = [
   { versao: '2026-11-09', valeDesde: null },
   { versao: '2026-12-10', valeDesde: '2027-01-09' },
+  { versao: '2026-12-29', valeDesde: '2027-01-28' },
 ];
 
 /** O dia de Brasília, "aaaa-mm-dd". */

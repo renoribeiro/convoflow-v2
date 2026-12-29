@@ -7,6 +7,10 @@ import { VoltarParaOndeEstava } from '@/components/shared/VoltarParaOndeEstava';
  * Instruções públicas de exclusão de dados. A Meta exige uma URL pública com
  * esse conteúdo para publicar o app (Data Deletion Instructions URL). Mesmo
  * layout das outras duas páginas legais (TermsOfService / PrivacyPolicy).
+ *
+ * Versão de 29/12/2026 (checkup 2026-12, item 4): seção 4 com a cópia do servidor
+ * Evolution e o cadastro no Stripe; seção 5 igual à seção 7 da Política de
+ * 29/12/2026. Esta página não tem versões: ela muda junto com a Política.
  */
 export default function DataDeletion() {
   return (
@@ -30,7 +34,7 @@ export default function DataDeletion() {
             <CardHeader>
               <CardTitle className="text-3xl text-center">Instruções para Exclusão de Dados</CardTitle>
               <p className="text-center text-muted-foreground">
-                Última atualização: 27 de outubro de 2026
+                Última atualização: 29 de dezembro de 2026
               </p>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
@@ -50,7 +54,7 @@ export default function DataDeletion() {
                     A solicitação é feita por email para <strong>contato@convoflow.com.br</strong>, com o assunto
                     "Exclusão de dados". Informe o email cadastrado na plataforma e, se houver, o número de
                     telefone conectado à plataforma. A plataforma não possui área de autoatendimento para
-                    exclusão, por isso o pedido é processado manualmente pela nossa equipe.
+                    esse pedido, que por isso é processado manualmente pela nossa equipe.
                   </p>
                   <p className="text-muted-foreground leading-relaxed mt-3">
                     <strong>Você só conversou com uma loja pelo WhatsApp ou pelo Instagram e não tem login no
@@ -76,6 +80,11 @@ export default function DataDeletion() {
                     Dados cadastrais da conta, dados de acesso e o histórico de conversas e contatos vinculados
                     à conta solicitante.
                   </p>
+                  <p className="text-muted-foreground leading-relaxed mt-3">
+                    Também pedimos a exclusão da cópia das mensagens guardada no servidor de conexão por QR Code
+                    do ConvoFlow (Evolution), quando houver número conectado nele, e do cadastro de cliente
+                    criado no Stripe, quando ele não for necessário para os registros do item 5.
+                  </p>
                 </section>
 
                 <section>
@@ -83,8 +92,14 @@ export default function DataDeletion() {
                   <p className="text-muted-foreground leading-relaxed">
                     Registros que a legislação brasileira obriga a guardar, como registros de acesso a
                     aplicações de internet pelo prazo previsto no Marco Civil da Internet e documentos fiscais
-                    pelo prazo exigido pela legislação tributária. Esses registros ficam restritos a essa
-                    finalidade e são eliminados ao fim do prazo legal.
+                    (notas fiscais, faturas e boletos) pelo prazo exigido pela legislação tributária. Esses
+                    registros ficam restritos a essa finalidade e são eliminados ao fim do prazo legal.
+                  </p>
+                  <p className="text-muted-foreground leading-relaxed mt-3">
+                    Também ficam os dados do contrato com o cliente (quem contratou, o que e quando) por 5 (cinco)
+                    anos depois do fim do contrato, e o código que guardamos do CPF ou CNPJ para a regra de um
+                    teste grátis por documento, guardado no lugar do número, como diz a Política de
+                    Privacidade.
                   </p>
                 </section>
 

@@ -9,8 +9,9 @@
  * texto de cada um mora em src/lib/legal/avisoDosTermos.ts. Aqui só se
  * pergunta; erro ou carregamento não mostram nada.
  *
- * Fechar some na hora e fica gravado por pessoa, para cada aviso mostrado. Se a
- * gravação falhar, a faixa continua fechada nesta visita e volta na próxima.
+ * Fechar é por aviso (desde 2026-12-22): some na hora só o aviso fechado e fica
+ * gravado por pessoa só para ele; o outro aviso em curso continua aberto. Se a
+ * gravação falhar, o aviso continua fechado nesta visita e volta na próxima.
  */
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -64,7 +65,9 @@ export function useAvisoLegal() {
   const fechar = useCallback(
     async (chaves: string[]) => {
       if (chaves.length === 0) return;
-      queryClient.setQueryData(['aviso-legal', userId], []);
+      queryClient.setQueryData<AvisoLegalNaTela[]>(['aviso-legal', userId], (antes) =>
+        (antes ?? []).filter((a) => !chaves.includes(a.chave)),
+      );
       for (const chave of chaves) {
         const { error } = await supabase.rpc('fechar_aviso_legal', { p_aviso: chave });
         if (error) logger.warn('[aviso-legal] não gravei o fechamento', { code: error.code });

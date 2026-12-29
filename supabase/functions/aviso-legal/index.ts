@@ -3,8 +3,8 @@
  *
  * Chamada à mão, uma vez por aviso, com SELECT public.cron_worker_kick('aviso-legal')
  * (não há cron). Quem confere a chamada é o backend-gate. A regra inteira mora
- * em _shared/aviso-legal.ts: primeiro um email de teste para a caixa do dono
- * (secret POLICY_WATCH_EMAIL_TO, o mesmo da policy-watch), depois, só com
+ * em _shared/aviso-legal.ts: primeiro um email de teste, só para
+ * contato@convoflow.com.br (CAIXA_DO_TESTE, fixa no código), depois, só com
  * liberado_em gravado no banco, um email por Conta.
  *
  * Runbook: docs/RUNBOOK_aviso_legal.md.
@@ -14,7 +14,7 @@ import { createLogger } from '../_shared/logger.ts';
 import { guardBackendCaller } from '../_shared/backend-gate.ts';
 import { corsHeaders } from '../_shared/validation.ts';
 import { sendViaResend } from '../_shared/report-core.ts';
-import { rodarAvisoLegal, type AvisoLegal } from '../_shared/aviso-legal.ts';
+import { CAIXA_DO_TESTE, rodarAvisoLegal, type AvisoLegal } from '../_shared/aviso-legal.ts';
 
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
   try {
     const resultado = await rodarAvisoLegal({
       agora: new Date(),
-      caixaDeTeste: (Deno.env.get('POLICY_WATCH_EMAIL_TO') ?? '').split(',').map((e) => e.trim()).filter(Boolean),
+      caixaDeTeste: [...CAIXA_DO_TESTE],
       async lerAviso(chave) {
         const { data, error } = await admin
           .from('avisos_legais')

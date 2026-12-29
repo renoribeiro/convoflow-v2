@@ -12,6 +12,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AVISOS_DOS_TERMOS, avisoDoDia, avisoPelaChave, dataBR, fraseDaFaixa } from './avisoDosTermos';
 import {
+  CAIXA_DO_TESTE,
   RESPONDER_PARA,
   TETO_POR_DISPARO,
   diaDeBrasilia,
@@ -80,8 +81,110 @@ describe('o email', () => {
   });
 
   it.each(AVISOS_DOS_TERMOS.map((a) => [a.chave, a] as const))('%s: sem hífen nem travessão em nenhum texto', (_c, a) => {
-    const textos = [a.faixa, a.assunto, a.emailAbertura, ...a.emailDetalhes];
+    const textos = [
+      a.faixa,
+      a.assunto,
+      a.emailAbertura,
+      ...a.emailDetalhes,
+      ...(a.emailEmTopicos?.explicam ?? []).flatMap((t) => [t.rotulo, t.texto]),
+      ...(a.emailEmTopicos?.datas ?? []).map((d) => d.texto),
+    ];
     for (const t of textos) expect(t).not.toMatch(/[-–—]/);
+  });
+});
+
+describe('o aviso de 29/12/2026 (terceira versão)', () => {
+  const terceiro = avisoPelaChave('termos-2026-12-29')!;
+  const { subject, html, text } = montarEmailDoAviso(terceiro);
+
+  it('aviso em 29/12/2026, vale em 28/01/2027, faixa para os três cargos', () => {
+    expect(terceiro).toMatchObject({ dataDoAviso: '2026-12-29', valeDesde: '2027-01-28' });
+    expect([...terceiro.cargosDaFaixa].sort()).toEqual(['atendente', 'gerente', 'gestor']);
+    expect(avisoDoDia('2026-12-29')?.chave).toBe('termos-2026-12-29');
+  });
+
+  it('o email em tópicos, exatamente como sai (texto puro)', () => {
+    expect(subject).toBe('Nova atualização dos Termos de Uso e da Política de Privacidade');
+    expect(text).toBe(
+      [
+        'Olá! Atualizamos de novo os Termos de Uso e a Política de Privacidade do ConvoFlow, para explicar com mais detalhe o que o sistema já faz hoje. Os preços não mudam.',
+        '',
+        'O que os textos novos explicam:',
+        '• Boleto: prazo para pagar, atraso, suspensão e devolução.',
+        '• Cancelamento: o que acontece quando há mensalidade em atraso ou quando a assinatura é cancelada por falta de pagamento.',
+        '• Lojas adicionais: a Loja contratada no meio do ciclo é cobrada só pelos dias que faltam, na fatura seguinte. Para reduzir, escreva para contato@convoflow.com.br.',
+        '• WhatsApp oficial: a Meta cobra pelas mensagens direto de você, pelas regras dela, fora do ConvoFlow.',
+        '• Agente de IA: os fornecedores de inteligência artificial não usam as conversas para treinar modelos. Isso vale sempre, e não só no serviço pago, como dizia a versão anterior.',
+        '• Dados: a lista completa dos serviços que recebem dados, as mensagens diretas do Instagram e o que o servidor da conexão por QR Code guarda.',
+        '',
+        'Quando passa a valer:',
+        '• 09/01/2027: a versão anunciada em 10/12/2026, com o Agente de IA.',
+        '• 28/01/2027: as versões novas deste aviso.',
+        '',
+        'Leia os textos completos:',
+        'Termos de Uso: https://www.convoflow.com.br/terms-of-service?versao=2026-12-29',
+        'Política de Privacidade: https://www.convoflow.com.br/privacy-policy?versao=2026-12-29',
+        '',
+        'Se tiver dúvidas, é só responder este email.',
+      ].join('\n'),
+    );
+  });
+
+  it('as datas da lista são as do registro: a do aviso de 10/12 e a deste', () => {
+    const datas = terceiro.emailEmTopicos!.datas.map((d) => d.dia);
+    expect(datas).toEqual([AVISO.valeDesde, terceiro.valeDesde]);
+    expect(terceiro.emailDetalhes).toEqual([]);
+  });
+
+  it('o HTML tem o mesmo texto, em listas, e lê no celular', () => {
+    expect(html).toContain('<meta name="viewport" content="width=device-width,initial-scale=1">');
+    expect(html).toContain('max-width:600px');
+    expect(html).toContain('font-size:16px');
+    expect(html).toContain('<strong>WhatsApp oficial:</strong> a Meta cobra pelas mensagens direto de você, pelas regras dela, fora do ConvoFlow.');
+    expect(html).toContain('<strong>28/01/2027:</strong> as versões novas deste aviso.');
+    const semTags = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    for (const t of terceiro.emailEmTopicos!.explicam) expect(semTags).toContain(`${t.rotulo}: ${t.texto}`);
+    expect(semTags).toContain(terceiro.emailAbertura);
+    expect(semTags).toContain('Se tiver dúvidas, é só responder este email.');
+  });
+
+  it('não repete a frase do aviso anterior', () => {
+    expect(text).not.toContain('Nada muda para quem não usar o complemento');
+  });
+
+  it('faixa curta (decidida em 22/12/2026), com "Valem a partir de"; o email fica com a frase longa', () => {
+    expect(fraseDaFaixa(terceiro)).toBe(
+      'Atualizamos de novo os Termos de Uso e a Política de Privacidade do ConvoFlow: boleto, cancelamento com ' +
+        'mensalidade em atraso, lojas adicionais, cobrança da Meta, Instagram, serviços que recebem dados e ' +
+        'mensagens guardadas na conexão por QR Code. Valem a partir de 28/01/2027.',
+    );
+    expect(text).not.toContain('Valem a partir de');
+    // O aviso de 10/12 já saiu: a faixa dele não muda.
+    expect(fraseDaFaixa(AVISO)).toBe(
+      'Atualizamos os Termos de Uso e a Política de Privacidade do ConvoFlow para incluir o novo Agente de IA, ' +
+        'um complemento opcional. Nada muda para quem não usar o complemento. As novas versões passam a valer em 09/01/2027.',
+    );
+  });
+
+  it('faixa e email citam as lojas adicionais (4.1) e a cobrança da Meta (4.7)', () => {
+    expect(terceiro.faixa).toContain('lojas adicionais, cobrança da Meta');
+    expect(text).toContain('a Loja contratada no meio do ciclo é cobrada só pelos dias que faltam, na fatura seguinte');
+    expect(text).toContain('Para reduzir, escreva para contato@convoflow.com.br.');
+    expect(text).toContain('a Meta cobra pelas mensagens direto de você, pelas regras dela, fora do ConvoFlow');
+    // A Meta cobra por mensagem desde 01/07/2025: nada de cobrança por conversa.
+    expect(`${terceiro.faixa} ${text}`).not.toMatch(/por conversa|cobra as conversas|cobra pelas conversas/);
+  });
+
+  it('o email conta que a regra de não treinar com as conversas deixou de depender do serviço pago', () => {
+    expect(text).toContain(
+      '• Agente de IA: os fornecedores de inteligência artificial não usam as conversas para treinar modelos. Isso vale sempre, e não só no serviço pago, como dizia a versão anterior.',
+    );
+    expect(terceiro.faixa).not.toMatch(/intelig|Agente/);
+  });
+
+  it('os links levam à terceira versão', () => {
+    expect(html).toContain('href="https://www.convoflow.com.br/terms-of-service?versao=2026-12-29"');
+    expect(html).toContain('href="https://www.convoflow.com.br/privacy-policy?versao=2026-12-29"');
   });
 });
 
@@ -156,6 +259,22 @@ describe('o envio', () => {
     expect(c.emails.map((e) => e.to)).toEqual([['dono@example.com']]);
     expect(c.emails[0]).toMatchObject({ ...montarEmailDoAviso(AVISO), replyTo: RESPONDER_PARA });
     expect(c.envios.size).toBe(0);
+  });
+
+  it('o email de teste vai só para contato@, fixo no código (não para o secret da policy-watch)', async () => {
+    expect(CAIXA_DO_TESTE).toEqual(['contato@convoflow.com.br']);
+    const c = cenario({}, { caixa: [...CAIXA_DO_TESTE] });
+    await rodarAvisoLegal(c.deps);
+    expect(c.emails.map((e) => e.to)).toEqual([['contato@convoflow.com.br']]);
+  });
+
+  it('"é só responder este email": a resposta vai para contato@, no teste e em cada Conta', async () => {
+    expect(RESPONDER_PARA).toBe('contato@convoflow.com.br');
+    const c = cenario(LIBERADO);
+    await rodarAvisoLegal(c.deps);
+    expect(c.emails.length).toBeGreaterThan(0);
+    for (const e of c.emails) expect(e.replyTo).toBe('contato@convoflow.com.br');
+    expect(montarEmailDoAviso(AVISO).text).toContain('Se tiver dúvidas, é só responder este email.');
   });
 
   it('com o teste enviado e sem liberar, nada sai, quantas vezes chamar', async () => {

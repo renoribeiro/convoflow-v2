@@ -122,3 +122,45 @@ describe('as páginas de verdade', () => {
     expect(screen.getByText(/Última atualização: 10 de dezembro de 2026/)).toBeInTheDocument();
   });
 });
+
+describe('links entre Termos e Política dentro de uma versão', () => {
+  afterEach(() => vi.useRealTimers());
+  const linksPara = (destino: string) =>
+    screen
+      .getAllByRole('link')
+      .map((a) => a.getAttribute('href') ?? '')
+      .filter((h) => h.startsWith(destino));
+
+  it.each([
+    ['Termos de Uso', TermsOfService, '/terms-of-service', '/privacy-policy'],
+    ['Política de Privacidade', PrivacyPolicy, '/privacy-policy', '/terms-of-service'],
+  ])('%s de 29/12: os links para o outro texto abrem a mesma versão', (_nome, Pagina, caminho, outro) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-30T15:00:00Z'));
+    render(
+      <MemoryRouter initialEntries={[`${caminho}?versao=2026-12-29`]}>
+        <Pagina />
+      </MemoryRouter>,
+    );
+    const links = linksPara(outro);
+    expect(links.length).toBeGreaterThan(0);
+    for (const h of links) expect(h).toBe(`${outro}?versao=2026-12-29`);
+  });
+
+  it.each([
+    ['Termos de Uso', TermsOfService, '/terms-of-service', '/privacy-policy'],
+    ['Política de Privacidade', PrivacyPolicy, '/privacy-policy', '/terms-of-service'],
+  ])('%s sem escolha, depois de 28/01/2027: os links abrem a em vigor', (_nome, Pagina, caminho, outro) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-28T15:00:00Z'));
+    render(
+      <MemoryRouter initialEntries={[caminho]}>
+        <Pagina />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Última atualização: 29 de dezembro de 2026/)).toBeInTheDocument();
+    const links = linksPara(outro);
+    expect(links.length).toBeGreaterThan(0);
+    for (const h of links) expect(h).toBe(outro);
+  });
+});
