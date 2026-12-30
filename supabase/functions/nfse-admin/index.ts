@@ -19,6 +19,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { createLogger } from '../_shared/logger.ts';
 import { buildCorsHeaders } from '../_shared/validation.ts';
+import { MSG_SEGUNDO_PASSO, superadminSemSegundoPasso } from '../_shared/segundo-passo.ts';
 import { BUCKET, clienteDeServico, lerConfiguracao, montarPortas } from '../_shared/nfse/adaptadores.ts';
 import { cancelarNota, processarCobranca, type Cobranca, type Nota } from '../_shared/nfse/worker-core.ts';
 
@@ -73,6 +74,8 @@ serve(async (req) => {
   // Daqui para baixo, só o superadmin.
   const { data: perfil } = await servico.from('profiles').select('role, status').eq('user_id', u.user.id).maybeSingle();
   if (perfil?.role !== 'superadmin' || perfil?.status !== 'active') return erro(403, 'Só o superadmin faz isso.');
+  // Código do celular (desligado até SUPERADMIN_EXIGE_AAL2=true).
+  if (superadminSemSegundoPasso(perfil.role, req.headers.get('Authorization'))) return erro(403, MSG_SEGUNDO_PASSO);
 
   const cfg = lerConfiguracao();
   if (!cfg.ok) {

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant, useRole } from '@/contexts/TenantContext';
+import { useTemSessao } from '@/contexts/AuthContext';
 import { QUERY_KEYS } from '@/lib/queryClient';
 import { logger } from '@/lib/logger';
 import {
@@ -108,7 +109,9 @@ export function useTenantAccess(): TenantAccess {
     ? ((profile?.tenant_id as string | null) ?? null)
     : contaDeCobranca;
 
-  const habilitada = !!profile && role !== null && !temBypass && !!contaParaPerguntar;
+  // Sem sessão (logo depois do Sair) não pergunta: o banco recusaria (item 7).
+  const temSessao = useTemSessao();
+  const habilitada = temSessao && !!profile && role !== null && !temBypass && !!contaParaPerguntar;
 
   // Primeiro segmento 'tenant' → faixa estática do cache (ver queryClient.ts).
   // A chave inclui a Conta de cobrança, então trocar de Loja pelo seletor já

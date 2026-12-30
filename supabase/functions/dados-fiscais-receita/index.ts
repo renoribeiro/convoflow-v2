@@ -26,6 +26,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { createLogger } from '../_shared/logger.ts';
 import { buildCorsHeaders } from '../_shared/validation.ts';
+import { MSG_SEGUNDO_PASSO, superadminSemSegundoPasso } from '../_shared/segundo-passo.ts';
 import { consultarCnpjNaReceita } from '../_shared/nfse/cidade-da-receita.ts';
 
 // O endereço do site que chamou (com ou sem www) volta na resposta: com o
@@ -73,6 +74,8 @@ serve(async (req) => {
   const ativo = perfil?.status === 'active';
   const alcanca = ativo && (perfil?.role === 'superadmin' || (perfil?.role === 'gerente' && perfil?.tenant_id === contaId));
   if (!alcanca) return erro(403, 'Só o Gerente da Conta faz isso.');
+  // Código do celular do Superadmin (desligado até SUPERADMIN_EXIGE_AAL2=true).
+  if (superadminSemSegundoPasso(perfil?.role, req.headers.get('Authorization'))) return erro(403, MSG_SEGUNDO_PASSO);
 
   const { data: linha, error } = await servico
     .from('tenant_billing_details')

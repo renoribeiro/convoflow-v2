@@ -14,6 +14,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/contexts/TenantContext';
+import { useTemSessao } from '@/contexts/AuthContext';
 import { AGENTES_IA_LIGADO } from '@/lib/agentesIa/chave';
 
 export const CHAVE_DA_LIBERACAO = 'agentes-ia-liberado';
@@ -29,7 +30,9 @@ export interface LiberacaoDosAgentes {
 export function useAgentesIaLiberado(tenantId: string | null | undefined): LiberacaoDosAgentes {
   const papel = useRole();
   const ehSuperadmin = papel === 'superadmin';
-  const consultar = AGENTES_IA_LIGADO && papel !== null && !ehSuperadmin && !!tenantId;
+  // Sem sessão (logo depois do Sair) não pergunta: o banco recusaria (item 7).
+  const temSessao = useTemSessao();
+  const consultar = AGENTES_IA_LIGADO && temSessao && papel !== null && !ehSuperadmin && !!tenantId;
 
   const q = useQuery({
     queryKey: [CHAVE_DA_LIBERACAO, tenantId],

@@ -105,6 +105,8 @@ vi.mock('@/hooks/useMaintenanceMode', () => ({
 
 // ------------------------------------------------- sessão, cargo e acesso --
 vi.mock('@/contexts/AuthContext', () => ({
+  // Item 7 (30/12): os pedidos que exigem login esperam a sessão.
+  useTemSessao: () => estado.sessao,
   AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useAuth: () => ({
     user: estado.sessao ? { id: 'u1', email: 'eu@exemplo.com.br' } : null,

@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   // Conta sem acesso não liga número.
-  const acesso = await decidirAcessoDoChamador(admin, caller);
+  const acesso = await decidirAcessoDoChamador(admin, caller, req.headers.get('Authorization'));
   if (!acesso.ok) return jsonResponse(corpoDaRecusa(acesso), acesso.status);
 
   const result = await provisionWaha(body, {

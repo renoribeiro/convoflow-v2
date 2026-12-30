@@ -31,10 +31,8 @@ const ATTENDANT_PRODUCT = Deno.env.get('STRIPE_PRODUCT_ATTENDANT') ?? '';
 // Produto 'API e integrações' (reconhecido pelo PRODUTO). Vazio = não mexe.
 const API_PRODUCT = Deno.env.get('STRIPE_PRODUCT_API') ?? '';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+// Sem CORS (S20, checkup 2026-12): quem chama é o servidor do Stripe, nunca um
+// navegador. Era "*".
 
 const COLUNAS_DA_CONTA = 'id, kind, subscription_id, subscription_status';
 
@@ -57,7 +55,7 @@ async function avisarSuperadmin(falha: FalhaDoWebhook): Promise<void> {
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return new Response(null, { status: 405 })
   }
 
   const signature = req.headers.get('Stripe-Signature')
@@ -108,7 +106,7 @@ serve(async (req) => {
   if (jaProcessado) {
     console.log(`Evento ${event.id} ja processado; ignorando reenvio.`)
     return new Response(JSON.stringify({ received: true, duplicate: true }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       status: 200,
     })
   }
@@ -361,7 +359,7 @@ serve(async (req) => {
     if (logError) console.error("Error logging webhook:", logError);
 
     return new Response(JSON.stringify({ received: true }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       status: 200,
     })
   } catch (err) {

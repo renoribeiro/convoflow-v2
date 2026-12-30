@@ -1,6 +1,6 @@
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
-import { User, Session } from '@supabase/supabase-js';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from 'react';
+import { User, Session, Factor } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -11,13 +11,44 @@ import { abrirPaginaDoZero } from '@/lib/pagina/recarregar';
 import { loginErrorToast } from '@/lib/auth/loginErrorToast';
 import { createLoginTracker } from '@/lib/auth/loginTracking';
 import { logger } from '@/lib/logger';
+import { CHAVE_DA_SESSAO } from '@/lib/auth/chaveDaSessao';
+import { celularesConfirmados, conferirEmAlgumCelular, esperaOCodigo } from '@/lib/auth/segundoPasso';
+import {
+  descartarAvisoDeSessao,
+  haviaSessaoGuardada,
+  registrarSessaoTerminada,
+  textosDaTela,
+} from '@/lib/auth/sessaoTerminou';
+
+/**
+ * Lido uma vez, ao carregar o site, antes de o supabase-js conferir a sessão
+ * guardada com o servidor (src/lib/auth/sessaoTerminou.ts).
+ */
+const SESSAO_GUARDADA_AO_ABRIR = haviaSessaoGuardada(CHAVE_DA_SESSAO);
+
+interface SegundoPasso {
+  /** A senha (ou o link) já passou e falta o código do celular. */
+  pendente: boolean;
+  /** Os celulares confirmados desta pessoa (vazio = entra só com a senha). */
+  celulares: Factor[];
+}
 
 interface AuthContextType {
+  /** null também enquanto o segundo passo está pendente: o site só abre depois do código. */
   user: User | null;
   session: Session | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, captchaToken?: string) => Promise<void>;
   logout: () => Promise<void>;
   isLoading: boolean;
+  segundoPasso: SegundoPasso;
+  /** Confere o código do celular. Devolve a frase de erro, ou null quando deu certo. */
+  confirmarCodigo: (codigo: string) => Promise<string | null>;
+  /**
+   * Configurações › Segurança entra de novo com a senha atual para trocar a
+   * senha, e no meio do caminho a sessão volta ao nível 1. Enquanto a troca
+   * corre, a tela do código não toma o site (a própria troca pede o código).
+   */
+  suspenderSegundoPasso: (suspenso: boolean) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -30,6 +61,21 @@ export const useAuth = () => {
   return context;
 };
 
+/**
+ * Há sessão agora? Para consulta que só faz sentido com login (item 7 do
+ * checkup 2026-12): logo depois do Sair, o perfil e a Loja ainda estão na
+ * memória do TenantContext por um instante, e as consultas da tela saíam mais
+ * uma vez sem login (o banco recusava com 42501). Esta resposta muda no mesmo
+ * render em que a sessão some.
+ *
+ * Fora do AuthProvider (testes de componente) responde true: quem decide lá é
+ * o próprio teste.
+ */
+export const useTemSessao = (): boolean => {
+  const context = useContext(AuthContext);
+  return context === undefined ? true : !!context.session;
+};
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -37,6 +83,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const previousUserId = useRef<string | null>(null);
+  // "Sair" clicado aqui: o SIGNED_OUT que vem depois não é sessão terminada.
+  const saidaPedida = useRef(false);
+  const [segundoPassoSuspenso, setSegundoPassoSuspenso] = useState(false);
 
   // Registra cada ENTRADA (senha, link de convite, link de nova senha) uma
   // vez só por sessão — recarregar, voltar à aba e renovar o token não contam.
@@ -64,6 +113,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
+        // Sessão que terminou sem ninguém pedir, com a tela aberta: guarda o
+        // que estava escrito ANTES de a tela sumir (sessaoTerminou.ts).
+        if (event === 'SIGNED_OUT') {
+          if (previousUserId.current && !saidaPedida.current) {
+            registrarSessaoTerminada(textosDaTela());
+          }
+          saidaPedida.current = false;
+        } else if (event === 'SIGNED_IN' && session) {
+          descartarAvisoDeSessao();
+        }
         registrarEntrada(event, session);
         const newUserId = session?.user?.id ?? null;
 
@@ -101,6 +160,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       // Site aberto sem sessão: nada guardado serve a ninguém (copiasDoServidor.ts).
       if (!session) void apagarCopiasDoServidor();
+      // Havia sessão guardada e o servidor não a aceitou mais (7 dias sem uso,
+      // 30 dias, senha trocada em outro aparelho, acesso suspenso).
+      if (!session && SESSAO_GUARDADA_AO_ABRIR) registrarSessaoTerminada([]);
       previousUserId.current = session?.user?.id ?? null;
       setSession(session);
       setUser(session?.user ?? null);
@@ -112,14 +174,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
 
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, captchaToken?: string) => {
     setIsLoading(true);
     try {
       // Antes de entrar: nenhuma cópia de quem usou este navegador antes.
       await apagarCopiasDoServidor();
-      const { error } = await supabase.auth.signInWithPassword({
+      // captchaToken: resposta do "não sou um robô" (verificacaoHumana.ts).
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
+        ...(captchaToken ? { options: { captchaToken } } : {}),
       });
 
       if (error) {
@@ -132,6 +196,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       // O registro da entrada (track-login) sai do onAuthStateChange, para
       // valer também para convite e nova senha — não daqui.
+
+      // Com celular cadastrado, a entrada só termina com o código: a tela
+      // de entrar mostra o campo dele, sem "Login realizado".
+      if (esperaOCodigo(data?.session)) return;
 
       toast({
         title: "Login realizado com sucesso!",
@@ -147,6 +215,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     setIsLoading(true);
+    saidaPedida.current = true;
     let falha: unknown = null;
     try {
       const { error } = await supabase.auth.signOut();
@@ -176,8 +245,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setIsLoading(false);
   };
 
+  const confirmarCodigo = useCallback(
+    (codigo: string) => conferirEmAlgumCelular(supabase.auth.mfa, celularesConfirmados(session), codigo),
+    [session],
+  );
+
+  // Esperando o código: o resto do site não vê a sessão (segundoPasso.ts).
+  const pendente = esperaOCodigo(session) && !segundoPassoSuspenso;
+  const segundoPasso: SegundoPasso = { pendente, celulares: celularesConfirmados(session) };
+
   return (
-    <AuthContext.Provider value={{ user, session, login, logout, isLoading }}>
+    <AuthContext.Provider
+      value={{
+        user: pendente ? null : user,
+        session: pendente ? null : session,
+        login,
+        logout,
+        isLoading,
+        segundoPasso,
+        confirmarCodigo,
+        suspenderSegundoPasso: setSegundoPassoSuspenso,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

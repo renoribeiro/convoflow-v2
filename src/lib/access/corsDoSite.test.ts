@@ -86,6 +86,21 @@ describe('função chamada pelo site e o endereço com www', () => {
     expect(erradas).toEqual([]);
   });
 
+  // S20 (checkup 2026-12): create-checkout-session, cobranca-boleto e
+  // stripe-admin respondiam "*" (qualquer site lia a resposta).
+  it('nenhuma responde a qualquer site ("*")', () => {
+    const abertas = CHAMADAS_PELO_SITE.filter((nome) =>
+      arquivosDaFuncao(nome).some((f) => /Access-Control-Allow-Origin['"]?\s*:\s*['"]\*['"]/.test(fs.readFileSync(f, 'utf8'))),
+    );
+    expect(abertas).toEqual([]);
+  });
+
+  it('stripe-webhook não manda CORS nenhum (quem chama é o Stripe)', () => {
+    const codigo = arquivosDaFuncao('stripe-webhook').map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+    expect(codigo).not.toMatch(/Access-Control-Allow/);
+    expect(codigo).not.toMatch(/corsHeaders/);
+  });
+
   it('a lista de exceções só tem função que existe e que o site cita', () => {
     for (const nome of Object.keys(NAO_CHAMADAS_PELO_NAVEGADOR)) {
       expect(PASTAS).toContain(nome);

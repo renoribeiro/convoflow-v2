@@ -38,9 +38,16 @@ vi.mock('@/integrations/supabase/client', () => ({
 
 let session: { user: { id: string } } | null = null;
 let authLoading = false;
+let pendente = false;
 
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ session, isLoading: authLoading }),
+  useAuth: () => ({
+    session,
+    isLoading: authLoading,
+    segundoPasso: { pendente, celulares: [] },
+    confirmarCodigo: vi.fn(),
+    logout: vi.fn(),
+  }),
 }));
 
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mockToast }) }));
@@ -78,6 +85,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   session = null;
   authLoading = false;
+  pendente = false;
   mockUpdateUser.mockResolvedValue({ data: {}, error: null });
   mockResetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
   mockVerifyOtp.mockResolvedValue({ data: {}, error: null });
@@ -395,5 +403,33 @@ describe('com sessão: formulário de senha', () => {
 
     await screen.findByText(/Não foi possível salvar a senha agora/i);
     expect(screen.queryByText(/Database error/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('checkup 2026-12, item 3', () => {
+  it('S04: "não sou um robô" recusado pelo servidor vira frase em português e fica no email', async () => {
+    const { VERIFICACAO_RECUSADA } = await import('@/lib/auth/verificacaoHumana');
+    mockResetPasswordForEmail.mockResolvedValue({
+      data: null,
+      error: Object.assign(new Error('captcha protection: request disallowed (no captcha response)'), { code: 'captcha_failed', status: 400 }),
+    });
+    renderTela();
+    fireEvent.change(screen.getByLabelText(/seu email/i), { target: { value: 'alguem@exemplo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
+    expect(await screen.findByText(VERIFICACAO_RECUSADA)).toBeInTheDocument();
+    // Não diz que enviou e pode tentar de novo na hora (não conta como envio).
+    expect(screen.getByRole('button', { name: 'Enviar código' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/captcha/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
+    await waitFor(() => expect(mockResetPasswordForEmail).toHaveBeenCalledTimes(2));
+  });
+
+  it('S02: link aceito de quem tem celular pede o código antes da senha nova', async () => {
+    const { CODIGO_DO_CELULAR_TITULO } = await import('@/components/auth/CodigoDoCelular');
+    pendente = true;
+    renderTela();
+    expect(screen.getByText(CODIGO_DO_CELULAR_TITULO)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Nova senha')).not.toBeInTheDocument();
+    expect(screen.queryByText('Não deu para usar este link')).not.toBeInTheDocument();
   });
 });

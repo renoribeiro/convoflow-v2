@@ -1807,17 +1807,24 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
   'page:settings-security': {
     title: 'Configurações › Segurança',
     whatItDoes:
-      'Troca a senha que você usa para entrar. Antes de trocar, o sistema confere a sua senha atual. Depois da troca, todos os outros aparelhos e navegadores em que você estava conectado saem da sua conta; este aqui continua conectado. Quem vê o quê não muda: isso é definido pelo cargo, em Equipe.',
+      'Troca a senha que você usa para entrar e cadastra o código do celular na entrada. Antes de trocar a senha, o sistema confere a sua senha atual (e o código do celular, se você cadastrou um). Depois da troca, todos os outros aparelhos e navegadores em que você estava conectado saem da sua conta; este aqui continua conectado. Com um celular cadastrado, a entrada pede a senha e depois um código de 6 dígitos que muda a cada 30 segundos no aplicativo do celular: quem descobrir a sua senha não entra sem ele. Quem vê o quê não muda: isso é definido pelo cargo, em Equipe.',
     howToConfigure: [
-      'Digite a sua senha atual.',
+      'Para trocar a senha, digite a sua senha atual.',
       'Digite a nova senha, com pelo menos 8 caracteres e diferente da atual. Senha que já apareceu em vazamento de outros sites é recusada, mesmo longa: escolha uma que você não usa em lugar nenhum.',
-      'Repita a nova senha no último campo.',
+      'Repita a nova senha. Se você tem celular cadastrado, digite também o código que está aparecendo no aplicativo.',
       'Clique em "Salvar nova senha". Uma mensagem acima do botão confirma a troca e avisa que os outros aparelhos saíram.',
+      'Para cadastrar o celular, instale no celular um aplicativo autenticador (Google Authenticator, Microsoft Authenticator ou outro). Em "Código do celular na entrada", dê um nome ao aparelho e clique em "Cadastrar celular".',
+      'No aplicativo, toque em adicionar e leia o QR Code da tela (ou digite a chave que aparece embaixo dele). Digite o código de 6 dígitos que o aplicativo mostrar e clique em "Confirmar celular".',
+      'Cadastre também um segundo aparelho com "Cadastrar outro celular": o código de qualquer um deles serve para entrar.',
     ],
     example:
       'Você emprestou a senha para alguém resolver algo no sistema. Troque logo depois: o celular ou o computador dessa pessoa sai da sua conta na hora.',
     tips: [
-      'Esqueceu a senha atual? Saia do sistema e use "Esqueci minha senha" na tela de login.',
+      'Esqueceu a senha atual? Saia do sistema e use "Esqueci minha senha" na tela de login. Com celular cadastrado, a nova senha só é criada depois do código dele.',
+      'Perdeu o celular ou trocou de aparelho sem passar o aplicativo? Entre com o código do segundo aparelho e remova o perdido em "Remover". Sem nenhum dos dois, peça a quem administra a sua equipe para falar com o suporte (contato@convoflow.com.br): conferimos quem é você e removemos o celular antigo.',
+      'Superadmin: o código do celular vai ser obrigatório para o seu cargo. Cadastre dois aparelhos antes disso.',
+      'A entrada, a troca de senha e o "Esqueci minha senha" passam por uma verificação "não sou um robô". Se ela não carregar, desligue o bloqueador de anúncios na página ou tente outro navegador.',
+      'Por segurança, a sessão termina sozinha depois de 7 dias sem usar o ConvoFlow ou 30 dias desde a última entrada. A tela de entrar diz isso, e o que você estava escrevendo aparece lá para copiar.',
       'Se aparecer "A senha atual não confere", confira se o Caps Lock está ligado.',
       'Senha longa protege mais que senha complicada.',
       'Para remover o acesso de quem saiu do time, vá em Equipe. Trocar a sua senha não afeta o login das outras pessoas.',

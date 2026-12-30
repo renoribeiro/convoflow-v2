@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
   if (!profile?.tenant_id) return json({ ok: false, error: 'Profile not found' }, 403);
 
   // Conta sem acesso não envia.
-  const acesso = await decidirAcessoDoChamador(admin, profile);
+  const acesso = await decidirAcessoDoChamador(admin, profile, req.headers.get('Authorization'));
   if (!acesso.ok) return json(corpoDaRecusa(acesso), acesso.status);
 
   // ---- corpo ---------------------------------------------------------------

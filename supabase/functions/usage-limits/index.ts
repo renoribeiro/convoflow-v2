@@ -12,6 +12,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { buildCorsHeaders, SecureError, createErrorResponse } from '../_shared/validation.ts';
+import { MSG_SEGUNDO_PASSO, SEGUNDO_PASSO_CODE, superadminSemSegundoPasso } from '../_shared/segundo-passo.ts';
 
 // Os cargos de hoje (hierarquia V2). A lista antiga (account_manager,
 // enterprise, user) recusava todo cargo que a tabela usa de verdade.
@@ -59,6 +60,10 @@ async function requireSuperadmin(admin: SupabaseClient, token: string): Promise<
     .maybeSingle();
   if (!profile || profile.role !== 'superadmin' || profile.status !== 'active') {
     throw new SecureError('Apenas superadmin pode gerenciar limites', 'FORBIDDEN', 403);
+  }
+  // Código do celular (desligado até SUPERADMIN_EXIGE_AAL2=true).
+  if (superadminSemSegundoPasso(profile.role, token)) {
+    throw new SecureError(MSG_SEGUNDO_PASSO, SEGUNDO_PASSO_CODE, 403);
   }
 }
 

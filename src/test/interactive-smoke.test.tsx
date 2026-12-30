@@ -85,6 +85,8 @@ vi.mock('@/contexts/TenantContext', async (importOriginal) => {
 // diferente do de verdade transforma erro do teste em "bug" que nao existe —
 // foi assim que o clique em "Sair" do paywall apareceu como quebrado.
 vi.mock('@/contexts/AuthContext', () => ({
+  // Item 7 (30/12): os pedidos que exigem login esperam a sessão.
+  useTemSessao: () => true,
   useAuth: () => ({
     user: { id: 'u1', email: 'teste@convoflow.test' },
     session: { access_token: 'tok' },

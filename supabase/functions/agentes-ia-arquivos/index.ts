@@ -252,7 +252,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   // Grava e apaga em nome da Conta: Conta sem acesso não muda nada.
-  const acesso = await decidirAcessoDoChamador(admin, chamador);
+  const acesso = await decidirAcessoDoChamador(admin, chamador, req.headers.get('Authorization'));
   if (!acesso.ok) return responder(corpoDaRecusa(acesso), acesso.status);
 
   // Como a própria pessoa: quem decide o que ela enxerga e muda é o banco.

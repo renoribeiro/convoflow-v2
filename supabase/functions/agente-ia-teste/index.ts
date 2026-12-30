@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: chamador } = await admin.from('profiles').select('tenant_id, role, status').eq('user_id', user.id).maybeSingle();
   // Gasta dinheiro em nome da Conta: Conta sem acesso não testa.
-  const acesso = await decidirAcessoDoChamador(admin, chamador);
+  const acesso = await decidirAcessoDoChamador(admin, chamador, req.headers.get('Authorization'));
   if (!acesso.ok) return responder(corpoDaRecusa(acesso), acesso.status);
 
   let body: { agente_id?: unknown; conversa?: unknown };

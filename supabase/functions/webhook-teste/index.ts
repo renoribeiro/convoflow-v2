@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   // Grava no histórico da Conta: conta sem acesso não testa.
-  const acesso = await decidirAcessoDoChamador(admin, chamador);
+  const acesso = await decidirAcessoDoChamador(admin, chamador, req.headers.get('Authorization'));
   if (!acesso.ok) return jsonResponse(corpoDaRecusa(acesso), acesso.status);
 
   const { data: aviso } = await admin

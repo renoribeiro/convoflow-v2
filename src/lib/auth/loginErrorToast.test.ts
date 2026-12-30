@@ -58,3 +58,12 @@ describe('loginErrorToast', () => {
     expect(tips.some((tip) => tip.includes(`"${LOGIN_SUSPENDED_TOAST.title}"`))).toBe(true);
   });
 });
+
+describe('loginErrorToast: verificação "não sou um robô" (S04)', () => {
+  it('recusa do captcha vira frase em português, nunca o inglês do Supabase', async () => {
+    const { VERIFICACAO_RECUSADA } = await import('./verificacaoHumana');
+    const t = loginErrorToast({ code: 'captcha_failed', message: 'captcha protection: request disallowed (no captcha response)' });
+    expect(t.description).toBe(VERIFICACAO_RECUSADA);
+    expect(t.description).not.toMatch(/captcha/i);
+  });
+});

@@ -12,11 +12,18 @@ import { MaintenanceLoginNotice } from '@/components/maintenance/MaintenanceLogi
 import { SUPORTE_EMAIL } from '@/lib/billing/checkout';
 import { PUBLIC_SIGNUP_ENABLED, SIGNUP_PATH } from '@/lib/signup/release';
 import { AVISO_SAIDA_SEM_REDE, SAIDA_SEM_REDE } from '@/lib/auth/sairDesteNavegador';
+import { useVerificacaoHumana } from '@/components/auth/useVerificacaoHumana';
+import { CodigoDoCelular, CODIGO_DO_CELULAR_TITULO } from '@/components/auth/CodigoDoCelular';
+import { AvisoDeSessaoTerminada } from '@/components/auth/AvisoDeSessaoTerminada';
+import { ACAO_ENTRAR, VERIFICACAO_ESPERANDO } from '@/lib/auth/verificacaoHumana';
 import logoVertical from '@/assets/logos/logo-vertical.svg';
 import logoVerticalDark from '@/assets/logos/logo-vertical-dark.svg';
 
 export const Auth = () => {
-  const { login, session } = useAuth();
+  const { login, session, segundoPasso } = useAuth();
+  // "Não sou um robô" (S04): a resposta vai junto com a senha.
+  const verificacao = useVerificacaoHumana(ACAO_ENTRAR);
+  const [esperarVerificacao, setEsperarVerificacao] = useState(false);
   const [loginData, setLoginData] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   // Estado próprio do envio (achado 15): o isLoading do AuthContext também
@@ -34,12 +41,19 @@ export const Auth = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (verificacao.esperando) {
+      setEsperarVerificacao(true);
+      return;
+    }
+    setEsperarVerificacao(false);
     setEntrando(true);
     try {
-      await login(loginData.email, loginData.password);
+      await login(loginData.email, loginData.password, verificacao.token);
     } catch (error) {
       // Error is handled in AuthContext with toast
     } finally {
+      // A resposta do "não sou um robô" vale uma vez, deu certo ou não.
+      verificacao.gastar();
       setEntrando(false);
     }
   };
@@ -69,9 +83,16 @@ export const Auth = () => {
               <img src={logoVerticalDark} alt="ConvoFlow" className="h-20 w-auto hidden dark:block" />
             </div>
             {/* Título principal da página (T30), com a cara da descrição de antes. */}
-            <h1 className="text-sm font-normal text-muted-foreground">Entre na sua conta</h1>
+            <h1 className="text-sm font-normal text-muted-foreground">
+              {segundoPasso.pendente ? CODIGO_DO_CELULAR_TITULO : 'Entre na sua conta'}
+            </h1>
           </CardHeader>
           <CardContent>
+            {segundoPasso.pendente ? (
+              <CodigoDoCelular />
+            ) : (
+            <>
+            <AvisoDeSessaoTerminada />
             {saiuSemRede && (
               <div role="status" className="mb-4 rounded-md border border-info/30 bg-info/10 p-3 text-sm text-info">
                 {AVISO_SAIDA_SEM_REDE}
@@ -134,10 +155,19 @@ export const Auth = () => {
                     </div>
                   </div>
 
+                  {verificacao.elemento}
+                  {esperarVerificacao && verificacao.esperando ? (
+                    <p role="alert" className="text-xs text-center text-muted-foreground">
+                      {VERIFICACAO_ESPERANDO}
+                    </p>
+                  ) : null}
+
                   <Button type="submit" className="w-full" disabled={entrando}>
                     {entrando ? "Entrando..." : "Entrar"}
                   </Button>
             </form>
+            </>
+            )}
 
             {/* Caminho para quem ainda não é cliente (achado 3, decisão D12):
                 com o cadastro pelo site desligado, todo "Começar Agora" da

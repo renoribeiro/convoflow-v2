@@ -35,6 +35,12 @@ vi.mock('@/contexts/TenantContext', () => ({
   useTenant: () => ({ tenant, profile, loading: tenantLoading }),
 }));
 
+let temSessao = true;
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useTemSessao: () => temSessao,
+}));
+
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
@@ -102,6 +108,19 @@ beforeEach(() => {
   tenant = LOJA_COM_PAI;
   profile = { tenant_id: 'loja-teste' };
   tenantLoading = false;
+  temSessao = true;
+});
+
+describe('depois do Sair (item 7 do checkup 2026-12)', () => {
+  it('sem sessão não pergunta nada ao banco, mesmo com o perfil ainda na memória', () => {
+    temSessao = false;
+    mockRpc.mockResolvedValue({ data: [{ unlocked: true, source: 'paid' }], error: null });
+
+    const { result } = renderHook(() => useTenantAccess(), { wrapper: makeWrapper() });
+
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(result.current.locked).toBe(false);
+  });
 });
 
 describe('nada de piscar o paywall', () => {

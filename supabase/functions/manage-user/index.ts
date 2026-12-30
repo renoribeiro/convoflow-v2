@@ -865,7 +865,7 @@ Deno.serve(async (req: Request) => {
 
     // Conta sem acesso não convida nem muda ninguém. Superadmin passa, e é ele
     // quem cria a Conta do Gerente antes de haver assinatura.
-    const acesso = await decidirAcessoDoChamador(admin, caller);
+    const acesso = await decidirAcessoDoChamador(admin, caller, req.headers.get('Authorization'));
     if (!acesso.ok) throw new SecureError(acesso.error, acesso.code, acesso.status);
 
     const body = (await req.json()) as RequestPayload;

@@ -16,6 +16,10 @@
       "destination": "https://pqjkuwyshybxldzpfbbs.supabase.co/functions/v1/api-v1/$1"
     },
     {
+      "source": "/api/csp",
+      "destination": "https://pqjkuwyshybxldzpfbbs.supabase.co/functions/v1/erros-do-site?csp=1"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
@@ -31,7 +35,8 @@
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(self), geolocation=(self), payment=(), usb=()" }
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(self), geolocation=(self), payment=(), usb=()" },
+        { "key": "Content-Security-Policy-Report-Only", "value": "default-src 'self'; script-src 'self' https://connect.facebook.net https://challenges.cloudflare.com https://r.wdfl.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: data: https://pqjkuwyshybxldzpfbbs.supabase.co; connect-src 'self' https://pqjkuwyshybxldzpfbbs.supabase.co wss://pqjkuwyshybxldzpfbbs.supabase.co https://*.facebook.com https://connect.facebook.net https://challenges.cloudflare.com https://r.wdfl.co https://*.getrewardful.com https://viacep.com.br https://brasilapi.com.br https://servicodados.ibge.gov.br https://nominatim.openstreetmap.org; frame-src 'self' blob: https://challenges.cloudflare.com https://*.facebook.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; report-uri /api/csp" }
       ]
     }
   ]

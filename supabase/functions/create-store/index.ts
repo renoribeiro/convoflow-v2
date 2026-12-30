@@ -221,7 +221,7 @@ Deno.serve(async (req: Request) => {
     const caller = await getCaller(admin, authHeader.replace(/^Bearer\s+/i, ''));
 
     // Conta sem acesso não cria Loja.
-    const acesso = await decidirAcessoDoChamador(admin, caller);
+    const acesso = await decidirAcessoDoChamador(admin, caller, req.headers.get('Authorization'));
     if (!acesso.ok) throw new SecureError(acesso.error, acesso.code, acesso.status);
 
     // Teste grátis: até N Lojas por Conta (o superadmin passa).

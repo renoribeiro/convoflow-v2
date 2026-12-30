@@ -4,6 +4,7 @@ import Stripe from 'npm:stripe@14.14.0';
 import { precoValido, salvarPrecoNoStripe, type PlataformaStripe } from '../_shared/agentes-ia-addon.ts';
 import { createLogger } from '../_shared/logger.ts';
 import { buildCorsHeaders } from '../_shared/validation.ts';
+import { MSG_SEGUNDO_PASSO, SEGUNDO_PASSO_CODE, superadminSemSegundoPasso } from '../_shared/segundo-passo.ts';
 import { criarGateway } from '../_shared/ia/provedores/gateway.ts';
 
 /**
@@ -51,6 +52,10 @@ Deno.serve(async (req: Request) => {
   if (erroLogin || !user) return responder({ ok: false, error: 'Invalid token' }, 401);
   const { data: chamador } = await admin.from('profiles').select('role, status').eq('user_id', user.id).maybeSingle();
   if (chamador?.role !== 'superadmin' || chamador.status !== 'active') return responder({ ok: false, error: 'Sem permissão.' }, 403);
+  // Código do celular (desligado até SUPERADMIN_EXIGE_AAL2=true).
+  if (superadminSemSegundoPasso(chamador.role, req.headers.get('Authorization'))) {
+    return responder({ ok: false, error: MSG_SEGUNDO_PASSO, code: SEGUNDO_PASSO_CODE }, 403);
+  }
 
   const body = (await req.json().catch(() => null)) as { acao?: unknown; preco_centavos?: unknown } | null;
   const gateway = criarGateway(Deno.env.get('AI_GATEWAY_API_KEY'));

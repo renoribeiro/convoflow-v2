@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalendarClock, Wrench } from 'lucide-react';
 import { useRole } from '@/contexts/TenantContext';
 import { useMaintenanceMode } from '@/hooks/useMaintenanceMode';
+import { useTemSessao } from '@/contexts/AuthContext';
 import { formatarFaltando, formatarMomento } from '@/lib/maintenance/maintenanceState';
 import { CAMINHO_DA_MANUTENCAO } from '@/lib/admin/painel';
 
@@ -34,7 +35,10 @@ import { CAMINHO_DA_MANUTENCAO } from '@/lib/admin/painel';
  */
 export const MaintenanceBanner = () => {
   const role = useRole();
-  const { active, scheduled, reason, startsAt, endsAt } = useMaintenanceMode();
+  // A faixa é do painel: sem sessão (logo depois do Sair) não pergunta. O
+  // aviso da tela de entrar tem a pergunta dele (MaintenanceLoginNotice).
+  const temSessao = useTemSessao();
+  const { active, scheduled, reason, startsAt, endsAt } = useMaintenanceMode({ enabled: temSessao });
 
   // A contagem tem de andar sozinha — a aba do superadmin fica aberta horas.
   const [agora, setAgora] = useState(() => new Date());

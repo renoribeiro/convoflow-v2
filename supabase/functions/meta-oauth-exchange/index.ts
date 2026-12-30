@@ -191,7 +191,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Conta sem acesso não liga nem religa número.
-  const acesso = await decidirAcessoDoChamador(supabaseAdmin, callerProfile);
+  const acesso = await decidirAcessoDoChamador(supabaseAdmin, callerProfile, req.headers.get('Authorization'));
   if (!acesso.ok) return jsonResponse(corpoDaRecusa(acesso), acesso.status);
 
   // --- Parse and validate request body ---

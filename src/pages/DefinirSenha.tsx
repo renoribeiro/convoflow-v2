@@ -14,6 +14,14 @@ import { logger } from '@/lib/logger';
 import { motivoDoEnvioBarrado, registrarEnvioBarradoNoNavegador } from '@/lib/signup/authEmailFailure';
 import { lerChegada, mensagemDoErroDoLink, TIPO_DO_CODIGO } from '@/lib/auth/linkDoEmail';
 import { MIN_SENHA, mensagemDoErroDeSenha } from '@/lib/auth/mensagensDeSenha';
+import { useVerificacaoHumana } from '@/components/auth/useVerificacaoHumana';
+import { CodigoDoCelular, CODIGO_DO_CELULAR_TITULO } from '@/components/auth/CodigoDoCelular';
+import {
+  ACAO_ESQUECI_A_SENHA,
+  ehRecusaDaVerificacao,
+  VERIFICACAO_ESPERANDO,
+  VERIFICACAO_RECUSADA,
+} from '@/lib/auth/verificacaoHumana';
 import logoVertical from '@/assets/logos/logo-vertical.svg';
 import logoVerticalDark from '@/assets/logos/logo-vertical-dark.svg';
 
@@ -53,7 +61,10 @@ const LINK_SEM_ACESSO =
  * nenhum ter sido aberto.
  */
 export const DefinirSenha = () => {
-  const { session, isLoading } = useAuth();
+  const { session, isLoading, segundoPasso } = useAuth();
+  // "Não sou um robô" (S04) no pedido do código de nova senha.
+  const verificacao = useVerificacaoHumana(ACAO_ESQUECI_A_SENHA);
+  const [erroVerificacao, setErroVerificacao] = useState<string | null>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -172,27 +183,45 @@ export const DefinirSenha = () => {
       return;
     }
     setMuitasTentativas(false);
+    if (verificacao.esperando) {
+      setErroVerificacao(VERIFICACAO_ESPERANDO);
+      return;
+    }
+    setErroVerificacao(null);
 
     setEnviando(true);
     let barrado = false;
+    let recusaDaVerificacao = false;
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(destino, {
         redirectTo: `${window.location.origin}/definir-senha`,
+        ...(verificacao.token ? { captchaToken: verificacao.token } : {}),
       });
       if (error) throw error;
     } catch (err) {
-      logger.warn('[DefinirSenha] envio do código falhou', {
-        message: err instanceof Error ? err.message : 'desconhecido',
-      });
-      // Termômetro do envio de e-mail (limite por hora / endereço recusado).
-      // Sem esperar: não muda nada do que a pessoa vê.
-      void registrarEnvioBarradoNoNavegador(
-        err as { status?: number; code?: string; message?: string },
-      );
-      barrado = motivoDoEnvioBarrado(err as { status?: number; code?: string; message?: string }) === 'quota';
+      // O "não sou um robô" é conferido antes de procurar o email: dizer que
+      // ele falhou não revela se a conta existe.
+      if (ehRecusaDaVerificacao(err as { message?: string; code?: string })) {
+        recusaDaVerificacao = true;
+      } else {
+        logger.warn('[DefinirSenha] envio do código falhou', {
+          message: err instanceof Error ? err.message : 'desconhecido',
+        });
+        // Termômetro do envio de e-mail (limite por hora / endereço recusado).
+        // Sem esperar: não muda nada do que a pessoa vê.
+        void registrarEnvioBarradoNoNavegador(
+          err as { status?: number; code?: string; message?: string },
+        );
+        barrado = motivoDoEnvioBarrado(err as { status?: number; code?: string; message?: string }) === 'quota';
+      }
     } finally {
+      verificacao.gastar();
       setUltimoEnvio(Date.now());
-      if (barrado) {
+      if (recusaDaVerificacao) {
+        // Não conta como envio: pode tentar de novo na hora.
+        setUltimoEnvio(null);
+        setErroVerificacao(VERIFICACAO_RECUSADA);
+      } else if (barrado) {
         setMuitasTentativas(true);
       } else {
         setReenviado(enviadoPara !== null);
@@ -252,7 +281,8 @@ export const DefinirSenha = () => {
   const esperandoClique = chegada.tipo === 'link_novo' && !linkAceito && !erroDoLinkNovo;
 
   // Esperando o AuthProvider (sessão do link antigo) ou a sessão do clique.
-  if (!esperandoClique && (isLoading || (linkAceito && !session))) {
+  // Com celular cadastrado a sessão só aparece depois do código (S02).
+  if (!esperandoClique && !segundoPasso.pendente && (isLoading || (linkAceito && !session))) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-muted">
         <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
@@ -262,15 +292,19 @@ export const DefinirSenha = () => {
 
   const comSessao = !esperandoClique && !!session;
   const ehConvite = chegada.tipo === 'link_novo' && chegada.otpType === 'invite';
-  const alertaDoLink = !comSessao && !esperandoClique
+  const alertaDoLink = !comSessao && !esperandoClique && !segundoPasso.pendente
     ? erroDoLink ?? (chegada.tipo === 'link_antigo' ? LINK_SEM_ACESSO : null)
     : null;
 
   let titulo: string;
   let descricao: string;
+  const pedeCodigoDoCelular = !esperandoClique && segundoPasso.pendente;
   if (esperandoClique) {
     titulo = ehConvite ? 'Aceite seu convite' : 'Crie sua nova senha';
     descricao = 'Clique em Continuar para criar sua senha.';
+  } else if (pedeCodigoDoCelular) {
+    titulo = CODIGO_DO_CELULAR_TITULO;
+    descricao = 'Antes de criar a nova senha, confirme que é você com o código do celular.';
   } else if (comSessao) {
     // Mesmo verbo do começo ao fim: "Crie sua nova senha" → "Escolha sua nova senha".
     titulo = ehConvite ? 'Escolha sua senha' : 'Escolha sua nova senha';
@@ -327,6 +361,8 @@ export const DefinirSenha = () => {
                 {continuando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
                 Continuar
               </Button>
+            ) : pedeCodigoDoCelular ? (
+              <CodigoDoCelular />
             ) : comSessao ? (
               <form onSubmit={salvar} className="space-y-4">
                 <div className="space-y-2">
@@ -402,6 +438,12 @@ export const DefinirSenha = () => {
                   />
                 </div>
 
+                {verificacao.elemento}
+                {erroVerificacao && (
+                  <Alert variant="destructive" role="alert">
+                    <AlertDescription>{erroVerificacao}</AlertDescription>
+                  </Alert>
+                )}
                 {muitasTentativas && (
                   <Alert variant="destructive" role="alert">
                     <AlertDescription>{TEXTO_MUITAS_TENTATIVAS}</AlertDescription>
@@ -470,6 +512,12 @@ export const DefinirSenha = () => {
                 </form>
 
                 <div className="border-t border-border pt-4 space-y-2">
+                  {verificacao.elemento}
+                  {erroVerificacao ? (
+                    <p role="alert" className="text-center text-sm text-destructive">
+                      {erroVerificacao}
+                    </p>
+                  ) : null}
                   {muitasTentativas ? (
                     <p role="alert" className="text-center text-sm text-destructive">
                       {TEXTO_MUITAS_TENTATIVAS}

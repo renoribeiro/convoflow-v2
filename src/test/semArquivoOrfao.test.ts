@@ -17,6 +17,7 @@ const LIBERADOS: { padrao: RegExp; motivo: string }[] = [
   { padrao: /^src\/components\/ui\//, motivo: 'componentes do shadcn: saem do CLI (components.json), não se editam à mão' },
   { padrao: /\.d\.ts$/, motivo: 'só tipos' },
   { padrao: /^src\/lib\/validations\//, motivo: 'scripts/security-check.cjs exige src/lib/validations/index.ts' },
+  { padrao: /^src\/lib\/security\/politicaDeScripts\.ts$/, motivo: 'fonte legível do cabeçalho CSP do vercel.json (S05); o teste dele confere que os dois dizem o mesmo' },
   { padrao: /^src\/lib\/help\/cobertura\.ts$/, motivo: 'matriz de cobertura da ajuda, lida pelo teste' },
   { padrao: /^src\/lib\/nfse\/fixturesNfse\.ts$/, motivo: 'dados inventados dos testes da nota fiscal' },
   { padrao: /^src\/lib\/whatsapp\/formatacao\.casos\.ts$/, motivo: 'casos compartilhados pelos testes da formatação' },

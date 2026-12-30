@@ -8,6 +8,7 @@ import { can, CAPABILITY_DENIAL_MESSAGES, statusDenialMessage } from '../_shared
 import { decideInstanceAccess } from '../_shared/instance-access.ts';
 import { decideConnectTarget, targetTenantIdFor } from '../_shared/connect-target.ts';
 import { META_GRAPH_VERSION } from '../_shared/meta-versoes.ts';
+import { conferirCadastroManual } from '../_shared/meta-cadastro-manual.ts';
 
 /**
  * API Oficial do WhatsApp pelos campos (app próprio da empresa na Meta).
@@ -17,8 +18,9 @@ import { META_GRAPH_VERSION } from '../_shared/meta-versoes.ts';
  *                  (`tenant_id`), conferida por connect-target.ts. Antes o
  *                  navegador inseria a linha em `profiles.tenant_id` (para o
  *                  Gerente, a Conta) e só depois chamava `create`.
- *                  Ordem: Loja → número ainda não existe → Meta valida a
- *                  chave → app inscrito na WABA → linha → chave no cofre. Se o
+ *                  Ordem: Loja → Meta valida a chave → número ainda não
+ *                  existe (só para quem provou acesso, S01) → app inscrito
+ *                  na WABA → linha → chave no cofre. Se o
  *                  cofre recusar, a linha sai: nada fica pela metade.
  *   create         Legado (navegador antigo em cache): grava a chave numa
  *                  linha que já existe.
@@ -110,7 +112,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Conta sem acesso não liga número.
-  const acesso = await decidirAcessoDoChamador(supabaseAdmin, callerProfile);
+  const acesso = await decidirAcessoDoChamador(supabaseAdmin, callerProfile, req.headers.get('Authorization'));
   if (!acesso.ok) return jsonResponse(corpoDaRecusa(acesso), acesso.status);
 
   let body: SetupRequest;
@@ -206,29 +208,34 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ ok: false, reason: 'invalid', error: 'A chave de acesso parece incompleta. Cole a chave inteira.' }, 400);
     }
 
-    // Já existe? Pelas duas colunas, como no caminho do Facebook. Não diz de quem é.
-    const { data: existing } = await supabaseAdmin
-      .from('whatsapp_instances')
-      .select('id')
-      .or(`instance_key.eq.${phoneNumberId},connection_config->>phoneNumberId.eq.${phoneNumberId}`)
-      .limit(1);
-    if (existing && existing.length > 0) {
-      return jsonResponse({
-        ok: false,
-        reason: 'already_exists',
-        error: 'Este número já está no ConvoFlow. Para reconectar, use o botão "Conectar com a Meta". Se ele não é seu, escreva para contato@convoflow.com.br.',
-      }, 409);
-    }
-
     try {
-      const validation = await validatePhoneNumber(phoneNumberId, accessToken, graphVersion);
-      if (!validation.ok) {
-        return jsonResponse({ ok: false, reason: 'meta_rejected', error: validation.error || 'Invalid access token' }, 400);
+      // Ordem (S01, _shared/meta-cadastro-manual.ts): a Meta confere a chave
+      // ANTES de a função dizer se o número já existe aqui. Quem não provou
+      // acesso ao número recebe a frase de número recusado.
+      const conferencia = await conferirCadastroManual({
+        validarNaMeta: async () => {
+          const v = await validatePhoneNumber(phoneNumberId, accessToken, graphVersion);
+          return { ok: v.ok, detalhe: v.error, phoneNumberDisplay: v.phoneNumberDisplay, verifiedName: v.verifiedName };
+        },
+        // Pelas duas colunas, como no caminho do Facebook. Não diz de quem é.
+        jaExiste: async () => {
+          const { data: existing } = await supabaseAdmin
+            .from('whatsapp_instances')
+            .select('id')
+            .or(`instance_key.eq.${phoneNumberId},connection_config->>phoneNumberId.eq.${phoneNumberId}`)
+            .limit(1);
+          return !!existing && existing.length > 0;
+        },
+        inscreverApp: async () => {
+          const s = await subscribeWaba(wabaId, accessToken, graphVersion);
+          return { ok: s.ok, detalhe: s.error };
+        },
+        log: (motivo, detalhe) => logger.warn(`create_manual: ${motivo}`, { detalhe: detalhe ?? null, userId: callerUser!.id }),
+      });
+      if (!conferencia.ok) {
+        return jsonResponse({ ok: false, reason: conferencia.reason, error: conferencia.error }, conferencia.status);
       }
-      const subscribe = await subscribeWaba(wabaId, accessToken, graphVersion);
-      if (!subscribe.ok) {
-        return jsonResponse({ ok: false, reason: 'meta_rejected', error: subscribe.error || 'Failed to subscribe WABA' }, 400);
-      }
+      const validation = conferencia.validacao;
 
       const { data: inserted, error: insertError } = await supabaseAdmin
         .from('whatsapp_instances')

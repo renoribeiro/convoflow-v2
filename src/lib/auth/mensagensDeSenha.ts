@@ -8,7 +8,13 @@
  * fixa daqui. Até 2026-10-19 as duas telas mostravam o texto cru.
  */
 
-/** Mínimo de caracteres da senha. Mesma regra do Supabase Auth por padrão. */
+import { ehRecusaDaVerificacao, VERIFICACAO_RECUSADA } from './verificacaoHumana';
+
+/**
+ * Mínimo de caracteres da senha. O Supabase Auth exige o mesmo desde
+ * 2026-12-30 (S09): quem tem senha mais curta continua entrando e só encontra
+ * a regra ao trocar.
+ */
 export const MIN_SENHA = 8;
 
 export interface ErroDoAuth {
@@ -43,6 +49,10 @@ export const SENHA_MUITAS_TENTATIVAS =
 
 export const SENHA_SESSAO_TERMINOU = 'Sua sessão terminou. Entre de novo e tente outra vez.';
 
+/** Quem tem celular cadastrado só troca a senha depois de confirmar o código (S02). */
+export const SENHA_PEDE_CODIGO =
+  'Para trocar a senha, confirme antes o código do aplicativo do seu celular.';
+
 /**
  * Traduz o erro do `updateUser({ password })` (e da conferência da senha
  * atual) numa frase fixa em português. Nunca devolve o texto do Supabase.
@@ -54,6 +64,9 @@ export function mensagemDoErroDeSenha(err: ErroDoAuth | null | undefined): strin
   const code = err?.code ?? '';
   const texto = err?.message ?? '';
 
+  if (ehRecusaDaVerificacao(err)) {
+    return VERIFICACAO_RECUSADA;
+  }
   if (err?.reasons?.includes('pwned') || /pwned|known to be weak/i.test(texto)) {
     return SENHA_VAZADA;
   }
@@ -74,6 +87,9 @@ export function mensagemDoErroDeSenha(err: ErroDoAuth | null | undefined): strin
   }
   if (code === 'over_request_rate_limit' || err?.status === 429 || /rate limit/i.test(texto)) {
     return SENHA_MUITAS_TENTATIVAS;
+  }
+  if (code === 'insufficient_aal' || /aal2/i.test(texto)) {
+    return SENHA_PEDE_CODIGO;
   }
   if (
     code === 'session_not_found' ||

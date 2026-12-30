@@ -453,7 +453,7 @@ Deno.serve(async (req) => {
     // Conta sem acesso não manda relatório. O relato de problema, logo acima,
     // continua livre. `caller` só recebe depois da trava: com ele preenchido, o
     // catch externo registraria uma execução de relatório que nunca aconteceu.
-    const acesso = await decidirAcessoDoChamador(admin, chamador);
+    const acesso = await decidirAcessoDoChamador(admin, chamador, req.headers.get('Authorization'));
     if (!acesso.ok) throw new SecureError(acesso.error, acesso.code, acesso.status);
     caller = chamador;
 

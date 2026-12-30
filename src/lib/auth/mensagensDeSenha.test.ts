@@ -35,3 +35,14 @@ describe('mensagemDoErroDeSenha', () => {
     expect(SENHA_VAZADA).not.toMatch(/[-–—]/);
   });
 });
+
+describe('mensagemDoErroDeSenha: checkup item 3', () => {
+  it('recusa do "não sou um robô" (S04)', async () => {
+    const { VERIFICACAO_RECUSADA } = await import('./verificacaoHumana');
+    expect(mensagemDoErroDeSenha({ code: 'captcha_failed', message: 'captcha protection: request disallowed' })).toBe(VERIFICACAO_RECUSADA);
+  });
+  it('troca de senha sem o código do celular (S02)', async () => {
+    const { SENHA_PEDE_CODIGO } = await import('./mensagensDeSenha');
+    expect(mensagemDoErroDeSenha({ code: 'insufficient_aal', message: 'AAL2 session is required to update email or password when MFA is enabled.' })).toBe(SENHA_PEDE_CODIGO);
+  });
+});

@@ -10,11 +10,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
-const { mockSignIn, mockUpdateUser, mockSignOut, mockLogWarn } = vi.hoisted(() => ({
+const { mockSignIn, mockUpdateUser, mockSignOut, mockLogWarn, mockChallenge, mockSuspender } = vi.hoisted(() => ({
   mockSignIn: vi.fn(),
   mockUpdateUser: vi.fn(),
   mockSignOut: vi.fn(),
   mockLogWarn: vi.fn(),
+  mockChallenge: vi.fn(),
+  mockSuspender: vi.fn(),
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({
@@ -23,12 +25,22 @@ vi.mock('@/integrations/supabase/client', () => ({
       signInWithPassword: mockSignIn,
       updateUser: mockUpdateUser,
       signOut: mockSignOut,
+      mfa: { challengeAndVerify: mockChallenge },
     },
   },
 }));
 
 let usuario: { id: string; email?: string } | null = { id: 'u1', email: 'pessoa@exemplo.com.br' };
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: usuario }) }));
+let celulares: Array<{ id: string }> = [];
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: usuario,
+    segundoPasso: { pendente: false, celulares },
+    suspenderSegundoPasso: mockSuspender,
+  }),
+}));
+// O cartão do código do celular tem o teste dele (SegundoPassoSettings.test.tsx).
+vi.mock('@/components/settings/SegundoPassoSettings', () => ({ SegundoPassoSettings: () => null }));
 vi.mock('@/lib/logger', () => ({
   logger: { warn: mockLogWarn, error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
@@ -50,6 +62,8 @@ function semTextoCru(...frases: string[]) {
 beforeEach(() => {
   vi.clearAllMocks();
   usuario = { id: 'u1', email: 'pessoa@exemplo.com.br' };
+  celulares = [];
+  mockChallenge.mockResolvedValue({ error: null });
   mockSignIn.mockResolvedValue({ data: {}, error: null });
   mockUpdateUser.mockResolvedValue({ data: {}, error: null });
   mockSignOut.mockResolvedValue({ error: null });
@@ -207,5 +221,63 @@ describe('Configurações › Segurança', () => {
     preencher('senhaatual12', 'novasenha123');
     await waitFor(() => expect(screen.getByText(/Não foi possível salvar a senha agora/)).toBeInTheDocument());
     expect(mockSignIn).not.toHaveBeenCalled();
+  });
+});
+
+describe('Configurações › Segurança com celular cadastrado (S02)', () => {
+  const preencherComCodigo = (codigo: string) => {
+    fireEvent.change(screen.getByLabelText('Senha atual'), { target: { value: 'senhaatual12' } });
+    fireEvent.change(screen.getByLabelText('Nova senha'), { target: { value: 'novasenha123' } });
+    fireEvent.change(screen.getByLabelText('Repita a nova senha'), { target: { value: 'novasenha123' } });
+    fireEvent.change(screen.getByLabelText('Código do aplicativo do celular'), { target: { value: codigo } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
+  };
+
+  beforeEach(() => {
+    celulares = [{ id: 'aaaaaaaa-0000-4000-8000-00000000f001' }];
+  });
+
+  it('pede o código antes de chamar o servidor', async () => {
+    render(<SecuritySettings />);
+    preencherComCodigo('');
+    expect(await screen.findByText('Digite o código de 6 dígitos do aplicativo do celular.')).toBeInTheDocument();
+    expect(mockSignIn).not.toHaveBeenCalled();
+  });
+
+  it('confere senha, depois o código, troca a senha e sai dos outros, com a tela do código suspensa', async () => {
+    render(<SecuritySettings />);
+    preencherComCodigo('123456');
+    expect(await screen.findByText(SENHA_TROCADA)).toBeInTheDocument();
+    expect(mockSuspender).toHaveBeenNthCalledWith(1, true);
+    expect(mockChallenge).toHaveBeenCalledWith({ factorId: 'aaaaaaaa-0000-4000-8000-00000000f001', code: '123456' });
+    const ordem = [mockSignIn, mockChallenge, mockUpdateUser, mockSignOut].map((m) => m.mock.invocationCallOrder[0] ?? 0);
+    expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
+    expect(mockSuspender).toHaveBeenLastCalledWith(false);
+  });
+
+  it('código errado: não troca, e a próxima tentativa não pede a senha de novo ao servidor', async () => {
+    mockChallenge.mockResolvedValueOnce({ error: { code: 'mfa_verification_failed', message: 'Invalid TOTP code entered' } });
+    render(<SecuritySettings />);
+    preencherComCodigo('111111');
+    expect(await screen.findByText(/Código errado ou vencido/)).toBeInTheDocument();
+    expect(mockUpdateUser).not.toHaveBeenCalled();
+    semTextoCru('Invalid TOTP');
+
+    fireEvent.change(screen.getByLabelText('Código do aplicativo do celular'), { target: { value: '222222' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
+    expect(await screen.findByText(SENHA_TROCADA)).toBeInTheDocument();
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('senha atual errada: a tela do código volta a valer na hora', async () => {
+    mockSignIn.mockResolvedValue({
+      data: {},
+      error: Object.assign(new Error('Invalid login credentials'), { code: 'invalid_credentials', status: 400 }),
+    });
+    render(<SecuritySettings />);
+    preencherComCodigo('123456');
+    expect(await screen.findByText('A senha atual não confere.')).toBeInTheDocument();
+    expect(mockSuspender).toHaveBeenLastCalledWith(false);
+    expect(mockChallenge).not.toHaveBeenCalled();
   });
 });

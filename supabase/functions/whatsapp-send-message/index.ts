@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Conta sem acesso não envia, por nenhum provedor.
-  const acesso = await decidirAcessoDoChamador(supabaseAdmin, callerProfile);
+  const acesso = await decidirAcessoDoChamador(supabaseAdmin, callerProfile, req.headers.get('Authorization'));
   if (!acesso.ok) return jsonResponse(corpoDaRecusa(acesso), acesso.status);
 
   // Parse body

@@ -18,6 +18,8 @@ import {
 import { clienteDaConta, naoExiste } from "../_shared/stripe-cliente.ts";
 import { MSG_PRIMEIRO_EM_ABERTO } from "../_shared/boleto.ts";
 import { conferirAntesDeAssinarDeNovo, portaDoStripe } from "../_shared/assinatura-viva.ts";
+import { buildCorsHeaders } from "../_shared/validation.ts";
+import { enderecoDeRetorno } from "../_shared/endereco-de-retorno.ts";
 
 // =============================================================================
 // create-checkout-session
@@ -33,7 +35,8 @@ import { conferirAntesDeAssinarDeNovo, portaDoStripe } from "../_shared/assinatu
 //                                vagas extras de atendente (dadas pelo superadmin
 //                                antes de assinar) leva o item junto, ao preço
 //                                dela (tenants.atendente_extra_price_id).
-//   - APP_URL (opcional)       → fallback de origem para os redirects
+//   - APP_URL: não é mais lida (S20). O retorno do checkout é sempre o nosso
+//     endereço: _shared/endereco-de-retorno.ts
 //
 // O corpo da requisição aceita { extraSlots?: number } para já contratar lojas
 // extras junto da conta. O preço é sempre fixado no servidor (env).
@@ -58,12 +61,9 @@ import { conferirAntesDeAssinarDeNovo, portaDoStripe } from "../_shared/assinatu
 // documento vai SÓ no metadata do cliente (ver _shared/billing-details.ts).
 // =============================================================================
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
+// CORS pela origem de quem chama (S20, checkup 2026-12). Era "*".
 serve(async (req) => {
+  const corsHeaders = buildCorsHeaders(req.headers.get("origin"));
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -254,9 +254,10 @@ serve(async (req) => {
       );
     }
 
-    // ---- Monta URLs de retorno a partir da origem da requisição ----
-    const origin =
-      req.headers.get("origin") || Deno.env.get("APP_URL") || "";
+    // ---- URLs de retorno: só o nosso endereço (S20) ----
+    // Antes valia a origem de quem chamou: outro site, com a sessão da pessoa,
+    // faria o Stripe devolvê-la para ele. Origem fora da lista = o site no www.
+    const origin = enderecoDeRetorno(req.headers.get("origin"));
     const successUrl = `${origin}/dashboard/settings?checkout=success`;
     const cancelUrl = `${origin}/dashboard/settings?checkout=cancel`;
 

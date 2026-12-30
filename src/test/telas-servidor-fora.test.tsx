@@ -33,6 +33,8 @@ vi.mock('@/contexts/TenantContext', () => {
 });
 
 vi.mock('@/contexts/AuthContext', () => ({
+  // Item 7 (30/12): os pedidos que exigem login esperam a sessão.
+  useTemSessao: () => true,
   useAuth: () => ({ user: { id: 'u1', email: 'pessoa@example.com' }, loading: false, session: {} }),
 }));
 

@@ -21,15 +21,15 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 import Stripe from "npm:stripe@14.14.0";
 import { cronSecretLoader, decideBackendCaller, secretKeys } from "../_shared/backend-caller.ts";
 import { handleStripeAdmin, type AdminCaller } from "../_shared/stripe-admin-core.ts";
+import { buildCorsHeaders } from "../_shared/validation.ts";
+import { superadminSemSegundoPasso } from "../_shared/segundo-passo.ts";
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+// CORS pela origem de quem chama (S20, checkup 2026-12). Era "*".
 
 const getEnv = (name: string) => Deno.env.get(name);
 
 serve(async (req) => {
+  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -70,7 +70,10 @@ serve(async (req) => {
             .single();
           // userId vai para o histórico do preço do atendente extra. Perfil
           // suspenso não passa, mesmo com a sessão ainda válida (lote 6e).
-          caller = profile?.role === 'superadmin' && profile?.status === 'active'
+          // Código do celular (desligado até SUPERADMIN_EXIGE_AAL2=true):
+          // Superadmin sem ele é tratado como qualquer outro cargo.
+          caller = profile?.role === 'superadmin' && profile?.status === 'active' &&
+              !superadminSemSegundoPasso(profile.role, req.headers.get('Authorization'))
             ? { kind: 'superadmin', userId: user.id }
             : { kind: 'other' };
         }

@@ -99,6 +99,8 @@ export function normalizarLote(corpo: unknown): RegistroLimpo[] {
     if (!r || typeof r !== 'object') continue;
     const o = r as Record<string, unknown>;
     if (o.nivel !== 'error' && o.nivel !== 'warn') continue;
+    // CSP só entra pelo caminho dele (/api/csp), com a cota dele.
+    if (o.acao === ACAO_CSP) continue;
     const categoria = CATEGORIAS.includes(o.categoria as Categoria) ? (o.categoria as Categoria) : 'system';
     const mensagem = limparTextoLivre(o.mensagem, 300);
     if (!mensagem) continue;
@@ -121,4 +123,110 @@ export async function hashDaOrigem(ip: string | null, dia: string, sal: string):
   if (!ip || !sal) return null;
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${dia}:${ip}:${sal}`));
   return Array.from(new Uint8Array(bytes)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// -----------------------------------------------------------------------------
+// Relatórios da política de scripts (CSP em modo relatório; S05, checkup
+// 2026-12). O navegador manda para /api/csp (vercel.json leva a esta função
+// com ?csp=1), sem login. Dos dois formatos (report-uri: {"csp-report": {...}};
+// Reporting API: [{type: "csp-violation", body: {...}}]) sai só:
+//   - a diretiva (script-src, connect-src...);
+//   - a ORIGEM do que seria bloqueado (https://host), ou a palavra do caso
+//     (inline, eval, data, blob); nunca o caminho nem a busca do endereço;
+//   - o caminho limpo da página (caminhoLimpo).
+// Trecho do script, arquivo, linha, referrer e a política inteira não saem.
+// Bloqueio vindo de extensão do navegador é descartado. Repetido no mesmo
+// pedido entra uma vez. Limites próprios no banco (20270103000001).
+// -----------------------------------------------------------------------------
+
+export const ACAO_CSP = 'csp';
+
+const PALAVRAS_DO_CSP = new Set(['inline', 'eval', 'data', 'blob', 'self', 'wasm-eval', 'trusted-types-policy', 'trusted-types-sink']);
+const EXTENSAO = /^(chrome|moz|safari-web|safari|ms-browser)-extension:|^(chrome|about|resource|webkit-masked-url):/i;
+
+/** Origem do que seria bloqueado, ou a palavra do caso; null = descartar. */
+export function origemBloqueada(valor: unknown): string | null {
+  if (typeof valor !== 'string') return 'desconhecido';
+  const v = valor.trim();
+  if (!v) return 'inline';
+  if (EXTENSAO.test(v)) return null;
+  const palavra = v.toLowerCase().replace(/:$/, '');
+  if (PALAVRAS_DO_CSP.has(palavra)) return palavra;
+  try {
+    const u = new URL(v);
+    if (u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'wss:' || u.protocol === 'ws:') {
+      return `${u.protocol}//${u.host}`.slice(0, 120);
+    }
+    return u.protocol.replace(/:$/, '').slice(0, 30) || 'desconhecido';
+  } catch {
+    return 'desconhecido';
+  }
+}
+
+function diretivaLimpa(v: unknown): string {
+  if (typeof v !== 'string') return 'desconhecida';
+  const d = v.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
+  return /^[a-z-]{3,40}$/.test(d) ? d : 'desconhecida';
+}
+
+/** Corpo de relatório de CSP (um dos dois formatos) → registros limpos. */
+export function normalizarRelatorioCsp(corpo: unknown): RegistroLimpo[] {
+  const brutos: Array<Record<string, unknown>> = [];
+  if (Array.isArray(corpo)) {
+    for (const r of corpo) {
+      if (r && typeof r === 'object' && (r as { type?: unknown }).type === 'csp-violation') {
+        const b = (r as { body?: unknown }).body;
+        if (b && typeof b === 'object') {
+          const o = b as Record<string, unknown>;
+          brutos.push({
+            diretiva: o.effectiveDirective ?? o.violatedDirective,
+            bloqueado: o.blockedURL ?? o.blockedURI,
+            pagina: o.documentURL ?? (r as { url?: unknown }).url,
+            disposicao: o.disposition,
+          });
+        }
+      }
+    }
+  } else if (corpo && typeof corpo === 'object' && (corpo as Record<string, unknown>)['csp-report']) {
+    const o = (corpo as Record<string, unknown>)['csp-report'] as Record<string, unknown>;
+    if (o && typeof o === 'object') {
+      brutos.push({
+        diretiva: o['effective-directive'] ?? o['violated-directive'],
+        bloqueado: o['blocked-uri'],
+        pagina: o['document-uri'],
+        disposicao: o.disposition,
+      });
+    }
+  }
+
+  const saida: RegistroLimpo[] = [];
+  const vistos = new Set<string>();
+  for (const b of brutos) {
+    if (saida.length >= MAXIMO_DE_REGISTROS) break;
+    if (b.disposicao === 'enforce') continue; // a política é só relatório
+    const origem = origemBloqueada(b.bloqueado);
+    if (origem === null) continue;
+    const diretiva = diretivaLimpa(b.diretiva);
+    const caminho = caminhoLimpo(typeof b.pagina === 'string' ? b.pagina : '/');
+    const chave = `${diretiva}|${origem}|${caminho}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    saida.push({
+      nivel: 'warn',
+      categoria: 'security',
+      mensagem: `CSP: ${diretiva} bloquearia ${origem}`.slice(0, 300),
+      erro_nome: 'csp',
+      erro_mensagem: null,
+      componente: diretiva,
+      acao: ACAO_CSP,
+      caminho,
+    });
+  }
+  return saida;
+}
+
+/** O corpo veio com o tipo de um relatório de CSP? */
+export function ehTipoDeRelatorioCsp(contentType: string | null): boolean {
+  const t = (contentType ?? '').toLowerCase();
+  return t.includes('application/csp-report') || t.includes('application/reports+json') || t.includes('application/json');
 }

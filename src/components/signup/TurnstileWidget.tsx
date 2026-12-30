@@ -2,7 +2,8 @@
  * Widget do Cloudflare Turnstile (a verificação "não sou um robô").
  *
  * O token que ele entrega vale uma vez só e por 5 minutos; quem confere é o
- * servidor (edge function public-signup), com a ação 'cadastro'. Depois de
+ * servidor: a edge function public-signup (ação 'cadastro') ou, desde
+ * 2026-12-30, o próprio Supabase Auth nas entradas (useVerificacaoHumana). Depois de
  * qualquer resposta do servidor o token está gasto — por isso o `reset()`.
  *
  * O script vem de challenges.cloudflare.com, carregado uma vez e só nesta tela.
@@ -67,16 +68,20 @@ interface Props {
   onToken(token: string | null): void;
   /** Chamado se o script nem carregar (bloqueador, rede). */
   onLoadError?(): void;
+  /** Chamado quando o desafio falha depois de carregado (a Cloudflare recusou). */
+  onError?(): void;
 }
 
 export const TurnstileWidget = forwardRef<TurnstileHandle, Props>(
-  ({ siteKey, action, onToken, onLoadError }, ref) => {
+  ({ siteKey, action, onToken, onLoadError, onError }, ref) => {
     const alvo = useRef<HTMLDivElement>(null);
     const widgetId = useRef<string | null>(null);
     // As funções mudam a cada render; o widget guarda a primeira. O ref deixa
     // o widget sempre chamar a versão atual.
     const aoToken = useRef(onToken);
     aoToken.current = onToken;
+    const aoErro = useRef(onError);
+    aoErro.current = onError;
 
     useImperativeHandle(ref, () => ({
       reset() {
@@ -96,7 +101,10 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, Props>(
             language: 'pt-br',
             callback: (t) => aoToken.current(t),
             'expired-callback': () => aoToken.current(null),
-            'error-callback': () => aoToken.current(null),
+            'error-callback': () => {
+              aoToken.current(null);
+              aoErro.current?.();
+            },
           });
         })
         .catch(() => {

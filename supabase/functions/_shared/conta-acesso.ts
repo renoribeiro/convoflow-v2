@@ -26,6 +26,7 @@
 // =============================================================================
 
 import { normalizeRole } from './capabilities.ts';
+import { MSG_SEGUNDO_PASSO, SEGUNDO_PASSO_CODE, superadminSemSegundoPasso } from './segundo-passo.ts';
 
 /** Código na resposta. A tela e os testes reconhecem a recusa por ele. */
 export const CONTA_SEM_ACESSO_CODE = 'conta_sem_acesso';
@@ -77,8 +78,15 @@ export async function contaLiberada(admin: ClienteComRpc, tenantId: string): Pro
 export async function decidirAcessoDoChamador(
   admin: ClienteComRpc,
   chamador: ChamadorDaConta | null | undefined,
+  /** O cabeçalho Authorization do pedido: o Superadmin só passa com o código do celular, quando isso estiver ligado (_shared/segundo-passo.ts). */
+  autorizacao?: string | null,
 ): Promise<DecisaoDeAcesso> {
-  if (normalizeRole(chamador?.role) === 'superadmin') return { ok: true };
+  if (normalizeRole(chamador?.role) === 'superadmin') {
+    if (superadminSemSegundoPasso('superadmin', autorizacao)) {
+      return { ok: false, status: 403, code: SEGUNDO_PASSO_CODE, error: MSG_SEGUNDO_PASSO };
+    }
+    return { ok: true };
+  }
   if (!chamador?.tenant_id) return { ok: true };
   try {
     if (await contaLiberada(admin, chamador.tenant_id)) return { ok: true };

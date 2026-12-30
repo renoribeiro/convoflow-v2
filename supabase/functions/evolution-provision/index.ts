@@ -135,7 +135,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Conta sem acesso não liga número.
-  const acesso = await decidirAcessoDoChamador(supabaseAdmin, callerProfile);
+  const acesso = await decidirAcessoDoChamador(supabaseAdmin, callerProfile, req.headers.get('Authorization'));
   if (!acesso.ok) return jsonResponse(corpoDaRecusa(acesso), acesso.status);
 
   // Teste grátis: números e, destes, os por QR Code. ANTES de falar com a

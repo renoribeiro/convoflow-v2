@@ -10,7 +10,12 @@
  * Desde 2026-10-19 os outros erros também ganham frase fixa em português
  * ("Invalid login credentials" ia cru para o toast). O texto do Supabase fica
  * só no console (AuthContext.login já registra o erro).
+ *
+ * Desde 2026-12-30 (S04) a recusa da verificação "não sou um robô" também tem
+ * frase própria (src/lib/auth/verificacaoHumana.ts).
  */
+import { ehRecusaDaVerificacao, VERIFICACAO_RECUSADA } from './verificacaoHumana';
+
 export interface LoginErrorToast {
   title: string;
   description: string;
@@ -38,6 +43,9 @@ export const LOGIN_ERRO_GENERICO = 'Não foi possível entrar agora. Tente de no
 
 const descricaoDoErro = (error: { message?: string; code?: string; status?: number }): string => {
   const texto = error.message ?? '';
+  if (ehRecusaDaVerificacao(error)) {
+    return VERIFICACAO_RECUSADA;
+  }
   if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(texto)) {
     return LOGIN_CREDENCIAIS_ERRADAS;
   }

@@ -8,7 +8,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ login: vi.fn(), session: null }),
+  useAuth: () => ({ login: vi.fn(), session: null, segundoPasso: { pendente: false, celulares: [] } }),
 }));
 vi.mock('@/components/maintenance/MaintenanceLoginNotice', () => ({ MaintenanceLoginNotice: () => null }));
 

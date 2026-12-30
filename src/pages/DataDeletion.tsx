@@ -11,6 +11,13 @@ import { VoltarParaOndeEstava } from '@/components/shared/VoltarParaOndeEstava';
  * Versão de 29/12/2026 (checkup 2026-12, item 4): seção 4 com a cópia do servidor
  * Evolution e o cadastro no Stripe; seção 5 igual à seção 7 da Política de
  * 29/12/2026. Esta página não tem versões: ela muda junto com a Política.
+ *
+ * 30/12/2026 (checkup 2026-12, item 3, ponto 8): os cinco pontos em que a página
+ * dizia outra coisa do que o roteiro faz (docs/RUNBOOK_exclusao_de_dados.md,
+ * "Onde o roteiro e a página não batem"): quem apaga a conversa do cliente
+ * final, a lápide da pessoa da equipe, a cópia da Evolution de um cliente
+ * final, as cópias de segurança do banco e o que fica da ficha de quem
+ * contratou. A Política e os Termos não mudaram.
  */
 export default function DataDeletion() {
   return (
@@ -34,7 +41,7 @@ export default function DataDeletion() {
             <CardHeader>
               <CardTitle as="h1" className="text-3xl text-center">Instruções para Exclusão de Dados</CardTitle>
               <p className="text-center text-muted-foreground">
-                Última atualização: 29 de dezembro de 2026
+                Última atualização: 30 de dezembro de 2026
               </p>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none break-words">
@@ -58,10 +65,12 @@ export default function DataDeletion() {
                   </p>
                   <p className="text-muted-foreground leading-relaxed mt-3">
                     <strong>Você só conversou com uma loja pelo WhatsApp ou pelo Instagram e não tem login no
-                    ConvoFlow?</strong> Quem guarda a sua conversa é essa loja, e é a ela que você pede a exclusão.
-                    Se preferir, escreva para <strong>contato@convoflow.com.br</strong> com o nome da loja e o
-                    número de telefone ou o perfil do Instagram que você usou: nós encaminhamos o pedido a ela e
-                    acompanhamos até a resposta.
+                    ConvoFlow?</strong> Quem decide sobre a sua conversa é essa loja, e é a ela que você pede a
+                    exclusão. A loja não consegue apagar sozinha uma conversa que já tem mensagens: ela nos repassa
+                    o pedido e a exclusão é feita pela nossa equipe. Se preferir, escreva direto para{' '}
+                    <strong>contato@convoflow.com.br</strong> com o nome da loja e o número de telefone ou o perfil
+                    do Instagram que você usou: nós encaminhamos o pedido a ela, acompanhamos até a resposta e,
+                    com a concordância dela, fazemos a exclusão.
                   </p>
                 </section>
 
@@ -77,13 +86,18 @@ export default function DataDeletion() {
                 <section>
                   <h2 className="text-xl font-semibold mb-4">4. O que é excluído</h2>
                   <p className="text-muted-foreground leading-relaxed">
-                    Dados cadastrais da conta, dados de acesso e o histórico de conversas e contatos vinculados
-                    à conta solicitante.
+                    Dados cadastrais da conta, o login (email e senha) e o histórico de conversas e contatos
+                    vinculados à conta solicitante. Quando quem pede é uma pessoa da equipe de uma loja, no lugar
+                    dela fica um registro sem nenhum dado pessoal ("Pessoa removida"), para que as conversas que
+                    ela atendeu continuem legíveis para a loja; o registro de acesso dela fica pelo prazo do item 5.
                   </p>
                   <p className="text-muted-foreground leading-relaxed mt-3">
-                    Também pedimos a exclusão da cópia das mensagens guardada no servidor de conexão por QR Code
-                    do ConvoFlow (Evolution), quando houver número conectado nele, e do cadastro de cliente
-                    criado no Stripe, quando ele não for necessário para os registros do item 5.
+                    A cópia das mensagens guardada no servidor de conexão por QR Code do ConvoFlow (Evolution)
+                    fica enquanto o número existir nesse servidor, como explica a seção 6 da Política de
+                    Privacidade. Quando a conta inteira é excluída, apagamos o número desse servidor e tudo o que
+                    está guardado com ele. No pedido de um cliente final, a conversa dele nessa cópia sai quando a
+                    loja desconectar e excluir o número. Também pedimos a exclusão do cadastro de cliente criado
+                    no Stripe, quando ele não for necessário para os registros do item 5.
                   </p>
                 </section>
 
@@ -96,10 +110,16 @@ export default function DataDeletion() {
                     registros ficam restritos a essa finalidade e são eliminados ao fim do prazo legal.
                   </p>
                   <p className="text-muted-foreground leading-relaxed mt-3">
-                    Também ficam os dados do contrato com o cliente (quem contratou, o que e quando) por 5 (cinco)
-                    anos depois do fim do contrato, e o código que guardamos do CPF ou CNPJ para a regra de um
-                    teste grátis por documento, guardado no lugar do número, como diz a Política de
-                    Privacidade.
+                    Também ficam os dados do contrato com o cliente por 5 (cinco) anos depois do fim do contrato
+                    (nome, email e telefone de quem contratou, o que foi contratado, quando e o registro do aceite
+                    dos Termos de Uso), e o código que guardamos do CPF ou CNPJ para a regra de um teste grátis
+                    por documento, guardado no lugar do número, como diz a Política de Privacidade.
+                  </p>
+                  <p className="text-muted-foreground leading-relaxed mt-3">
+                    O que foi excluído ainda fica, por até 8 (oito) dias, nas cópias de segurança automáticas do
+                    banco de dados, que servem só para recuperar o sistema em caso de falha e se apagam sozinhas
+                    ao fim desse prazo. Se precisarmos recuperar o sistema a partir de uma delas, excluímos de
+                    novo o que já tinha sido excluído.
                   </p>
                 </section>
 

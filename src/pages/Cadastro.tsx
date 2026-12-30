@@ -219,6 +219,7 @@ export default function Cadastro({ habilitado = PUBLIC_SIGNUP_ENABLED }: Cadastr
                   action="cadastro"
                   onToken={setToken}
                   onLoadError={() => setTurnstileFalhou(true)}
+                  onError={() => setTurnstileFalhou(true)}
                 />
                 {turnstileFalhou ? (
                   <p className="text-xs text-destructive text-center">

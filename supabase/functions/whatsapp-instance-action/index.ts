@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   if (!ACOES_DE_LEITURA.includes(String(body.action))) {
-    const acesso = await decidirAcessoDoChamador(admin, caller);
+    const acesso = await decidirAcessoDoChamador(admin, caller, req.headers.get('Authorization'));
     if (!acesso.ok) return jsonResponse(corpoDaRecusa(acesso), acesso.status);
   }
 

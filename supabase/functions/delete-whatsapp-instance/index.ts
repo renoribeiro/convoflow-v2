@@ -100,7 +100,7 @@ Deno.serve(async (req: Request) => {
     .select('tenant_id, role')
     .eq('user_id', user.id)
     .maybeSingle();
-  const acesso = await decidirAcessoDoChamador(admin, chamador);
+  const acesso = await decidirAcessoDoChamador(admin, chamador, req.headers.get('Authorization'));
   if (!acesso.ok) return jsonResponse(corpoDaRecusa(acesso), acesso.status);
 
   // ------------------------------------------------ o cofre, antes da RPC
