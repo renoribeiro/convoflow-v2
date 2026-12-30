@@ -1017,7 +1017,7 @@ export default function WhatsAppNumbers() {
         </TabsContent>
         
         <TabsContent value="monitoring" className="space-y-6">
-          <WebhookDashboard />
+          <WebhookDashboard numeros={sections.whatsapp} />
         </TabsContent>
         
         {/* A aba "Configurações Técnicas" saiu em 2026-10-25 (achado 104 do

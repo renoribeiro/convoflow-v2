@@ -123,6 +123,18 @@ describe.each(['evolution', 'waha'] as const)('%s pelo servidor', (provider) => 
     expect(r).toMatchObject({ status: 'failed', error: 'Este número não tem a chave salva no ConvoFlow.', reason: 'no_credentials' });
   });
 
+  it('recusa em inglês do servidor chega traduzida (C45)', async () => {
+    for (const [ingles, frase] of [
+      ['Instance not found', 'Este número não foi encontrado. Atualize a tela e tente de novo.'],
+      ['Forbidden', 'Você não tem acesso a este número para enviar mensagens.'],
+    ]) {
+      const context = new Response(JSON.stringify({ ok: false, error: ingles }), { status: 403 });
+      invoke.mockResolvedValueOnce({ data: null, error: Object.assign(new Error('Edge Function returned a non-2xx status code'), { context }) });
+      const r = await adapter().sendText(FONE, 'oi');
+      expect(r).toMatchObject({ status: 'failed', error: frase });
+    }
+  });
+
   it('desconectado: não chama o servidor e diz o que fazer', async () => {
     const a = adapter(provider === 'evolution' ? 'close' : 'disconnected');
     expect(a.isReadyToSend()).toBe(false);

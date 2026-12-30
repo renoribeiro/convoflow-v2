@@ -119,7 +119,7 @@ export const useToggleSlaMute = () => {
     onSuccess: ({ muted }) => {
       toast.success(
         muted
-          ? 'Conversa marcada como não respondida.'
+          ? 'Conversa não é mais sinalizada.'
           : 'Conversa voltou a ser sinalizada.',
       );
     },

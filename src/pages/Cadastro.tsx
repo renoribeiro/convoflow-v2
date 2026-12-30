@@ -5,8 +5,8 @@
  * convite de GERENTE por e-mail; a senha é definida em /definir-senha, pelo
  * link do e-mail. O cartão vem depois, na tela de bloqueio, com o teste grátis.
  *
- * Desligado por padrão (src/lib/signup/release.ts): com a chave em `false` a
- * rota nem carrega esta página (App.tsx) e, se carregar, ela redireciona.
+ * Ligado desde 10/11/2026 (chave em src/lib/signup/chave.ts): com a chave em
+ * `false` a rota nem carrega esta página (App.tsx) e, se carregar, ela redireciona.
  *
  * Toda resposta aceita mostra o MESMO "confira seu e-mail" — ver
  * src/lib/signup/submitPublicSignup.ts.

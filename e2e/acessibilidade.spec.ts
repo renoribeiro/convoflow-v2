@@ -334,7 +334,7 @@ test.describe('Nomes lidos pelo leitor de tela em português (T38)', () => {
 });
 
 test.describe('Um título principal (h1) por tela (T30)', () => {
-  const PUBLICAS = ['/auth', '/cadastro', '/definir-senha', '/terms-of-service', '/privacy-policy'];
+  const PUBLICAS = ['/auth', '/cadastro', '/definir-senha', '/terms-of-service', '/privacy-policy', '/exclusao-de-dados'];
   for (const caminho of PUBLICAS) {
     test(`sem sessão: ${caminho}`, async ({ context }) => {
       await installSupabaseMock(context, 'gerente', { sessao: false });

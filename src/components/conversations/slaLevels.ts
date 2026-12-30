@@ -42,7 +42,8 @@ export const WHATSAPP_SERVICE_WINDOW_HOURS = 24;
  *
  * `critica: 20` não é número redondo por acaso: é a janela de 24h do WhatsApp
  * menos 4h de margem. Quem vê o vermelho ainda tem quatro horas para responder
- * de graça; passando das 24h a conversa só reabre com template pago.
+ * com texto livre; passando das 24h a conversa só reabre com template, que a
+ * Meta cobra por mensagem, pelas regras e pelos preços dela.
  */
 export const DEFAULT_SLA_THRESHOLDS: SlaThresholds = {
   atencao: 1,

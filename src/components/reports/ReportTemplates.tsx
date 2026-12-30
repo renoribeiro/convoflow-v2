@@ -15,6 +15,7 @@ import { NewReportModal } from './NewReportModal';
 import { ViewTemplateModal } from './ViewTemplateModal';
 import { DeleteConfirmationModal } from './DeleteConfirmationModal';
 import { fraseDoErro } from '@/lib/errors/mensagemDoErro';
+import { nomeDoTipoDoModelo } from '@/lib/reports/tiposDeRelatorio';
 
 // Mapeamento de ícones por tipo de relatório
 const getIconByType = (type: string | null) => {
@@ -249,7 +250,7 @@ export const ReportTemplates = ({ onCriar }: ReportTemplatesProps = {}) => {
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Tipo:</span>
-                      <span className="font-medium capitalize">{template.type}</span>
+                      <span className="font-medium">{nomeDoTipoDoModelo(template.config)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Criado em:</span>

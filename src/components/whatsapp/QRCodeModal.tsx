@@ -228,7 +228,9 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
             Conectar WhatsApp
           </DialogTitle>
           <DialogDescription>
-            Conecte o número <strong>{instanceName}</strong> escaneando o QR Code ou usando o código de pareamento
+            {/* "código de pareamento" só quando o servidor mandou um (checkup C38.4). */}
+            Conecte o número <strong>{instanceName}</strong> escaneando o QR Code
+            {pairingCode ? ' ou usando o código de pareamento' : ''}
           </DialogDescription>
           {serverName && (
             <NomeNoServidor nome={serverName} variante="cartao" className="text-sm text-muted-foreground" />

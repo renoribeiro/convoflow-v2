@@ -17,6 +17,8 @@ import {
   Clock
 } from 'lucide-react';
 
+import { nomeDoTipoDoModelo } from '@/lib/reports/tiposDeRelatorio';
+
 interface ViewTemplateModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -62,8 +64,9 @@ const translateCategory = (category: string | null | undefined) => {
   return translations[chave] || category || 'Geral';
 };
 
-// Tipo gravado em inglês ("chart", "table"); a tela mostra o nome.
-const NOME_DO_TIPO: Record<string, string> = {
+
+// Tipo de uma seção antiga, gravado em inglês ("chart", "table"); a tela mostra o nome.
+const NOME_DA_SECAO: Record<string, string> = {
   chart: 'Gráfico',
   table: 'Tabela',
   metric: 'Número',
@@ -72,7 +75,7 @@ const NOME_DO_TIPO: Record<string, string> = {
   user: 'Pessoas',
   text: 'Texto',
 };
-const nomeDoTipo = (tipo: string | null | undefined) => (tipo && NOME_DO_TIPO[tipo]) || 'Relatório';
+const nomeDaSecao = (tipo: string | null | undefined) => (tipo && NOME_DA_SECAO[tipo]) || 'Relatório';
 
 export function ViewTemplateModal({ isOpen, onClose, template }: ViewTemplateModalProps) {
   if (!template) return null;
@@ -108,7 +111,7 @@ export function ViewTemplateModal({ isOpen, onClose, template }: ViewTemplateMod
                   <label className="text-sm font-medium text-muted-foreground">Tipo</label>
                   <div className="mt-1 flex items-center gap-2">
                     <IconComponent className="h-4 w-4" />
-                    <span>{nomeDoTipo(template.type)}</span>
+                    <span>{nomeDoTipoDoModelo(template.config)}</span>
                   </div>
                 </div>
               </div>
@@ -184,7 +187,7 @@ export function ViewTemplateModal({ isOpen, onClose, template }: ViewTemplateMod
                     <div key={index} className="p-3 bg-muted rounded-lg">
                       <div className="flex items-center justify-between mb-2">
                         <h4 className="font-medium text-foreground">{section.title || `Seção ${index + 1}`}</h4>
-                        <Badge variant="outline">{nomeDoTipo(section.type)}</Badge>
+                        <Badge variant="outline">{nomeDaSecao(section.type)}</Badge>
                       </div>
                       {section.description && (
                         <p className="text-sm text-muted-foreground">{section.description}</p>

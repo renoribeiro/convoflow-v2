@@ -5,6 +5,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { clearActiveTenant } from '@/lib/activeTenant';
+import { apagarCopiasDoServidor } from '@/lib/pwa/copiasDoServidor';
+import { apagarSessaoDesteNavegador, ENDERECO_DEPOIS_DE_SAIR_SEM_REDE } from '@/lib/auth/sairDesteNavegador';
+import { abrirPaginaDoZero } from '@/lib/pagina/recarregar';
 import { loginErrorToast } from '@/lib/auth/loginErrorToast';
 import { createLoginTracker } from '@/lib/auth/loginTracking';
 import { logger } from '@/lib/logger';
@@ -69,6 +72,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // no dashboard do novo usuário porque queries com queryKey customizado
         // não incluem tenant_id automaticamente.
         if (previousUserId.current !== newUserId) {
+          // Saiu, a sessão venceu ou outra pessoa entrou: o que o navegador
+          // guardou é da pessoa anterior (computador compartilhado). Abrir de
+          // novo com a mesma sessão (nada → a mesma pessoa) não apaga.
+          if (previousUserId.current) {
+            void apagarCopiasDoServidor();
+            clearActiveTenant();
+          }
           queryClient.clear();
           previousUserId.current = newUserId;
         }
@@ -89,6 +99,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     // Check for existing session
     supabase.auth.getSession().then(({ data: { session } }) => {
+      // Site aberto sem sessão: nada guardado serve a ninguém (copiasDoServidor.ts).
+      if (!session) void apagarCopiasDoServidor();
       previousUserId.current = session?.user?.id ?? null;
       setSession(session);
       setUser(session?.user ?? null);
@@ -103,6 +115,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const login = async (email: string, password: string) => {
     setIsLoading(true);
     try {
+      // Antes de entrar: nenhuma cópia de quem usou este navegador antes.
+      await apagarCopiasDoServidor();
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -133,29 +147,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     setIsLoading(true);
+    let falha: unknown = null;
     try {
       const { error } = await supabase.auth.signOut();
-
-      if (error) {
-        toast({
-          title: "Não foi possível sair",
-          description: "Confira a internet e tente de novo.",
-          variant: "destructive",
-        });
-        throw error;
-      }
-
-      // A Conta ativa (impersonação do superadmin / Loja do gerente) fica no
-      // localStorage e não pode sobreviver para o próximo usuário do navegador.
-      clearActiveTenant();
-
-      toast({ title: "Você saiu do ConvoFlow" });
+      falha = error;
     } catch (error) {
-      console.error('Logout error:', error);
-      throw error;
-    } finally {
-      setIsLoading(false);
+      falha = error;
     }
+
+    // A Conta ativa (impersonação do superadmin / Loja do gerente) fica no
+    // localStorage e não pode sobreviver para o próximo usuário do navegador.
+    clearActiveTenant();
+
+    if (falha) {
+      // Sem internet (ou servidor fora): sai ao menos deste navegador
+      // (decisão do dono, 29/12/2026). Ver src/lib/auth/sairDesteNavegador.ts.
+      logger.warn('[AuthContext] Sair falhou no servidor; saindo deste navegador', {
+        message: falha instanceof Error ? falha.message : String(falha),
+      });
+      apagarSessaoDesteNavegador();
+      queryClient.clear();
+      await apagarCopiasDoServidor();
+      abrirPaginaDoZero(ENDERECO_DEPOIS_DE_SAIR_SEM_REDE);
+      return;
+    }
+
+    toast({ title: "Você saiu do ConvoFlow" });
+    setIsLoading(false);
   };
 
   return (

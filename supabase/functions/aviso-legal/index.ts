@@ -14,7 +14,7 @@ import { createLogger } from '../_shared/logger.ts';
 import { guardBackendCaller } from '../_shared/backend-gate.ts';
 import { corsHeaders } from '../_shared/validation.ts';
 import { sendViaResend } from '../_shared/report-core.ts';
-import { CAIXA_DO_TESTE, rodarAvisoLegal, type AvisoLegal } from '../_shared/aviso-legal.ts';
+import { CAIXA_DO_TESTE, remetenteDoAviso, rodarAvisoLegal, type AvisoLegal } from '../_shared/aviso-legal.ts';
 
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -32,6 +32,12 @@ Deno.serve(async (req) => {
   const from = Deno.env.get('REPORT_FROM_EMAIL');
   if (!supabaseUrl || !serviceKey || !apiKey || !from) {
     logger.error('aviso-legal: ambiente incompleto');
+    return json({ error: 'Server misconfigured' }, 500);
+  }
+  // O nome "ConvoFlow" com o mesmo endereço do secret (que diz "ConvoFlow Relatórios").
+  const remetente = remetenteDoAviso(from);
+  if (!remetente) {
+    logger.error('aviso-legal: remetente em formato desconhecido');
     return json({ error: 'Server misconfigured' }, 500);
   }
 
@@ -73,7 +79,7 @@ Deno.serve(async (req) => {
         exigir(error, 'marcar Conta');
       },
       async enviar(email) {
-        await sendViaResend({ apiKey, from, ...email });
+        await sendViaResend({ apiKey, from: remetente, ...email });
       },
       registrar: (contaId, situacao) => logger.info('aviso-legal: Conta', { contaId, situacao }),
       esperar: (ms) => new Promise((r) => setTimeout(r, ms)),

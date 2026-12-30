@@ -1,12 +1,11 @@
 // =============================================================================
 // Chave do cadastro pelo site (teste grátis, entrega 2)
 // =============================================================================
-// O cadastro público está PRONTO e DESLIGADO. Ele só abre depois das entregas
-// 3 (botão de cancelar) e 4 (página de vendas + Termos que falam do teste):
-// sem elas, quem se cadastra aceitaria Termos que dizem que não há teste e não
-// teria como cancelar pelo produto.
+// O cadastro público está LIGADO desde 10/11/2026. A chave única do site é
+// PUBLIC_SIGNUP_ENABLED, em src/lib/signup/chave.ts; este arquivo só a repassa
+// e guarda os caminhos.
 //
-// DESLIGADO (false), que é o estado de hoje:
+// DESLIGADO (false):
 //   - os botões "Começar Agora" da página de vendas levam para o login
 //     (/auth), como sempre levaram, e a página não fala em teste grátis;
 //   - /cadastro e /register redirecionam para o login;
@@ -15,7 +14,7 @@
 // LIGADO, os mesmos botões dizem "Começar teste grátis" e levam a /cadastro, e
 // o preço, o topo, a chamada final e a FAQ explicam o teste (entrega 4).
 //
-// PARA LIGAR (docs/RUNBOOK_ligar_teste_gratis.md), primeiro o servidor:
+// PARA LIGAR de novo (docs/RUNBOOK_ligar_teste_gratis.md), primeiro o servidor:
 //   1. no Supabase, o secret PUBLIC_SIGNUP_ENABLED = true (a função
 //      public-signup responde 503 a tudo sem ele, e o create-checkout-session
 //      só dá o teste grátis com ele);

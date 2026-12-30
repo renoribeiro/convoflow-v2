@@ -71,7 +71,7 @@ export function PaginaLegal({ titulo, sufixoDaData, caminho, versoes, textos, ho
               </p>
               <SituacaoDaVersao caminho={caminho} versoes={versoes} versao={versao} dia={dia} />
             </CardHeader>
-            <CardContent className="prose prose-slate dark:prose-invert max-w-none">
+            <CardContent className="prose prose-slate dark:prose-invert max-w-none break-words">
               <div className="space-y-8">
                 {/* Os links entre Termos e Política mantêm a versão escolhida (LinkEntreTextos). */}
                 <VersaoEscolhida.Provider value={escolhida}>

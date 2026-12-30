@@ -13,17 +13,17 @@ const COPY: Record<BlockedStatus, { title: string; message: string; hint: string
   pending: {
     title: 'Cadastro incompleto',
     message: 'Complete seu cadastro para acessar o sistema.',
-    hint: 'Abra o convite que enviamos por email e defina sua senha. Se o link expirou, peça um novo ao administrador da sua Conta.',
+    hint: 'Abra o convite que enviamos por email e defina sua senha. Se o link expirou, peça um novo a quem convidou você: o Gestor da sua Loja ou o Gerente da Conta.',
   },
   suspended: {
     title: 'Conta suspensa',
-    message: 'Sua conta foi suspensa. Entre em contato com o administrador.',
+    message: 'Sua conta foi suspensa. Fale com o Gestor da sua Loja ou com o Gerente da Conta.',
     hint: 'O acesso pode ser devolvido a qualquer momento por quem administra a sua Conta.',
   },
   deleted: {
     title: 'Conta excluída',
     message: 'Esta conta foi excluída.',
-    hint: 'Se isso foi um engano, fale com o administrador da sua Conta.',
+    hint: 'Se isso foi um engano, fale com o Gestor da sua Loja ou com o Gerente da Conta.',
   },
 };
 

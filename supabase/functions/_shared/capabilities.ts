@@ -15,7 +15,7 @@
 //   public.has_capability(text)  → nega no banco (RLS)
 //
 // A divergência entre os dois primeiros é detectada pelo teste
-// `src/test/capabilities-parity.test.ts`. O terceiro é conferido pela query de
+// `src/lib/capabilities.test.ts`. O terceiro é conferido pela query de
 // verificação no fim de `docs/aplicar_access_control.sql`.
 //
 // SEM IMPORTS DE PROPÓSITO: assim este módulo roda no Deno (edge functions) e
@@ -27,6 +27,7 @@ export type UserRole = 'superadmin' | 'gerente' | 'gestor' | 'atendente';
 export type Capability =
   | 'conversations.handle'
   | 'contacts.manage'
+  | 'contacts.delete'
   | 'automations.operate'
   | 'campaigns.view_convos'
   | 'campaigns.budget'
@@ -77,6 +78,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
   superadmin: {
     'conversations.handle': true,
     'contacts.manage': true,
+    'contacts.delete': true,
     'automations.operate': true,
     'campaigns.view_convos': true,
     'campaigns.budget': true,
@@ -92,6 +94,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
   gerente: {
     'conversations.handle': true,
     'contacts.manage': true,
+    'contacts.delete': true,
     'automations.operate': true,
     'campaigns.view_convos': true,
     'campaigns.budget': true,
@@ -107,6 +110,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
   gestor: {
     'conversations.handle': true,
     'contacts.manage': true,
+    'contacts.delete': true,
     'automations.operate': true,
     'campaigns.view_convos': true,
     'campaigns.budget': true,
@@ -122,6 +126,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
   atendente: {
     'conversations.handle': true,
     'contacts.manage': true,
+    'contacts.delete': false,
     'automations.operate': true,
     'campaigns.view_convos': true,
     'campaigns.budget': false,
@@ -140,6 +145,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
 export const CAPABILITY_DENIAL_MESSAGES: Record<Capability, string> = {
   'conversations.handle': 'Você não tem permissão para atender conversas.',
   'contacts.manage': 'Você não tem permissão para gerenciar contatos.',
+  'contacts.delete': 'Apenas Gestor ou Gerente pode excluir contatos.',
   'automations.operate': 'Você não tem permissão para operar automações.',
   'campaigns.view_convos': 'Você não tem permissão para ver conversas de campanha.',
   'campaigns.budget': 'Apenas Gestor ou Gerente pode ver ou alterar o orçamento de campanhas.',

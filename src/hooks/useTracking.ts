@@ -179,7 +179,7 @@ export function useCreateTrafficSource() {
   
   return useMutation({
     mutationFn: async (data: Omit<TrafficSource, 'id' | 'tenant_id' | 'created_at' | 'updated_at'>) => {
-      if (!tenant?.id) throw new Error('Tenant não encontrado');
+      if (!tenant?.id) throw new Error('Escolha uma Loja no seletor do topo.');
       
       const { data: result, error } = await supabase
         .from('traffic_sources')
@@ -293,7 +293,7 @@ export function useCreateLeadTracking() {
   
   return useMutation({
     mutationFn: async (data: Omit<LeadTracking, 'id' | 'tenant_id' | 'created_at'>) => {
-      if (!tenant?.id) throw new Error('Tenant não encontrado');
+      if (!tenant?.id) throw new Error('Escolha uma Loja no seletor do topo.');
       
       const { data: result, error } = await supabase
         .from('lead_tracking')
@@ -321,7 +321,7 @@ export function useCreateTrackingEvent() {
   
   return useMutation({
     mutationFn: async (data: Omit<TrackingEvent, 'id' | 'tenant_id' | 'timestamp'>) => {
-      if (!tenant?.id) throw new Error('Tenant não encontrado');
+      if (!tenant?.id) throw new Error('Escolha uma Loja no seletor do topo.');
       
       const { data: result, error } = await supabase
         .from('tracking_events')

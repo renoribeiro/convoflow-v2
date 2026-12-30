@@ -140,31 +140,6 @@ export function useContacts() {
     }
   };
 
-  const deleteContact = async (id: string) => {
-    try {
-      const { error } = await supabase
-        .from('contacts')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
-
-      toast({
-        title: 'Contato removido',
-        description: 'O contato foi removido com sucesso.'
-      });
-
-      await fetchContacts();
-    } catch (error: any) {
-      toast({
-        title: 'Não foi possível excluir o contato',
-        description: motivoDoErro(error),
-        variant: 'destructive'
-      });
-      throw error;
-    }
-  };
-
   useEffect(() => {
     fetchContacts();
   }, []);
@@ -177,6 +152,5 @@ export function useContacts() {
     fetchContacts,
     createContact,
     updateContact,
-    deleteContact
   };
 }

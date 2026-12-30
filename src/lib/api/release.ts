@@ -1,18 +1,18 @@
 // =============================================================================
 // Chave do complemento "API e integrações" (A1, A2 e B1)
 // =============================================================================
-// Tudo está PRONTO e DESLIGADO. Só liga quando o dono disser "pode ligar a
-// API": junto com os Termos e a Política novos (docs/MINUTA_api_e_integracoes.md),
-// a página de vendas e a FAQ.
+// No site, LIGADO (API_ADDON_RELEASED = true, abaixo). Quem decide se alguém
+// contrata e usa é o servidor, pelo secret API_ADDON_ENABLED (ver abaixo).
 //
-// DESLIGADO (false), que é o estado de hoje:
+// DESLIGADO (false):
 //   - o cartão "API e integrações" não aparece em Configurações › Assinatura;
 //   - a aba "Chaves de API" só aparece para o Gerente de uma Conta em que o
 //     superadmin já ligou a API (Conta de teste, acesso manual);
 //   - /api (a documentação) redireciona para a página inicial;
 //   - a ajuda da aba não aparece na página de Ajuda.
 //
-// PARA LIGAR, as duas chaves juntas (docs/RUNBOOK_api_publica.md):
+// PARA LIGAR, as duas chaves juntas (docs/RUNBOOK_api_publica.md); para
+// desligar, as mesmas duas ao contrário:
 //   1. aqui, API_ADDON_RELEASED = true;
 //   2. no Supabase, o secret API_ADDON_ENABLED = true das funções
 //      update-api-addon, api-v1 e api-mcp (sem ele elas respondem 503 a quem

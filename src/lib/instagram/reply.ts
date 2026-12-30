@@ -64,7 +64,7 @@ export const INSTAGRAM_COMPOSER_TEXT = {
   noConnection:
     'Não dá para responder por aqui: a conexão do Instagram desta conversa não está disponível. Nada é enviado por outra conexão.',
   connectionExpired:
-    'A conexão com o Instagram expirou e precisa ser refeita. Peça ao administrador para reconectar a conta do Instagram.',
+    'A conexão com o Instagram expirou e precisa ser refeita. Peça ao Gestor da Loja ou ao Gerente para reconectar a conta do Instagram em Números de WhatsApp.',
   tooLong: (bytes: number) =>
     `Mensagem longa demais para o Instagram: ${bytes} de ${INSTAGRAM_TEXT_MAX_BYTES} bytes. Acentos e emojis ocupam mais de um.`,
   placeholder: 'Responder no Instagram...',

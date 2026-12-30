@@ -9,14 +9,21 @@
  *
  * O lado do banco está em docs/teste_aviso_legal.sql.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AVISOS_DOS_TERMOS, avisoDoDia, avisoPelaChave, dataBR, fraseDaFaixa } from './avisoDosTermos';
+import { dataPorExtenso } from './versions';
 import {
   CAIXA_DO_TESTE,
+  NOME_DO_REMETENTE,
   RESPONDER_PARA,
   TETO_POR_DISPARO,
   diaDeBrasilia,
+  impressaoDoEmail,
   montarEmailDoAviso,
+  remetenteDoAviso,
   rodarAvisoLegal,
   type AvisoLegal,
   type DepsDoAviso,
@@ -88,6 +95,7 @@ describe('o email', () => {
       ...a.emailDetalhes,
       ...(a.emailEmTopicos?.explicam ?? []).flatMap((t) => [t.rotulo, t.texto]),
       ...(a.emailEmTopicos?.datas ?? []).map((d) => d.texto),
+      a.emailEmTopicos?.depoisDosLinks ?? '',
     ];
     for (const t of textos) expect(t).not.toMatch(/[-–—]/);
   });
@@ -125,9 +133,32 @@ describe('o aviso de 29/12/2026 (terceira versão)', () => {
         'Termos de Uso: https://www.convoflow.com.br/terms-of-service?versao=2026-12-29',
         'Política de Privacidade: https://www.convoflow.com.br/privacy-policy?versao=2026-12-29',
         '',
+        'No topo da página deve aparecer a data de 29 de dezembro de 2026. Se aparecer outra data, atualize a página.',
+        '',
         'Se tiver dúvidas, é só responder este email.',
       ].join('\n'),
     );
+  });
+
+  it('a frase depois dos links cita a data que o topo das duas páginas mostra', () => {
+    const frase = terceiro.emailEmTopicos!.depoisDosLinks!;
+    expect(frase).toBe(
+      'No topo da página deve aparecer a data de 29 de dezembro de 2026. Se aparecer outra data, atualize a página.',
+    );
+    // PaginaLegal.tsx: "Última atualização: {dataPorExtenso(versao)}".
+    expect(frase).toContain(`a data de ${dataPorExtenso(terceiro.versaoDosTermos)}.`);
+    expect(frase).toContain(`a data de ${dataPorExtenso(terceiro.versaoDaPolitica)}.`);
+    // No HTML, logo depois do link da Política e antes do fecho.
+    const semTags = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    const iPolitica = semTags.indexOf('Política de Privacidade', semTags.indexOf('Leia os textos completos:'));
+    const iFrase = semTags.indexOf(frase);
+    expect(iPolitica).toBeGreaterThan(0);
+    expect(iFrase).toBeGreaterThan(iPolitica);
+    expect(semTags.indexOf('Se tiver dúvidas, é só responder este email.')).toBeGreaterThan(iFrase);
+  });
+
+  it('o aviso de 10/12, que já saiu, não ganha a frase', () => {
+    expect(montarEmailDoAviso(AVISO).text).not.toContain('No topo da página');
   });
 
   it('as datas da lista são as do registro: a do aviso de 10/12 e a deste', () => {
@@ -185,6 +216,60 @@ describe('o aviso de 29/12/2026 (terceira versão)', () => {
   it('os links levam à terceira versão', () => {
     expect(html).toContain('href="https://www.convoflow.com.br/terms-of-service?versao=2026-12-29"');
     expect(html).toContain('href="https://www.convoflow.com.br/privacy-policy?versao=2026-12-29"');
+  });
+});
+
+describe('o remetente (desde 29/12/2026)', () => {
+  it('só o nome muda para "ConvoFlow"; o endereço é o mesmo do secret', () => {
+    expect(NOME_DO_REMETENTE).toBe('ConvoFlow');
+    expect(remetenteDoAviso('ConvoFlow Relatórios <relatorios@exemplo.com.br>')).toBe('ConvoFlow <relatorios@exemplo.com.br>');
+    expect(remetenteDoAviso('"ConvoFlow Relatórios" <relatorios@exemplo.com.br>')).toBe('ConvoFlow <relatorios@exemplo.com.br>');
+    expect(remetenteDoAviso('relatorios@exemplo.com.br')).toBe('ConvoFlow <relatorios@exemplo.com.br>');
+    expect(remetenteDoAviso('  relatorios@exemplo.com.br  ')).toBe('ConvoFlow <relatorios@exemplo.com.br>');
+  });
+
+  it('formato desconhecido: null, e a função não envia', () => {
+    for (const ruim of ['', 'ConvoFlow', 'ConvoFlow <>', 'a b@exemplo.com.br', 'Nome <relatorios@exemplo.com.br> sobra']) {
+      expect(remetenteDoAviso(ruim)).toBeNull();
+    }
+  });
+
+  it('a edge function manda com o remetente novo, e só ela (o secret não muda)', () => {
+    const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+    const funcao = fs.readFileSync(path.join(raiz, 'supabase/functions/aviso-legal/index.ts'), 'utf8');
+    expect(funcao).toContain('const remetente = remetenteDoAviso(from);');
+    expect(funcao).toContain('sendViaResend({ apiKey, from: remetente, ...email })');
+    expect(funcao).not.toMatch(/sendViaResend\(\{ apiKey, from, /);
+  });
+});
+
+describe('a chave do email de teste', () => {
+  const terceiro = avisoPelaChave('termos-2026-12-29')!;
+
+  it('muda quando o texto muda (E2 do runbook repete o teste com outra chave)', async () => {
+    const corpo = montarEmailDoAviso(terceiro);
+    const enviados: EmailDoAviso[] = [];
+    const deps = {
+      agora: new Date('2026-12-29T15:00:00-03:00'),
+      caixaDeTeste: ['dono@example.com'],
+      lerAviso: async () => ({
+        chave: terceiro.chave, data_do_aviso: terceiro.dataDoAviso, vale_desde: terceiro.valeDesde,
+        teste_enviado_em: null, liberado_em: null,
+      }),
+      marcarTeste: async () => {},
+      proximaConta: async () => null,
+      marcarConta: async () => {},
+      enviar: async (e: EmailDoAviso) => { enviados.push(e); },
+      registrar: () => {},
+      esperar: async () => {},
+    } satisfies DepsDoAviso;
+    const r = await rodarAvisoLegal(deps);
+    expect(r).toEqual({ etapa: 'teste_enviado', impressao: impressaoDoEmail(corpo) });
+    expect(enviados[0]!.idempotencyKey).toBe(`termos-2026-12-29/teste/${impressaoDoEmail(corpo)}`);
+    // A chave do primeiro teste (03h57 UTC de 29/12) não volta.
+    expect(enviados[0]!.idempotencyKey).not.toBe('termos-2026-12-29/teste');
+    expect(impressaoDoEmail({ ...corpo, text: `${corpo.text} ` })).not.toBe(impressaoDoEmail(corpo));
+    expect(impressaoDoEmail(corpo)).toMatch(/^[0-9a-f]{8}$/);
   });
 });
 
@@ -255,7 +340,7 @@ describe('o envio', () => {
 
   it('a primeira chamada manda só o teste, para a caixa do dono', async () => {
     const c = cenario();
-    expect(await rodarAvisoLegal(c.deps)).toEqual({ etapa: 'teste_enviado' });
+    expect(await rodarAvisoLegal(c.deps)).toMatchObject({ etapa: 'teste_enviado' });
     expect(c.emails.map((e) => e.to)).toEqual([['dono@example.com']]);
     expect(c.emails[0]).toMatchObject({ ...montarEmailDoAviso(AVISO), replyTo: RESPONDER_PARA });
     expect(c.envios.size).toBe(0);

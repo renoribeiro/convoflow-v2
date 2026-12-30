@@ -70,7 +70,7 @@ import { QuickRepliesSettings } from '@/components/settings/QuickRepliesSettings
 import { RotationSettings } from '@/components/settings/RotationSettings';
 import { ProfileSettings } from '@/components/settings/ProfileSettings';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
-import { WhatsAppStatus } from '@/components/dashboard/WhatsAppStatus';
+import { WhatsAppStatusCompact } from '@/components/dashboard/WhatsAppStatusCompact';
 import { FollowupsList } from '@/components/followups/FollowupsList';
 import { CampaignsList } from '@/components/campaigns/CampaignsList';
 import { TrafficSourceConfig } from '@/components/tracking/TrafficSourceConfig';
@@ -124,9 +124,9 @@ describe('telas com o servidor fora (lote E)', () => {
   });
 
   it('Números no Dashboard: erro, não "nenhum número conectado"', async () => {
-    montar(<WhatsAppStatus />);
-    await esperaErro('Não foi possível carregar os números de WhatsApp.');
-    expect(screen.queryByText('Nenhum número de WhatsApp conectado')).toBeNull();
+    montar(<WhatsAppStatusCompact />);
+    await esperaErro('Não foi possível carregar os números.');
+    expect(screen.queryByText('Nenhum número conectado')).toBeNull();
   });
 
   it('Follow ups: a lista diz que não carregou', async () => {

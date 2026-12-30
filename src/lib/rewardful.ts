@@ -21,8 +21,8 @@ export function initRewardful(): void {
   // Fila de comandos rewardful() (snippet oficial).
   (function (w: any, r: string) {
     w._rwq = r;
-    w[r] = w[r] || function () {
-      (w[r].q = w[r].q || []).push(arguments);
+    w[r] = w[r] || function (...args: unknown[]) {
+      (w[r].q = w[r].q || []).push(args);
     };
   })(window, 'rewardful');
 

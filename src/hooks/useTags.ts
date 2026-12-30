@@ -34,7 +34,7 @@ export const ETIQUETA_JA_EXCLUIDA = 'Esta etiqueta já tinha sido excluída por 
  *
  * A listagem filtra pela Conta/Loja ATIVA (`tenant.id`), e não confia só no
  * RLS: desde 20260909000001 um gerente lê as etiquetas da própria Conta E das
- * Lojas filhas, então sem o filtro o modal "Etiquetar lead" mostrava as duas
+ * Lojas filhas, então sem o filtro o modal "Etiquetar contato" mostrava as duas
  * listas juntas — "Cliente" duas vezes, uma delas invisível para a equipe da
  * Loja (medido em 2026-09-17). O queryKey leva o tenant para o cache não
  * vazar entre Lojas ao trocar no seletor.

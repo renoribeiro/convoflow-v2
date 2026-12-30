@@ -59,7 +59,7 @@ export const PricingSection = () => {
             <span className="text-brand-primary">transparente</span>
           </h2>
           <p className="text-lg sm:text-xl text-muted-foreground px-4 sm:px-0">
-            Sem pegadinhas: um plano, preço fixo. As conversas na API oficial são cobradas pela Meta, direto de você.
+            Sem pegadinhas: um plano, preço fixo. Nos números da API oficial, a Meta cobra as mensagens direto de você, pelas regras e pelos preços dela.
           </p>
         </motion.div>
 

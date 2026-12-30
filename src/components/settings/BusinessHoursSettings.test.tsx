@@ -133,7 +133,7 @@ describe('BusinessHoursSettings', () => {
   it('o Gerente sem Loja aberta recebe o aviso para escolher a Loja', () => {
     estado.semLoja = true;
     abrir();
-    expect(screen.getByText(/Escolha uma Loja no seletor de Conta/)).toBeInTheDocument();
+    expect(screen.getByText(/Escolha uma Loja no seletor do topo da tela/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /salvar horário/i })).not.toBeInTheDocument();
   });
 });

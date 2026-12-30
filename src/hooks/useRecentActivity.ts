@@ -174,13 +174,17 @@ export const useRecentActivity = (limit: number = 10): RecentActivityData => {
       activities.push({
         id: `contact-${contact.id}`,
         type: 'contact',
-        title: 'Novo contato adicionado',
-        // WhatsApp: "Nome (telefone)", como sempre. Instagram: "Nome (@usuario)",
-        // ou só o @ quando não há nome — nunca "(null)".
-        description:
+        title: 'Novo contato',
+        // WhatsApp: "Nome (telefone)", ou só o telefone sem nome. Instagram:
+        // "Nome (@usuario)", ou só o @. Nunca "null" (checkup C36.2). Contato
+        // novo entra nos contatos; o funil só quando alguém põe numa etapa.
+        description: `${
           contactChannel(contact) === 'instagram'
-            ? `${instagramNameWithHandle(contact)} foi adicionado ao funil`
-            : `${contact.name} (${contact.phone}) foi adicionado ao funil`,
+            ? instagramNameWithHandle(contact)
+            : contact.name?.trim()
+              ? `${contact.name.trim()} (${contact.phone ?? ''})`
+              : contact.phone ?? ''
+        } entrou nos contatos`,
         timestamp: contact.created_at,
         status: 'success',
         metadata: {
@@ -219,8 +223,11 @@ export const useRecentActivity = (limit: number = 10): RecentActivityData => {
       activities.push({
         id: `automation-${automation.id}`,
         type: 'automation',
-        title: automation.is_active ? 'Automação ativada' : 'Automação desativada',
-        description: `${automation.name} foi ${automation.is_active ? 'ativada' : 'desativada'}`,
+        // A leitura é da tabela chatbots e pega qualquer mudança dos últimos 7
+        // dias, não só ligar e desligar: "Automação ativada" para um chatbot
+        // apenas editado era falso (checkup C36.2).
+        title: 'Chatbot atualizado',
+        description: `${automation.name} (${automation.is_active ? 'ativo' : 'inativo'})`,
         timestamp: automation.updated_at,
         status: automation.is_active ? 'success' : 'warning',
         metadata: {

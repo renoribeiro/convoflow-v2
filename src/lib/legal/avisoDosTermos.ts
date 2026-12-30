@@ -58,6 +58,13 @@ export interface AvisoDosTermos {
     explicam: readonly { rotulo: string; texto: string }[];
     /** O último dia é o valeDesde deste aviso (avisoLegal.test.ts confere). */
     datas: readonly { dia: string; texto: string }[];
+    /**
+     * Um parágrafo logo depois dos dois links (desde 29/12/2026, pedido do
+     * dono): quem já abriu o site antes pode ver a versão antiga até a página
+     * recarregar. A data é a que o topo da página mostra ("Última atualização:"
+     * em PaginaLegal.tsx); avisoLegal.test.ts confere.
+     */
+    depoisDosLinks?: string;
   };
 }
 
@@ -138,6 +145,8 @@ export const AVISOS_DOS_TERMOS: readonly AvisoDosTermos[] = [
         { dia: '2027-01-09', texto: 'a versão anunciada em 10/12/2026, com o Agente de IA.' },
         { dia: '2027-01-28', texto: 'as versões novas deste aviso.' },
       ],
+      depoisDosLinks:
+        'No topo da página deve aparecer a data de 29 de dezembro de 2026. Se aparecer outra data, atualize a página.',
     },
   },
 ];

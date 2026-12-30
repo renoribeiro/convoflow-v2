@@ -44,9 +44,9 @@ const THRESHOLD_FIELDS: ReadonlyArray<{
   label: string;
   dotClass: string;
 }> = [
-  { key: 'atencao', label: 'Atenção (amarelo)', dotClass: SLA_LEVEL_META.atencao.dotClass },
-  { key: 'atrasada', label: 'Atrasada (laranja)', dotClass: SLA_LEVEL_META.atrasada.dotClass },
-  { key: 'critica', label: 'Crítica (vermelho)', dotClass: SLA_LEVEL_META.critica.dotClass },
+  { key: 'atencao', label: 'Atenção', dotClass: SLA_LEVEL_META.atencao.dotClass },
+  { key: 'atrasada', label: 'Atrasada', dotClass: SLA_LEVEL_META.atrasada.dotClass },
+  { key: 'critica', label: 'Crítica', dotClass: SLA_LEVEL_META.critica.dotClass },
 ];
 
 export const AttendanceSettings = () => {
@@ -155,7 +155,7 @@ export const AttendanceSettings = () => {
           <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3">
             <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
-              Esta configuração é por Loja. Escolha uma Loja no seletor de Conta, no topo da tela,
+              Esta configuração é por Loja. Escolha uma Loja no seletor do topo da tela
               para poder ajustá-la.
             </p>
           </div>

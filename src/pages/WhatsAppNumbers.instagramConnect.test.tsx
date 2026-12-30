@@ -56,7 +56,6 @@ vi.mock('@/services/whatsapp/instanceActions', () => ({
   isConnectedState: (s: string | null | undefined) => s === 'open' || s === 'connected',
 }));
 vi.mock('@/components/webhook/WebhookDashboard', () => ({ WebhookDashboard: () => null }));
-vi.mock('@/components/debug/EnvironmentDebug', () => ({ EnvironmentDebug: () => null }));
 vi.mock('@/components/shared/PageHeader', () => ({
   PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));

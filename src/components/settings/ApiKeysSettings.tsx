@@ -359,7 +359,7 @@ export function ApiKeysSettings({ liberado = API_ADDON_RELEASED }: { liberado?: 
                 id="api-chave-nome"
                 value={nome}
                 maxLength={NOME_MAX}
-                placeholder="Ex.: Planilha de leads"
+                placeholder="Ex.: Planilha de contatos"
                 onChange={(e) => setNome(e.target.value)}
               />
             </div>

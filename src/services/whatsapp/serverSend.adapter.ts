@@ -29,6 +29,15 @@ import {
 export const DESCONECTADO = 'Este número está desconectado. Peça ao Gestor da Loja para reconectar.';
 const FALHA_DE_REDE = 'Não foi possível falar com o servidor de envio. Confira a internet e tente de novo.';
 
+/**
+ * Duas recusas do whatsapp-send-message ainda vêm em inglês (checkup C45).
+ * Traduzidas aqui, sem publicar a função; as outras já vêm em pt-BR.
+ */
+const FRASE_DA_RECUSA: Record<string, string> = {
+  'Instance not found': 'Este número não foi encontrado. Atualize a tela e tente de novo.',
+  Forbidden: 'Você não tem acesso a este número para enviar mensagens.',
+};
+
 type Resposta = {
   ok?: boolean;
   messageId?: string;
@@ -64,7 +73,7 @@ export abstract class ServerSendAdapter implements IWhatsAppProvider {
         const body = await corpoDaEdgeFunction(error);
         return {
           ok: false,
-          error: typeof body?.error === 'string' ? body.error : FALHA_DE_REDE,
+          error: typeof body?.error === 'string' ? FRASE_DA_RECUSA[body.error] ?? body.error : FALHA_DE_REDE,
           reason: typeof body?.reason === 'string' ? body.reason : undefined,
         };
       }

@@ -15,7 +15,7 @@ const CONTA = 'aaaaaaaa-0000-4000-8000-000000000001';
 const LOJA = 'aaaaaaaa-0000-4000-8000-000000000002';
 const LOJA_2 = 'aaaaaaaa-0000-4000-8000-000000000005';
 
-const { state, setActiveTenant, createEvolution, createWaha, createMeta, mockToast } = vi.hoisted(() => ({
+const { state, setActiveTenant, createEvolution, createWaha, createMeta, mockToast, qrProps } = vi.hoisted(() => ({
   state: {
     tenant: null as null | { id: string; name: string; kind: string },
     stores: [] as { id: string; name: string; parent_tenant_id: string }[],
@@ -25,6 +25,7 @@ const { state, setActiveTenant, createEvolution, createWaha, createMeta, mockToa
   createWaha: vi.fn(async () => {}),
   createMeta: vi.fn(async () => {}),
   mockToast: vi.fn(),
+  qrProps: [] as Record<string, unknown>[],
 }));
 
 vi.mock('@/contexts/TenantContext', () => ({
@@ -42,7 +43,12 @@ vi.mock('@/hooks/useMetaEmbeddedSignup', () => ({
 }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mockToast }) }));
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }));
-vi.mock('./QRCodeModal', () => ({ QRCodeModal: () => null }));
+vi.mock('./QRCodeModal', () => ({
+  QRCodeModal: (p: Record<string, unknown>) => {
+    qrProps.push(p);
+    return null;
+  },
+}));
 
 import { CreateInstanceModal } from './CreateInstanceModal';
 import { consumirConectarNumero } from '@/lib/whatsapp/conectarPendente';
@@ -106,6 +112,18 @@ describe('Conta em foco: a janela pede a Loja', () => {
 describe('Loja em foco: diz onde fica e manda a Loja nos três caminhos', () => {
   beforeEach(() => {
     state.tenant = { id: LOJA, name: 'Loja Centro', kind: 'store' };
+  });
+
+  it('a janela do QR Code recebe os dois nomes: o do número e o do servidor (C37.1)', async () => {
+    qrProps.length = 0;
+    abrir();
+    escolherProvedor(/Conectar pelo QR Code/);
+    fireEvent.change(screen.getByLabelText(/Nome do número/), { target: { value: 'Vendas' } });
+    fireEvent.click(screen.getByRole('button', { name: /Avançado/ }));
+    fireEvent.change(campoNomeNoServidor(), { target: { value: 'vendas_centro' } });
+    fireEvent.click(screen.getByRole('button', { name: /Criar e abrir QR Code/ }));
+    await waitFor(() => expect(qrProps.length).toBeGreaterThan(0));
+    expect(qrProps.at(-1)).toMatchObject({ instanceName: 'Vendas', serverName: 'vendas_centro' });
   });
 
   it('diz a Loja do número', () => {

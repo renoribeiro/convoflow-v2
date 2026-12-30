@@ -136,6 +136,16 @@ describe('botões por cargo e situação', () => {
     expect(screen.getByText(/20\/10\/2026/)).toBeInTheDocument();
   });
 
+  it('a confirmação usa o nome do botão: "Desfazer o cancelamento?" e "Desfazer cancelamento" (C37.11)', async () => {
+    tenant = { ...CONTA_ATIVA, subscription_will_cancel: true, subscription_cancel_at: '2026-10-20T12:00:00Z' };
+    renderizar();
+    fireEvent.click(botao(/Desfazer cancelamento/)!);
+    expect(await screen.findByText('Desfazer o cancelamento?')).toBeInTheDocument();
+    // A janela é modal: o botão da aba fica escondido e só sobra o da confirmação.
+    expect(screen.getByRole('button', { name: 'Desfazer cancelamento' })).toBeInTheDocument();
+    expect(screen.queryByText(/Retomar/)).toBeNull();
+  });
+
   it('no teste com cancelamento agendado, Atualizar cartão some', () => {
     tenant = {
       ...CONTA_ATIVA,

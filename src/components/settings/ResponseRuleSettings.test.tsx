@@ -101,6 +101,8 @@ describe('ResponseRuleSettings', () => {
     expect(screen.getByText(/cliente escreve na sexta 17:50/)).toBeInTheDocument();
     expect(screen.getByText(/muda de responsável na segunda 09:50/)).toBeInTheDocument();
     expect(salvar()).toBeEnabled();
+    // No limite de transferências o sino avisa o Gestor e o Gerente (C37.10).
+    expect(screen.getByText(/o Gestor e o Gerente recebem um aviso no sino/)).toBeInTheDocument();
   });
 
   it('minutos abaixo de 5 bloqueiam o salvar com a mensagem certa', async () => {

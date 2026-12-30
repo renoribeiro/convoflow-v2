@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Páginas públicas do site (checkup 2026-12, T42). Só rota de App.tsx;
+     src/lib/seo/sitemap.test.ts confere. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://www.convoflow.com.br/</loc></url>
+  <url><loc>https://www.convoflow.com.br/cadastro</loc></url>
+  <url><loc>https://www.convoflow.com.br/api</loc></url>
+  <url><loc>https://www.convoflow.com.br/terms-of-service</loc></url>
+  <url><loc>https://www.convoflow.com.br/privacy-policy</loc></url>
+  <url><loc>https://www.convoflow.com.br/exclusao-de-dados</loc></url>
+</urlset>

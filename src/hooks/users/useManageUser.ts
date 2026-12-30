@@ -131,7 +131,7 @@ export function useSoftDeleteUser() {
     mutationFn: (targetProfileId: string) =>
       invokeManageUser({ targetProfileId, action: 'soft_delete' }),
     onSuccess: () => {
-      toast.success('Usuário excluído (descendentes suspensos).');
+      toast.success('Usuário excluído. Quem estava abaixo dele na equipe foi suspenso.');
       invalidateUserLists(qc);
     },
     onError: (err: Error) => toast.error(`Falha ao excluir: ${err.message}`),

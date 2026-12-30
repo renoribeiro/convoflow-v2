@@ -65,6 +65,7 @@ export const CreateInstanceModal = ({ open, onOpenChange, onSuccess }: CreateIns
   const [createdInstanceEvolution, setCreatedInstanceEvolution] = useState<{
     instanceId: string;
     instanceName: string;
+    serverName: string;
   } | null>(null);
 
   const { toast } = useToast();
@@ -173,7 +174,13 @@ export const CreateInstanceModal = ({ open, onOpenChange, onSuccess }: CreateIns
         // Sem credenciais aqui: o QRCodeModal pede o QR ao servidor, que usa a
         // chave da instância guardada no cofre pela edge function.
         if (created?.instance_id) {
-          setCreatedInstanceEvolution({ instanceId: created.instance_id, instanceName: parsed.data.name });
+          // O nome no servidor vai junto: a ajuda e o tutorial prometem os dois
+          // nomes na janela do QR Code (checkup C37.1).
+          setCreatedInstanceEvolution({
+            instanceId: created.instance_id,
+            instanceName: parsed.data.name,
+            serverName: parsed.data.instance_key.trim(),
+          });
           setShowQRModal(true);
         }
       } else if (parsed.data.provider === 'waha') {
@@ -323,6 +330,7 @@ export const CreateInstanceModal = ({ open, onOpenChange, onSuccess }: CreateIns
           }}
           instanceId={createdInstanceEvolution.instanceId}
           instanceName={createdInstanceEvolution.instanceName}
+          serverName={createdInstanceEvolution.serverName}
           onSuccess={onSuccess}
         />
       )}

@@ -168,7 +168,7 @@ export const ResponseRuleSettings = () => {
           <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3">
             <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
-              Esta configuração é por Loja. Escolha uma Loja no seletor de Conta, no topo da tela,
+              Esta configuração é por Loja. Escolha uma Loja no seletor do topo da tela
               para poder ajustá-la.
             </p>
           </div>
@@ -301,7 +301,7 @@ export const ResponseRuleSettings = () => {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Chegando ao limite, a conversa para de circular: o Gestor recebe um aviso no sino e
+                    Chegando ao limite, a conversa para de circular: o Gestor e o Gerente recebem um aviso no sino e
                     ela fica com quem está até alguém agir.
                   </p>
                 )}

@@ -105,7 +105,7 @@ export const FollowupSettings = () => {
           <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3">
             <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
-              Esta configuração é por Loja. Escolha uma Loja no seletor de Conta, no topo da tela,
+              Esta configuração é por Loja. Escolha uma Loja no seletor do topo da tela
               para poder ajustá-la.
             </p>
           </div>

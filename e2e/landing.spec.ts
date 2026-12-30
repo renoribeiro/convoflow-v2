@@ -130,10 +130,11 @@ test.describe('Landing — navegação', () => {
     await expect(page.getByText('Instruções para Exclusão de Dados', { exact: true }).first()).toBeVisible();
   });
 
-  test('CTA final: "Falar com Especialista" abre o e-mail de contato', async ({ page }) => {
+  test('CTA final: "Falar com a gente" abre o email de contato e mostra o endereço', async ({ page }) => {
     await page.goto('/');
-    const link = page.getByRole('link', { name: /Falar com Especialista/ });
+    const link = page.getByRole('link', { name: /Falar com a gente/ });
     await expect(link).toHaveAttribute('href', /^mailto:contato@convoflow\.com\.br/);
+    await expect(page.getByTestId('cta-email')).toHaveText('Ou escreva para contato@convoflow.com.br');
   });
 
   test('rodapé: "Entrar" leva para /login', async ({ page }) => {
@@ -184,8 +185,8 @@ test.describe('Landing — navegação', () => {
 test.describe('Landing — links externos', () => {
   test('todo link externo abre em nova aba e tem rel seguro', async ({ page }) => {
     await page.goto('/');
-    // Desde 2026-09-12 a landing não tem mais link externo (o "Falar com
-    // Especialista" virou mailto). O teste continua valendo para qualquer link
+    // Desde 2026-09-12 a landing não tem mais link externo (o botão de
+    // contato, hoje "Falar com a gente", virou mailto). O teste continua valendo para qualquer link
     // externo que volte a aparecer — hoje ele passa em vazio.
     const externos = page.locator('a[href^="http"]');
     const n = await externos.count();

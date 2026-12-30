@@ -341,7 +341,8 @@ export const DeleteInstanceModal = ({ open, onOpenChange, instance, onSuccess }:
                   {isInstagram ? (
                     <li>
                       Quer trocar a conta conectada, ou reconectar esta? Isso é <strong>reconectar</strong>, não
-                      excluir, e o histórico fica. Escreva para{' '}
+                      excluir, e o histórico fica. Feche esta janela e use "Reconectar", no cartão da conta. Se o
+                      botão não aparece, ou para trocar por outra conta, escreva para{' '}
                       <a className="underline" href={`mailto:${SUPORTE_EMAIL}`}>{SUPORTE_EMAIL}</a> antes de mexer.
                     </li>
                   ) : (
@@ -358,7 +359,8 @@ export const DeleteInstanceModal = ({ open, onOpenChange, instance, onSuccess }:
                       </>
                     ) : (
                       <>
-                        Use "Conectar" (QR Code) na linha da instância. Se quiser trocar de provedor, escreva
+                        Use "Conectar pelo QR Code", o ícone de QR Code na linha do número. Se quiser trocar de
+                        provedor, escreva
                         para <a className="underline" href={`mailto:${SUPORTE_EMAIL}`}>{SUPORTE_EMAIL}</a>{' '}
                         antes de mexer.
                       </>

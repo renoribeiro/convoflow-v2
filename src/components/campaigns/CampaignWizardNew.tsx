@@ -923,7 +923,7 @@ export const CampaignWizard = ({
           {!usaTemplate && state.media_url && (
             <img
               src={state.media_url}
-              alt="Preview"
+              alt="Prévia da imagem"
               className="mt-2 rounded-md max-h-40 object-contain"
             />
           )}
@@ -1176,7 +1176,7 @@ export const CampaignWizard = ({
                 <SelectValue placeholder="Etapa" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todos os estágios</SelectItem>
+                <SelectItem value="all">Todas as etapas</SelectItem>
                 {refFalhou && (
                   <SelectItem value="__erro__" disabled>Não foi possível carregar as etapas.</SelectItem>
                 )}

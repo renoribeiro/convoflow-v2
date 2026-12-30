@@ -211,7 +211,7 @@ function MediaContact({ name, phone }: { name?: string; phone?: string }) {
 }
 
 function MediaSticker({ url }: { url: string }) {
-  return <img src={url} alt="Sticker" className="w-32 h-32 object-contain" />;
+  return <img src={url} alt="Figurinha" className="w-32 h-32 object-contain" />;
 }
 
 /** Arquivo do chat cujo link ainda não chegou, ou não veio. */

@@ -32,12 +32,12 @@ export default function DataDeletion() {
 
           <Card className="border-border/50 shadow-lg">
             <CardHeader>
-              <CardTitle className="text-3xl text-center">Instruções para Exclusão de Dados</CardTitle>
+              <CardTitle as="h1" className="text-3xl text-center">Instruções para Exclusão de Dados</CardTitle>
               <p className="text-center text-muted-foreground">
                 Última atualização: 29 de dezembro de 2026
               </p>
             </CardHeader>
-            <CardContent className="prose prose-slate dark:prose-invert max-w-none">
+            <CardContent className="prose prose-slate dark:prose-invert max-w-none break-words">
               <div className="space-y-8">
                 <section className="bg-primary/5 p-6 rounded-lg border">
                   <h2 className="text-xl font-semibold mb-4">1. Quem somos</h2>

@@ -147,6 +147,9 @@ export const hasGroupScope = (role: AnyUserRole | null | undefined): boolean => 
 export type Capability =
   | 'conversations.handle'
   | 'contacts.manage'
+  // Excluir contato (checkup 2026-12, lote F): Gestor, Gerente e Superadmin.
+  // O banco recusa contato com mensagens para todos (23503).
+  | 'contacts.delete'
   | 'automations.operate'
   | 'campaigns.view_convos'
   | 'campaigns.budget'
@@ -162,6 +165,7 @@ export type Capability =
 export const ALL_CAPABILITIES: readonly Capability[] = [
   'conversations.handle',
   'contacts.manage',
+  'contacts.delete',
   'automations.operate',
   'campaigns.view_convos',
   'campaigns.budget',
@@ -192,12 +196,13 @@ export const ALL_CAPABILITIES: readonly Capability[] = [
  *
  * ESTE MAPA É ESPELHADO em `supabase/functions/_shared/capabilities.ts` e em
  * `public.has_capability(text)` (SQL). Mudou aqui, mude nos dois — o teste
- * `src/test/capabilities-parity.test.ts` quebra se esquecer do segundo.
+ * `src/lib/capabilities.test.ts` quebra se esquecer do segundo.
  */
 export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>> = {
   superadmin: {
     'conversations.handle': true,
     'contacts.manage': true,
+    'contacts.delete': true,
     'automations.operate': true,
     'campaigns.view_convos': true,
     'campaigns.budget': true,
@@ -213,6 +218,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
   gerente: {
     'conversations.handle': true,
     'contacts.manage': true,
+    'contacts.delete': true,
     'automations.operate': true,
     'campaigns.view_convos': true,
     'campaigns.budget': true,
@@ -228,6 +234,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
   gestor: {
     'conversations.handle': true,
     'contacts.manage': true,
+    'contacts.delete': true,
     'automations.operate': true,
     'campaigns.view_convos': true,
     'campaigns.budget': true,
@@ -244,6 +251,7 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
   atendente: {
     'conversations.handle': true,
     'contacts.manage': true,
+    'contacts.delete': false,
     'automations.operate': true,
     'campaigns.view_convos': true,
     'campaigns.budget': false,

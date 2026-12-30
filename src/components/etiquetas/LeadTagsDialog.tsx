@@ -77,7 +77,7 @@ export const LeadTagsDialog = ({
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
       queryClient.invalidateQueries({ queryKey: ['conversation'] });
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
-      toast.success('Etiquetas do lead atualizadas!');
+      toast.success('Etiquetas do contato atualizadas.');
       onOpenChange(false);
     } catch (error) {
       logger.error('Erro ao etiquetar lead', { error, contactId });
@@ -91,7 +91,7 @@ export const LeadTagsDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[420px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Etiquetar lead</DialogTitle>
+          <DialogTitle>Etiquetar contato</DialogTitle>
           <DialogDescription>
             Selecione as etiquetas que se aplicam a este contato.
           </DialogDescription>

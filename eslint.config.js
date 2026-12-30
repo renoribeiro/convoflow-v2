@@ -26,7 +26,9 @@ const ARQUIVOS_LIBERADOS = [
 ];
 
 export default tseslint.config(
-  { ignores: ["dist"] },
+  // ops-privado/ guarda cópias de funções antigas e checkup/ os relatórios:
+  // nenhum dos dois é código do projeto (checkup 2026-12, pacote final, D1c).
+  { ignores: ["dist", "ops-privado/**", "checkup/**"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

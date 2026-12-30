@@ -187,7 +187,7 @@ function SequenceBuilderModal({
               id="seq-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Reativação de leads frios"
+              placeholder="Ex.: Reativação de clientes parados"
             />
           </div>
           <div className="space-y-2">

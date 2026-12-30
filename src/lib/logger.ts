@@ -5,16 +5,45 @@
 
 import { env } from './env';
 import { caminhoLimpo } from './logging/caminhoLimpo';
+import { limparTextoLivre } from './logging/limparTexto';
 
 /**
- * Envio dos registros para fora do navegador: DESLIGADO (checkup 2026-12, S11
- * passo 1). O destino antigo (/api/logs) não existe. Quando houver destino (uma
- * função e uma tabela nossas, decisão de 25/12, passo 2), ligue aqui e ponha o
- * endereço em REMOTE_ENDPOINT. O registro já sai só com o caminho limpo da
- * página e sem ids da pessoa ou da Conta.
+ * Envio dos registros para fora do navegador (checkup 2026-12, S11 passo 2):
+ * error e warn vão para a função erros-do-site, que grava na tabela
+ * erros_do_site (migração 20270102000003). Só no site publicado: em testes e
+ * no `npm run dev` nada sai.
+ *
+ * O logger não sabe chamar a função: quem entrega o envio é o client.ts
+ * (`logger.definirEnvio`), porque o client importa o logger e o contrário
+ * seria um ciclo.
+ *
+ * Sai só a lista fechada de RegistroDeErro: o `context` NUNCA sai (ele leva
+ * nome de contato, telefone, ids); o caminho sai limpo e o texto livre sem
+ * email, telefone, id ou chave. A mesma mensagem na mesma página sai uma vez a
+ * cada 10 minutos, e no máximo 20 registros por página. Envio que falha é
+ * descartado. A pessoa e a Conta, o servidor tira da sessão.
+ *
+ * Desligar: chave ERROS_DO_SITE_LIGADO no servidor (na hora, sem publicar) ou
+ * REMOTE_ENABLED = false aqui (com publicação).
  */
-const REMOTE_ENABLED = false;
-const REMOTE_ENDPOINT: string | undefined = undefined;
+const REMOTE_ENABLED = true;
+const JANELA_DE_REPETICAO_MS = 10 * 60 * 1000;
+const MAXIMO_POR_PAGINA = 20;
+const MAXIMO_POR_LOTE = 10;
+
+/** O que sai do navegador para a função erros-do-site, e nada além disso. */
+export interface RegistroDeErro {
+  nivel: 'error' | 'warn';
+  categoria: LogCategory;
+  mensagem: string;
+  erro_nome: string | null;
+  erro_mensagem: string | null;
+  componente: string | null;
+  acao: string | null;
+  caminho: string;
+}
+
+export type EnvioDeErros = (registros: RegistroDeErro[]) => Promise<unknown>;
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 type LogCategory = 'auth' | 'api' | 'ui' | 'database' | 'performance' | 'security' | 'business' | 'system';
@@ -55,12 +84,11 @@ interface LoggerConfig {
   enablePerformanceTracking: boolean;
   enableUserTracking: boolean;
   maxLogLevel: LogLevel;
-  remoteEndpoint?: string;
   batchSize: number;
   flushInterval: number;
 }
 
-class EnhancedSecureLogger {
+export class EnhancedSecureLogger {
   private sensitiveKeys = [
     'password', 'token', 'key', 'secret', 'apikey', 'api_key',
     'authorization', 'auth', 'credential', 'private', 'confidential',
@@ -70,7 +98,10 @@ class EnhancedSecureLogger {
   ];
 
   private config: LoggerConfig;
-  private logBuffer: LogEntry[] = [];
+  private fila: RegistroDeErro[] = [];
+  private envio?: EnvioDeErros;
+  private vistos = new Map<string, number>();
+  private enviadosNaPagina = 0;
   private performanceTrackers = new Map<string, PerformanceMetrics>();
   private sessionId: string;
   private flushTimer?: NodeJS.Timeout;
@@ -129,42 +160,47 @@ class EnhancedSecureLogger {
   }
 
   private async flushLogs(): Promise<void> {
-    if (this.logBuffer.length === 0 || !this.config.enableRemote) {
-      return;
-    }
-
-    const logsToSend = [...this.logBuffer];
-    this.logBuffer = [];
-
-    try {
-      await this.sendLogsToService(logsToSend);
-    } catch {
-      // Falhou: descarta. Recolocar na fila fazia o lote crescer sem fim e
-      // ser reenviado a cada 30 s (S11).
+    if (!this.config.enableRemote || !this.envio) return;
+    while (this.fila.length > 0) {
+      const lote = this.fila.splice(0, MAXIMO_POR_LOTE);
+      try {
+        await this.envio(lote);
+      } catch {
+        // Falhou: descarta. Reenviar fazia o lote crescer sem fim (S11).
+      }
     }
   }
 
-  private async sendLogsToService(logs: LogEntry[]): Promise<void> {
-    if (!this.config.remoteEndpoint) {
-      return;
-    }
+  /** O registro que sai: lista fechada de campos, sem o context. */
+  private paraRegistro(
+    level: 'error' | 'warn',
+    category: LogCategory,
+    message: string,
+    error?: Error,
+    metadata?: Partial<LogEntry['metadata']>,
+  ): RegistroDeErro {
+    return {
+      nivel: level,
+      categoria: category,
+      mensagem: limparTextoLivre(message, 300) ?? '(sem mensagem)',
+      erro_nome: error?.name ? limparTextoLivre(error.name, 80) : null,
+      erro_mensagem: limparTextoLivre(error?.message, 500),
+      componente: metadata?.component ? limparTextoLivre(metadata.component, 80) : null,
+      acao: metadata?.action ? limparTextoLivre(metadata.action, 80) : null,
+      caminho: typeof window !== 'undefined' ? caminhoLimpo(window.location.pathname) : '/',
+    };
+  }
 
-    try {
-      const response = await fetch(this.config.remoteEndpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ logs, sessionId: this.sessionId })
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-    } catch (error) {
-      console.error('Failed to send logs to service:', error);
-      throw error;
-    }
+  /** Junta repetições e segura o teto por página. */
+  private podeEnviar(r: RegistroDeErro): boolean {
+    if (this.enviadosNaPagina >= MAXIMO_POR_PAGINA) return false;
+    const chave = `${r.nivel}|${r.mensagem}|${r.caminho}`;
+    const agora = Date.now();
+    const ultimo = this.vistos.get(chave);
+    if (ultimo !== undefined && agora - ultimo < JANELA_DE_REPETICAO_MS) return false;
+    this.vistos.set(chave, agora);
+    this.enviadosNaPagina++;
+    return true;
   }
 
   private sanitizeData(data: any): any {
@@ -268,30 +304,20 @@ class EnhancedSecureLogger {
       }
     }
 
-    // Add to buffer for remote logging
-    if (this.config.enableRemote) {
-      this.logBuffer.push(entry);
-      
-      // Flush immediately for errors or when buffer is full
-      if (level === 'error' || this.logBuffer.length >= this.config.batchSize) {
-        this.flushLogs();
+    // Envio para a função erros-do-site: só error e warn, campos fechados.
+    if (this.config.enableRemote && (level === 'error' || level === 'warn')) {
+      const registro = this.paraRegistro(level, category, message, error, metadata);
+      if (this.podeEnviar(registro)) {
+        this.fila.push(registro);
+        if (level === 'error' || this.fila.length >= this.config.batchSize) {
+          void this.flushLogs();
+        }
       }
     }
   }
 
   private generateRequestId(): string {
     return `req_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-  }
-
-  private async sendToLogService(entry: LogEntry): Promise<void> {
-    // TODO: Implement log service integration (e.g., Sentry, LogRocket, etc.)
-    // This is where you would send critical logs to your monitoring service
-    try {
-      // Example: await logService.send(entry);
-    } catch (error) {
-      // Fallback to console if log service fails
-      console.error('Failed to send log to service:', error);
-    }
   }
 
   // Basic logging methods
@@ -409,6 +435,12 @@ class EnhancedSecureLogger {
   }
 
   // Utility methods
+  /** Quem sabe chamar a função erros-do-site (o client.ts) entrega aqui. */
+  definirEnvio(envio: EnvioDeErros): void {
+    this.envio = envio;
+    if (this.fila.length > 0) void this.flushLogs();
+  }
+
   async flush(): Promise<void> {
     await this.flushLogs();
   }
@@ -439,13 +471,12 @@ interface PerformanceTracker {
 // Create and export a global logger instance
 export const logger = new EnhancedSecureLogger({
   enableConsole: import.meta.env.DEV,
-  enableRemote: REMOTE_ENABLED,
+  enableRemote: REMOTE_ENABLED && import.meta.env.PROD,
   enablePerformanceTracking: true,
   enableUserTracking: false,
   maxLogLevel: import.meta.env.DEV ? 'debug' : 'info',
   batchSize: 10,
   flushInterval: 30000, // 30 seconds
-  remoteEndpoint: REMOTE_ENDPOINT
 });
 
 // Export logger instance as default

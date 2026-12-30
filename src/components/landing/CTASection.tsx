@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { salesTrialOn, signupEntryPath, startCtaLabel } from '@/lib/signup/release';
 import { TRIAL_DAYS } from '@/lib/billing/trialOffer';
 import { ctaSubtitle } from '@/lib/landing/socialProof';
+import { SUPORTE_EMAIL } from '@/lib/billing/checkout';
 
 export const CTASection = () => {
   return (
@@ -66,12 +67,19 @@ export const CTASection = () => {
               size="xl"
               className="bg-background text-foreground hover:bg-background/90 w-full sm:w-auto"
             >
-              <a href="mailto:contato@convoflow.com.br?subject=Quero%20falar%20do%20ConvoFlow">
-                Falar com Especialista
+              <a href={`mailto:${SUPORTE_EMAIL}?subject=${encodeURIComponent('Quero falar do ConvoFlow')}`}>
+                Falar com a gente
                 <Mail className="ml-2 h-5 w-5" />
               </a>
             </Button>
           </div>
+
+          {/* O endereço escrito, para quem não tem programa de email: o botão
+              acima só abre o programa (checkup 2026-12, A2). Texto, não link,
+              para não virar um segundo alvo de toque no mesmo lugar. */}
+          <p data-testid="cta-email" className="text-sm sm:text-base mt-4 px-4 sm:px-0 select-all">
+            Ou escreva para {SUPORTE_EMAIL}
+          </p>
 
           {/* O teste grátis só aparece com as duas chaves ligadas
               (src/lib/signup/release.ts). Desligadas, a chamada fica como era. */}

@@ -51,6 +51,40 @@ export const RESPONDER_PARA = 'contato@convoflow.com.br';
  * para outra caixa (decisão de 22/12/2026: o teste vai só para contato@).
  */
 export const CAIXA_DO_TESTE: readonly string[] = [RESPONDER_PARA];
+/**
+ * O nome que aparece como remetente (desde 29/12/2026). O endereço continua o
+ * do secret REPORT_FROM_EMAIL, que é dos relatórios e diz "ConvoFlow
+ * Relatórios": aqui só o nome muda, e só neste email.
+ */
+export const NOME_DO_REMETENTE = 'ConvoFlow';
+
+/**
+ * "Nome <endereço>" ou só "endereço" → "ConvoFlow <endereço>", com o MESMO
+ * endereço. Fora desses dois formatos devolve null: a função não envia.
+ */
+export function remetenteDoAviso(from: string): string | null {
+  const entre = /<\s*([^<>\s]+@[^<>\s]+)\s*>\s*$/.exec(from);
+  const endereco = entre ? entre[1]! : /^\s*([^<>\s"]+@[^<>\s"]+)\s*$/.exec(from)?.[1];
+  return endereco ? `${NOME_DO_REMETENTE} <${endereco}>` : null;
+}
+
+/**
+ * Impressão do conteúdo do email (FNV-1a de 32 bits, em hexa). Entra na chave
+ * de idempotência do TESTE: repetir o teste com o texto corrigido (E2 do
+ * runbook) usa outra chave. Com a mesma chave em 24 h, o Resend devolveria o
+ * primeiro email ou recusaria o pedido. A função também devolve a impressão,
+ * para conferir que o texto que saiu é o deste código.
+ */
+export function impressaoDoEmail(corpo: { subject: string; html: string; text: string }): string {
+  const tudo = [NOME_DO_REMETENTE, corpo.subject, corpo.html, corpo.text].join('\u0000');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < tudo.length; i++) {
+    h ^= tudo.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
 /** O Resend aceita 2 pedidos por segundo. */
 export const PAUSA_ENTRE_ENVIOS_MS = 600;
 /** Teto de segurança de um disparo: muito acima das Contas que existem. */
@@ -87,7 +121,7 @@ export interface DepsDoAviso {
 
 export type ResultadoDoAviso =
   | { etapa: 'recusado'; motivo: 'sem_aviso' | 'datas_diferentes' | 'fora_do_dia' | 'sem_caixa_de_teste' }
-  | { etapa: 'teste_enviado' }
+  | { etapa: 'teste_enviado'; impressao: string }
   | { etapa: 'aguardando_liberacao' }
   | { etapa: 'envio'; enviados: number; falhas: number };
 
@@ -169,6 +203,7 @@ function montarEmailEmTopicos(
       ${link(termos, 'Termos de Uso')}
       ${link(politica, 'Política de Privacidade')}
       <div style="height:10px;"></div>
+      ${topicos.depoisDosLinks ? p(topicos.depoisDosLinks) : ''}
       ${p(EMAIL_FECHO)}
     </div>
   </div>
@@ -180,6 +215,7 @@ function montarEmailEmTopicos(
     `${EMAIL_TITULO_EXPLICAM}\n${marcador(explicam)}`,
     `${EMAIL_TITULO_DATAS}\n${marcador(datas)}`,
     `${EMAIL_TITULO_LINKS}\nTermos de Uso: ${termos}\nPolítica de Privacidade: ${politica}`,
+    ...(topicos.depoisDosLinks ? [topicos.depoisDosLinks] : []),
     EMAIL_FECHO,
   ].join('\n\n');
   return { subject: aviso.assunto, html, text };
@@ -202,14 +238,15 @@ export async function rodarAvisoLegal(deps: DepsDoAviso): Promise<ResultadoDoAvi
 
   if (!aviso.teste_enviado_em) {
     if (deps.caixaDeTeste.length === 0) return { etapa: 'recusado', motivo: 'sem_caixa_de_teste' };
+    const impressao = impressaoDoEmail(corpo);
     await deps.enviar({
       ...corpo,
       to: deps.caixaDeTeste,
       replyTo: RESPONDER_PARA,
-      idempotencyKey: `${aviso.chave}/teste`,
+      idempotencyKey: `${aviso.chave}/teste/${impressao}`,
     });
     await deps.marcarTeste(aviso.chave);
-    return { etapa: 'teste_enviado' };
+    return { etapa: 'teste_enviado', impressao };
   }
 
   if (!aviso.liberado_em) return { etapa: 'aguardando_liberacao' };

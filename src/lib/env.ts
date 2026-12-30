@@ -20,8 +20,6 @@ interface EnvConfig {
   ENVIRONMENT: 'development' | 'staging' | 'production';
   ENABLE_DEBUG_LOGS: boolean;
   ENABLE_CONSOLE_LOGS: boolean;
-  TRACKING_DOMAIN: string;
-  STRIPE_PAYMENT_LINK: string;
 }
 
 export class EnvironmentManager {
@@ -68,8 +66,6 @@ export class EnvironmentManager {
       ENVIRONMENT: (import.meta.env.VITE_ENVIRONMENT as EnvConfig['ENVIRONMENT']) || 'development',
       ENABLE_DEBUG_LOGS: import.meta.env.VITE_ENABLE_DEBUG_LOGS === 'true',
       ENABLE_CONSOLE_LOGS: import.meta.env.VITE_ENABLE_CONSOLE_LOGS === 'true' || import.meta.env.DEV,
-      TRACKING_DOMAIN: import.meta.env.VITE_TRACKING_DOMAIN || 'track.convoflow.com',
-      STRIPE_PAYMENT_LINK: import.meta.env.VITE_STRIPE_PAYMENT_LINK || '',
     };
   }
 

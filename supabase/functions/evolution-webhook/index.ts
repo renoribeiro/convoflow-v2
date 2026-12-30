@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0'
 import { contatoNovoDaEvolution, limparNomeDoPerfil } from '../_shared/nome-do-perfil.ts'
 import { origemDoContatoAntigo } from '../_shared/nome-do-lead.ts'
 import { resolverRemetenteEvolution, telefoneDoJid, numerosDaInstancia } from '../_shared/evolution-remetente.ts'
@@ -106,6 +106,17 @@ serve(async (req) => {
 
     const { event: eventType, instance: instanceName, data: eventData, sender, apikey: webhookApiKey } = webhookEvent
 
+    // Toda recusa (número desconhecido, chave errada, cofre fora) sai com a
+    // MESMA resposta 401: quem chama de fora não descobre se um nome de número
+    // existe (checkup 2026-12, S21). O motivo fica só no registro.
+    const recusar = (motivo: string) => {
+      logger.warn('Webhook rejected', { instance: instanceName, reason: motivo })
+      return new Response(JSON.stringify({ success: false, error: 'Unauthorized' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 401,
+      })
+    }
+
     // Security Check: Verify the instance exists in our DB
     const { data: instance, error: instanceError } = await supabase
       .from('whatsapp_instances')
@@ -114,11 +125,7 @@ serve(async (req) => {
       .single()
 
     if (instanceError || !instance) {
-      logger.warn(`Webhook received for unknown instance: ${instanceName}`)
-      return new Response(JSON.stringify({ success: false, error: 'Instance not found' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 200,
-      })
+      return recusar('unknown_instance')
     }
 
     // Security Check (item 14, lote 5 / H2): the instance's own token in the
@@ -148,11 +155,7 @@ serve(async (req) => {
       webhookSecret: Deno.env.get('EVOLUTION_WEBHOOK_SECRET'),
     })
     if (!auth.ok) {
-      logger.warn('Webhook rejected', { instance: instanceName, reason: auth.reason })
-      return new Response(JSON.stringify({ success: false, error: 'Unauthorized' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 401,
-      })
+      return recusar(auth.reason)
     }
 
     // Mídia dos números QR Code (desde 2026-11-25, _shared/evolution-midia.ts):
@@ -250,17 +253,11 @@ serve(async (req) => {
         logger.info(`Received event: ${eventType}`, { instanceName })
     }
 
-    // Forward event to RPC for custom business logic (only if exists)
-    try {
-      await supabase.rpc('handle_evolution_webhook', {
-        instance_name: instanceName,
-        event_type: eventType,
-        event_data: eventData
-      })
-    } catch (rpcError: any) {
-      // Don't fail the webhook if RPC doesn't exist or fails
-      logger.warn('RPC handle_evolution_webhook failed (might not exist)', { error: rpcError.message })
-    }
+    // A antiga chamada à função do banco que repetia o evento saiu em 29/12/2026
+    // (checkup 2026-12, pacote final): ela gravava uma linha em messages sem
+    // contato, o banco recusava (23502) a cada chamada e nada ficava gravado.
+    // Status e QR Code são tratados acima, em processConnectionUpdate e
+    // processQRCodeUpdate.
 
     const processingTime = Date.now() - startTime;
     const responseBody = {
@@ -865,19 +862,21 @@ async function processSentMessage(
   // id; nada é gravado de novo e o eco nunca vira mensagem de pessoa.
   if (content) {
     const desde = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-    const { data: linhaDoBot } = await supabase
+    // O texto é comparado aqui, não no filtro da consulta: no filtro ele iria
+    // para o endereço do pedido e ficaria no registro da API (checkup 2026-12,
+    // S27). Mesma escolha de antes: a linha mais antiga com o mesmo texto.
+    const { data: linhasDoBot } = await supabase
       .from('messages')
-      .select('id')
+      .select('id, content')
       .eq('contact_id', contact.id)
       .eq('tenant_id', instance.tenant_id)
       .eq('direction', 'outbound')
       .eq('is_from_bot', true)
       .is('evolution_message_id', null)
-      .eq('content', content)
       .gte('created_at', desde)
       .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .limit(50);
+    const linhaDoBot = (linhasDoBot ?? []).find((l: { id: string; content: string | null }) => l.content === content);
     if (linhaDoBot) {
       await supabase
         .from('messages')

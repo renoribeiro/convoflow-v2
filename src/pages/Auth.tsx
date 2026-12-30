@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom';
 import { MaintenanceLoginNotice } from '@/components/maintenance/MaintenanceLoginNotice';
 import { SUPORTE_EMAIL } from '@/lib/billing/checkout';
 import { PUBLIC_SIGNUP_ENABLED, SIGNUP_PATH } from '@/lib/signup/release';
+import { AVISO_SAIDA_SEM_REDE, SAIDA_SEM_REDE } from '@/lib/auth/sairDesteNavegador';
 import logoVertical from '@/assets/logos/logo-vertical.svg';
 import logoVerticalDark from '@/assets/logos/logo-vertical-dark.svg';
 
@@ -22,6 +23,9 @@ export const Auth = () => {
   // vale enquanto a sessão é lida ao abrir a página, e o botão já nascia
   // "Entrando..." desativado, antes de a pessoa clicar.
   const [entrando, setEntrando] = useState(false);
+  // "Sair" sem internet abre esta tela do zero com ?saida=sem-rede (AuthContext).
+  const [busca] = useSearchParams();
+  const saiuSemRede = busca.get('saida') === SAIDA_SEM_REDE;
 
   // Redirect if already authenticated
   if (session) {
@@ -68,6 +72,11 @@ export const Auth = () => {
             <h1 className="text-sm font-normal text-muted-foreground">Entre na sua conta</h1>
           </CardHeader>
           <CardContent>
+            {saiuSemRede && (
+              <div role="status" className="mb-4 rounded-md border border-info/30 bg-info/10 p-3 text-sm text-info">
+                {AVISO_SAIDA_SEM_REDE}
+              </div>
+            )}
             <form onSubmit={handleLogin} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="login-email">Email</Label>

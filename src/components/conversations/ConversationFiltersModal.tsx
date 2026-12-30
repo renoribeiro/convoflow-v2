@@ -76,7 +76,7 @@ interface ConversationFiltersModalProps {
  * `onChange` — a lista reage na hora, por isso o botão de baixo é "Fechar", e
  * não "Aplicar": não existe um passo de aplicar.
  *
- * A lista de etiquetas vem do mesmo `useTags` do diálogo "Etiquetar lead",
+ * A lista de etiquetas vem do mesmo `useTags` do diálogo "Etiquetar contato",
  * então é a da Loja aberta no seletor, e só ela.
  */
 export function ConversationFiltersModal({ isOpen, onClose, value, onChange }: ConversationFiltersModalProps) {

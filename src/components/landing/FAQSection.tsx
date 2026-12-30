@@ -35,7 +35,7 @@ export const FAQSection = () => {
     },
     {
       question: 'Quantas mensagens posso enviar por mês?',
-      answer: `No plano pago, o ConvoFlow não cobra por mensagem nem limita a quantidade: o plano é por Conta, com ${INCLUDED_SLOTS} Lojas incluídas.${comTeste ? ` Durante os ${TRIAL_DAYS} dias de teste grátis há um limite de ${LIMITES_PADRAO.teste_mensagens_dia} mensagens enviadas por dia, para evitar abuso; ele acaba no primeiro pagamento.` : ''} O que existe é a cobrança da própria Meta pelas conversas na API oficial, feita direto no cartão do seu portfólio empresarial. Os valores atuais estão em developers.facebook.com/docs/whatsapp/pricing. A Meta também aplica um limite diário de quantas pessoas você pode abordar primeiro (responder quem te escreveu não conta), e ele cresce sozinho conforme o número é bem usado.`
+      answer: `No plano pago, o ConvoFlow não cobra por mensagem nem limita a quantidade: o plano é por Conta, com ${INCLUDED_SLOTS} Lojas incluídas.${comTeste ? ` Durante os ${TRIAL_DAYS} dias de teste grátis há um limite de ${LIMITES_PADRAO.teste_mensagens_dia} mensagens enviadas por dia, para evitar abuso; ele acaba no primeiro pagamento.` : ''} O que existe é a cobrança da própria Meta pelas mensagens nos números da API oficial, pelas regras e pelos preços dela, feita direto na forma de pagamento do seu portfólio empresarial da Meta, fora do ConvoFlow. As regras e os valores atuais estão em developers.facebook.com/docs/whatsapp/pricing. A Meta também aplica um limite diário de quantas pessoas você pode abordar primeiro (responder quem te escreveu não conta), e ele cresce sozinho conforme o número é bem usado.`
     },
     {
       question: 'Meus dados ficam seguros?',

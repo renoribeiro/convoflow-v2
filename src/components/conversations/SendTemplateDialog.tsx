@@ -155,7 +155,7 @@ export function SendTemplateDialog({
       return;
     }
     if (typeof adapter.sendTemplate !== 'function') {
-      toast.error('Este provider não suporta envio de template.');
+      toast.error('Template só sai por número da API Oficial da Meta.');
       return;
     }
 

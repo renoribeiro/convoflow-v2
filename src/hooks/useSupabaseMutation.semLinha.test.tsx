@@ -17,6 +17,7 @@ const { estado } = vi.hoisted(() => ({
     apagadas: 0 as number | null,
     pediuContagem: undefined as unknown,
     leuDeVolta: false,
+    erro: null as null | { code: string; message: string },
     toast: vi.fn(),
   },
 }));
@@ -32,7 +33,7 @@ function consulta() {
     estado.leuDeVolta = true;
     return c;
   };
-  c.then = (ok: (r: unknown) => unknown) => ok({ data: null, error: null, count: estado.apagadas });
+  c.then = (ok: (r: unknown) => unknown) => ok({ data: null, error: estado.erro, count: estado.apagadas });
   return c;
 }
 
@@ -42,7 +43,7 @@ vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: estado.toast }) 
 
 import { useSupabaseMutation, SEM_LINHA_PADRAO } from './useSupabaseMutation';
 
-const FRASE_DO_CONTATO = 'Você não tem permissão para excluir este contato. Peça ao Gestor da Loja.';
+const FRASE_DO_CONTATO = 'Você não tem permissão para excluir este contato. Quem exclui é o Gestor da Loja ou o Gerente da Conta.';
 
 const embrulho = ({ children }: { children: React.ReactNode }) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>{children}</QueryClientProvider>
@@ -55,6 +56,7 @@ beforeEach(() => {
   estado.apagadas = 0;
   estado.pediuContagem = undefined;
   estado.leuDeVolta = false;
+  estado.erro = null;
 });
 
 describe('apagar genérico sem linha apagada', () => {
@@ -124,5 +126,61 @@ describe('apagar genérico sem linha apagada', () => {
     expect(ler('components/contacts/ContactsTable.tsx')).toContain(`semLinhaMessage: '${FRASE_DO_CONTATO}'`);
     expect(ler('components/funnel/StageConfigModal.tsx')).toMatch(/semLinhaMessage: 'Nada foi apagado: esta etapa/);
     expect(ler('pages/Automation.tsx')).toMatch(/semLinhaMessage: 'Nada foi excluído: esta automação/);
+  });
+});
+
+/**
+ * Checkup 2026-12, frente A3: contato com mensagens nunca sai. O banco recusa
+ * com 23503 (messages.contact_id e messages.conversation_id sem ON DELETE
+ * CASCADE), e a tela dizia "Tente de novo em instantes", o que nunca daria
+ * certo. A frase por código vem antes da frase genérica da tela.
+ */
+const FRASE_23503 =
+  'Este contato já tem mensagens e não pode ser excluído por aqui. Para apagar o contato e o histórico dele, escreva para contato@convoflow.com.br.';
+
+describe('frase por código do banco', () => {
+  const apagarContato = () =>
+    renderHook(
+      () =>
+        useSupabaseMutation({
+          table: 'contacts',
+          operation: 'delete',
+          errorMessage: 'Não foi possível excluir o contato. Tente de novo em instantes.',
+          mensagemPorCodigo: { '23503': FRASE_23503 },
+        }),
+      { wrapper: embrulho },
+    );
+
+  it('23503 mostra a frase do contato com mensagens, não "tente de novo"', async () => {
+    estado.erro = { code: '23503', message: 'update or delete on table "contacts" violates foreign key constraint' };
+    const { result } = apagarContato();
+    await act(async () => {
+      await result.current.mutateAsync(filtro).catch(() => {});
+    });
+    expect(estado.toast.mock.calls[0]![0].description).toBe(FRASE_23503);
+  });
+
+  it('outro erro continua com a frase da tela', async () => {
+    estado.erro = { code: '08006', message: 'connection failure' };
+    const { result } = apagarContato();
+    await act(async () => {
+      await result.current.mutateAsync(filtro).catch(() => {});
+    });
+    expect(estado.toast.mock.calls[0]![0].description).toBe('Não foi possível excluir o contato. Tente de novo em instantes.');
+  });
+
+  it('a trava da Conta sem acesso (CF403) aparece como veio, mesmo com frase da tela', async () => {
+    estado.erro = { code: 'CF403', message: 'Frase inventada da trava para o teste.' };
+    const { result } = apagarContato();
+    await act(async () => {
+      await result.current.mutateAsync(filtro).catch(() => {});
+    });
+    expect(estado.toast.mock.calls[0]![0].description).toBe('Frase inventada da trava para o teste.');
+  });
+
+  it('a tela de Contatos usa a frase do 23503 e avisa na confirmação', () => {
+    const tela = readFileSync(resolve(__dirname, '..', 'components/contacts/ContactsTable.tsx'), 'utf8');
+    expect(tela).toContain(`'23503': '${FRASE_23503}'`);
+    expect(tela).toContain('Contato que já trocou mensagens não pode ser excluído por aqui.');
   });
 });

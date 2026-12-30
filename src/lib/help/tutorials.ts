@@ -177,7 +177,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Cadastre um cartão no portfólio empresarial da Meta',
         body:
-          'Quem cobra as conversas é a Meta, e ela cobra você, não o ConvoFlow: o cartão fica no seu portfólio empresarial, não aqui. Sem forma de pagamento válida lá, as mensagens param de sair mesmo com o número "Conectado" no ConvoFlow. Se o portfólio já existe, cadastre o cartão agora; se vai criá-lo na conexão, cadastre logo depois, antes do primeiro disparo. Os valores atuais estão na página da Meta: developers.facebook.com/docs/whatsapp/pricing.',
+          'Quem cobra as mensagens é a Meta, pelas regras e pelos preços dela, e ela cobra você, não o ConvoFlow: o cartão fica no seu portfólio empresarial, não aqui. Sem forma de pagamento válida lá, as mensagens param de sair mesmo com o número "Conectado" no ConvoFlow. Se o portfólio já existe, cadastre o cartão agora; se vai criá-lo na conexão, cadastre logo depois, antes do primeiro disparo. As regras e os valores atuais estão na página da Meta: developers.facebook.com/docs/whatsapp/pricing.',
       },
       {
         title: 'Planeje a primeira semana com o teto de aquecimento',
@@ -208,7 +208,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Confira o que o tutorial anterior pediu',
         body:
-          'Número certo, já fora do aplicativo do WhatsApp; o login do Facebook de quem administra a empresa na Meta; o celular com o chip, para receber o código; e um cartão no portfólio empresarial da Meta, porque é ela quem cobra as conversas. Sem forma de pagamento válida lá, as mensagens param de sair mesmo com o número "Conectado" aqui. Se algum item falta, volte a "Antes de conectar seu WhatsApp".',
+          'Número certo, já fora do aplicativo do WhatsApp; o login do Facebook de quem administra a empresa na Meta; o celular com o chip, para receber o código; e um cartão no portfólio empresarial da Meta, porque é ela quem cobra as mensagens, pelas regras e pelos preços dela. Sem forma de pagamento válida lá, as mensagens param de sair mesmo com o número "Conectado" aqui. Se algum item falta, volte a "Antes de conectar seu WhatsApp".',
       },
       {
         title: 'Abra Números de WhatsApp e clique em "Conectar número"',
@@ -311,7 +311,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Coloque o seu cartão na conta de mensagens nova',
         body:
-          'No Meta Business Suite, em Configurações, Contas, Contas de mensagens (Messaging accounts), abra a conta que a Meta criou para o ConvoFlow e cadastre a sua forma de pagamento. Quem cobra as conversas é a Meta, e ela cobra você, no seu cartão, não o ConvoFlow. Sem forma de pagamento nessa conta, as mensagens pagas não saem.',
+          'No Meta Business Suite, em Configurações, Contas, Contas de mensagens (Messaging accounts), abra a conta que a Meta criou para o ConvoFlow e cadastre a sua forma de pagamento. Quem cobra as mensagens é a Meta, pelas regras e pelos preços dela, e ela cobra você, no seu cartão, não o ConvoFlow. Sem forma de pagamento nessa conta, as mensagens pagas não saem.',
         note: 'Página da Meta: developers.facebook.com/documentation/business-messaging/whatsapp/whatsapp-business-accounts',
       },
       {
@@ -556,7 +556,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
         screen: '/dashboard/team',
         helpKey: 'page:team',
         note:
-          'Seu plano inclui 5 Lojas, e o contador ao lado do botão mostra quantas já foram usadas. Quando acabam, "Nova Loja" fica cinza. Aí é contratar Lojas adicionais em Configurações › Assinatura.',
+          'Seu plano inclui 5 Lojas, e o contador ao lado do botão mostra quantas já foram usadas. Quando acabam, "Nova Loja" fica cinza. Aí é contratar Lojas adicionais em Configurações › Assinatura. No teste grátis vale um limite menor de Lojas, mostrado na tela de assinatura antes de você cadastrar o pagamento: a Loja além dele é recusada, com um aviso. O limite some quando a primeira cobrança é paga.',
       },
       {
         title: 'Só o Gerente: coloque em foco a Loja onde a pessoa vai trabalhar',
@@ -643,7 +643,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'No cartão 2, ligue "Distribuir conversas novas automaticamente"',
         body:
-          'O cartão "Distribuição de conversas novas" só oferece a chave com pelo menos 2 atendentes ativos na Loja; com um só, ele diz isso numa linha. Decida também "Gestor também recebe conversas".',
+          'O cartão "Distribuição de conversas novas" só oferece a chave com pelo menos 2 atendentes ativos na Loja; com um só, ele diz isso numa linha. Decida também "Gestor também recebe conversas". Mudou essa chave? Clique em "Salvar distribuição" antes de mexer nas fatias: até salvar, elas ficam travadas.',
       },
       {
         title: 'Escolha "Quando a conversa ganha responsável"',
@@ -1049,7 +1049,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Ligue a API em Configurações › Assinatura',
         body:
-          'No cartão "API e integrações", clique em "Ligar a API" (o botão mostra o preço por mês) e confirme em "Contratar a API e integrações?". No primeiro mês entra na próxima fatura só o valor proporcional. Precisa da assinatura paga, depois do teste grátis e com o cartão em dia.',
+          'No cartão "API e integrações", clique em "Ligar a API" (o botão mostra o preço por mês) e confirme em "Contratar a API e integrações?". No primeiro mês entra na próxima fatura só o valor proporcional. Precisa da assinatura paga, depois do teste grátis, e com a mensalidade em dia (cartão ou boleto).',
         screen: '/dashboard/settings',
         helpKey: 'page:settings-subscription',
         note: 'Sem a API ligada, o ConvoFlow recusa criar a chave.',
@@ -1129,7 +1129,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Mudou de ideia? Clique em "Desfazer cancelamento"',
         body:
-          'Enquanto a data não chega, o botão deixa a assinatura como estava. No teste grátis, o cartão salvo volta a valer para a cobrança do fim do teste.',
+          'Enquanto a data não chega, o botão deixa a assinatura como estava: confirme em "Desfazer cancelamento", na janela que abre. No teste grátis, o cartão salvo volta a valer para a cobrança do fim do teste.',
         note: 'Nos últimos minutos antes da data não dá mais para desfazer por aqui: fale com o suporte.',
       },
       {

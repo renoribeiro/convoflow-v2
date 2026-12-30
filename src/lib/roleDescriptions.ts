@@ -20,6 +20,7 @@
 // Cada linha abaixo veio de:
 //   'conversations.handle'  → atender conversas
 //   'contacts.manage'       → gerenciar contatos
+//   'contacts.delete'       → excluir contatos (não é do atendente)
 //   'automations.operate'   → operar automações
 //   'campaigns.view_convos' → ver campanhas
 //   'campaigns.dispatch'    → disparar campanhas
@@ -65,8 +66,8 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, RoleDescription> = {
     ],
     cannot: [
       'Criar usuários',
-      'Disparar campanhas',
-      'Mexer no orçamento das campanhas',
+      'Excluir contatos',
+      'Disparar campanhas ou mexer no orçamento delas',
       'Configurar o WhatsApp da Loja',
       'Ver faturamento',
     ],

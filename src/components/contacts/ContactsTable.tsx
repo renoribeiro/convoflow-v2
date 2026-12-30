@@ -144,6 +144,9 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
   // ganha a marca, e o menu oferece vincular ou desvincular.
   const linkIndex = useContactLinkIndex();
   const canManageContacts = useCan('contacts.manage');
+  // Excluir: Gestor, Gerente e Superadmin (migração 20270102000001). O banco
+  // confere de novo; o Atendente nem vê a opção.
+  const canDeleteContacts = useCan('contacts.delete');
   const unlinkMutation = useUnlinkContact();
   const [linkSource, setLinkSource] = useState<Contact | null>(null);
   const [unlinkTarget, setUnlinkTarget] = useState<Contact | null>(null);
@@ -268,16 +271,22 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
     invalidateQueries: [['contacts']],
     successMessage: 'Contato excluído com sucesso!',
     errorMessage: 'Não foi possível excluir o contato. Tente de novo em instantes.',
-    // Nenhuma linha apagada: hoje é o Gerente numa Loja (o banco não dá a
-    // ele DELETE em contacts de Loja). Checkup C20.
-    semLinhaMessage: 'Você não tem permissão para excluir este contato. Peça ao Gestor da Loja.',
+    // Nenhuma linha apagada: quem não tem contacts.delete (o Atendente, com a
+    // tela antiga) ou contato fora do alcance (checkup C20 e lote F).
+    semLinhaMessage: 'Você não tem permissão para excluir este contato. Quem exclui é o Gestor da Loja ou o Gerente da Conta.',
+    // 23503: o contato já tem mensagens. messages.contact_id e
+    // messages.conversation_id não apagam em cascata, então o banco recusa
+    // para todos, sempre (checkup 2026-12, A3). "Tente de novo" nunca daria certo.
+    mensagemPorCodigo: {
+      '23503': 'Este contato já tem mensagens e não pode ser excluído por aqui. Para apagar o contato e o histórico dele, escreva para contato@convoflow.com.br.',
+    },
   });
 
   const consentMutation = useSupabaseMutation({
     table: 'contacts',
     operation: 'update',
     invalidateQueries: [['contacts']],
-    successMessage: 'Consentimento atualizado!',
+    successMessage: 'Autorização de campanhas atualizada.',
     errorMessage: 'Não foi possível mudar a autorização de campanhas. Tente de novo.',
   });
 
@@ -682,14 +691,16 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
                       </DropdownMenuItem>
                     )
                   )}
-                  <DropdownMenuItem
-                    onClick={() => handleDeleteClick(contact.id, displayName(contact))}
-                    className="text-destructive"
-                    disabled={deleteMutation.isPending}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Excluir
-                  </DropdownMenuItem>
+                  {canDeleteContacts && (
+                    <DropdownMenuItem
+                      onClick={() => handleDeleteClick(contact.id, displayName(contact))}
+                      className="text-destructive"
+                      disabled={deleteMutation.isPending}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Excluir
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -718,7 +729,7 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
         onClose={handleDeleteCancel}
         onConfirm={handleDeleteConfirm}
         title="Excluir Contato"
-        description={`Tem certeza que deseja excluir o contato "${deleteConfirmation.contactName}"? Esta ação não pode ser desfeita.`}
+        description={`Tem certeza que deseja excluir o contato "${deleteConfirmation.contactName}"? Saem junto as etiquetas, os follow ups e as inscrições em sequências dele. Esta ação não pode ser desfeita. Contato que já trocou mensagens não pode ser excluído por aqui.`}
         confirmText="Excluir"
         cancelText="Cancelar"
         variant="destructive"

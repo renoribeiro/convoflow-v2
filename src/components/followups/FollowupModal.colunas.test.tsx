@@ -99,7 +99,8 @@ describe('Agendar Follow up do Funil grava nas colunas que a tabela tem', () => 
       contact_id: 'aaaaaaaa-0000-4000-8000-000000000002',
       task: 'Ligar sobre a proposta',
       notes: 'Levar o catálogo novo',
-      due_date: new Date(`${DIA}T${HORA}`).toISOString(),
+      // 14h30 de Brasília (UTC-3), em qualquer fuso do computador.
+      due_date: '2030-05-20T17:30:00.000Z',
       type: 'visit',
       priority: 'medium',
       mode: 'manual',

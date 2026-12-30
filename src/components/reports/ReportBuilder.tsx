@@ -10,6 +10,7 @@ import { Plus } from 'lucide-react';
 import { useCreateReportTemplate } from '@/hooks/useReports';
 import { useTenant } from '@/contexts/TenantContext';
 import { REPORT_CONTENTS, REPORT_CONTENT_IDS, REPORT_NOT_INCLUDED } from '@/lib/reports/reportContents';
+import { TIPOS_DE_RELATORIO } from '@/lib/reports/tiposDeRelatorio';
 
 /**
  * Aba "Criar" de Relatórios: salva um MODELO (nome, descrição, categoria e
@@ -23,12 +24,7 @@ import { REPORT_CONTENTS, REPORT_CONTENT_IDS, REPORT_NOT_INCLUDED } from '@/lib/
  * do checkup, ops-privado/checkup-ux/RELATORIO_CHECKUP_UX.md).
  */
 
-const TIPOS = [
-  { value: 'general', label: 'Geral' },
-  { value: 'conversations', label: 'Conversas' },
-  { value: 'campaigns', label: 'Campanhas' },
-  { value: 'funnel', label: 'Funil de Vendas' },
-];
+const TIPOS = TIPOS_DE_RELATORIO;
 
 export const ReportBuilder = () => {
   const [reportName, setReportName] = useState('');

@@ -94,7 +94,7 @@ export const PortaDeEntrada = ({ children }: { children: ReactNode }) => {
     toast.error(
       statusDoPerfil === 'deleted'
         ? 'Esta conta foi excluída.'
-        : 'Sua conta foi suspensa. Entre em contato com o administrador.',
+        : 'Sua conta foi suspensa. Fale com o Gestor da sua Loja ou com o Gerente da Conta.',
     );
     void logout();
   }, [deveSair, statusDoPerfil, logout]);

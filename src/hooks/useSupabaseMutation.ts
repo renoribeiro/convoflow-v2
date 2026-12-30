@@ -3,7 +3,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useTenant } from '@/contexts/TenantContext';
 import { colunasPadrao } from '@/lib/db/colunasFechadas';
-import { CODIGO_SEM_LINHA, motivoDoErro, tituloDoErro } from '@/lib/errors/mensagemDoErro';
+import {
+  CODIGO_CONTA_SEM_ACESSO,
+  CODIGO_LIMITE_DO_TESTE,
+  CODIGO_SEM_LINHA,
+  motivoDoErro,
+  tituloDoErro,
+} from '@/lib/errors/mensagemDoErro';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/integrations/supabase/types';
 
@@ -22,6 +28,12 @@ interface UseSupabaseMutationOptions {
    * neutra SEM_LINHA_PADRAO. Nunca aparece "excluído" nesse caso.
    */
   semLinhaMessage?: string;
+  /**
+   * Frase para um código do banco que tem resposta certa, por exemplo
+   * `{ '23503': '...' }` para o contato que já tem mensagens (checkup
+   * 2026-12, A3). Vale antes de `errorMessage`.
+   */
+  mensagemPorCodigo?: Record<string, string>;
   onSuccess?: (data: any, variables?: any, context?: any) => void;
   onError?: (error: any, variables?: any, context?: any) => void;
 }
@@ -48,8 +60,9 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
     successMessage,
     errorMessage,
     semLinhaMessage,
+    mensagemPorCodigo,
     onSuccess,
-    onError 
+    onError
   } = options;
   
   const queryClient = useQueryClient();
@@ -205,10 +218,16 @@ export function useSupabaseMutation(options: UseSupabaseMutationOptions) {
 
       // Quem tem aviso próprio (onError) avisa sozinho: um aviso só na tela.
       if (!onError || errorMessage) {
-        const semLinha = (error as { code?: string } | null)?.code === CODIGO_SEM_LINHA;
+        const code = (error as { code?: string } | null)?.code ?? '';
+        // Sem linha apagada, trava da Conta sem acesso e limite do teste já
+        // trazem a frase certa: a frase genérica da tela não passa por cima.
+        const fraseDoServidor =
+          code === CODIGO_SEM_LINHA || code === CODIGO_CONTA_SEM_ACESSO || code === CODIGO_LIMITE_DO_TESTE;
         toast({
           title: tituloDoErro(operation === 'delete' ? 'excluir' : 'salvar'),
-          description: semLinha ? motivoDoErro(error) : errorMessage || motivoDoErro(error),
+          description:
+            mensagemPorCodigo?.[code] ??
+            (fraseDoServidor ? motivoDoErro(error) : errorMessage || motivoDoErro(error)),
           variant: "destructive",
         });
       }

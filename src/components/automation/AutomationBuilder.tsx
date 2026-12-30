@@ -522,10 +522,10 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
           const entrada = etapa ? getCatalogEntry((etapa.config as { type?: string })?.type ?? '') : null;
           return entrada?.label ?? 'desta automação';
         })()}"?`}
-        description='O passo sai da automação, com o que estava configurado nele. Nada é gravado até você clicar em "Salvar".'
+        description='A etapa sai da automação, com o que estava configurada nela. Nada é gravado até você clicar em "Salvar".'
         reversivel
         comoDesfazer="feche sem salvar, e a automação volta como estava salva."
-        confirmText="Excluir passo"
+        confirmText="Excluir etapa"
         variant="destructive"
       />
     </div>

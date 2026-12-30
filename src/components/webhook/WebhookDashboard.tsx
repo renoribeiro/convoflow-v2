@@ -1,436 +1,155 @@
-import { plural } from '@/lib/plural';
-import { formatarPorcentagem } from '@/lib/utils';
-import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { RefreshCw, MessageSquare } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ResponsiveTable, type ResponsiveColumn } from '@/components/shared/ResponsiveTable';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { RefreshCw, Activity, AlertTriangle, CheckCircle, Clock, Zap } from 'lucide-react';
+import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { useSupabase } from '@/hooks/useSupabase';
+import { dataHoraCurtaEmBrasilia } from '@/lib/datas/brasilia';
+import { plural } from '@/lib/plural';
 import { logger } from '@/lib/logger';
 
-// Tipo do aviso como o provedor manda (em inglês) → o que a pessoa lê.
-const NOME_DO_AVISO: Record<string, string> = {
-  'messages.upsert': 'Mensagem',
-  'messages.update': 'Situação da mensagem',
-  'messages.delete': 'Mensagem apagada',
-  'message': 'Mensagem',
-  'message.any': 'Mensagem',
-  'message.ack': 'Situação da mensagem',
-  'connection.update': 'Conexão',
-  'session.status': 'Conexão',
-  'qrcode.updated': 'QR Code',
-  'contacts.upsert': 'Contato',
-  'contacts.update': 'Contato',
-  'chats.upsert': 'Conversa',
-  'chats.update': 'Conversa',
-  'send.message': 'Mensagem enviada',
-};
-const nomeDoAviso = (tipo: string | null | undefined) =>
-  (tipo && (NOME_DO_AVISO[tipo] ?? NOME_DO_AVISO[tipo.toLowerCase()])) || 'Outro aviso';
-
-interface WebhookLog {
+/**
+ * Aba Monitoramento de Números (C21 do checkup 2026-12, lote F).
+ *
+ * Até aqui o quadro lia `webhook_logs`, tabela que ninguém grava desde maio
+ * de 2026: todo número aparecia como "sem aviso". Agora ele lê, das mensagens
+ * de verdade, quando chegou a última mensagem de cliente em cada número e
+ * quantas chegaram nas últimas 24 horas, pela função
+ * `numeros_mensagens_recebidas` (migração 20270102000002). A função é
+ * SECURITY INVOKER: quem lê só conta as mensagens que já enxerga.
+ */
+export interface NumeroMonitorado {
   id: string;
-  instance_name: string;
-  event_type: string;
-  http_status: number;
-  processing_time_ms: number;
-  error_message?: string;
-  created_at: string;
-  destination?: string;
-  sender?: string;
+  name?: string | null;
 }
 
-interface WebhookStats {
-  total_events: number;
-  success_rate: number;
-  avg_processing_time: number;
-  error_count: number;
-  events_last_hour: number;
+interface Recebidas {
+  whatsapp_instance_id: string;
+  ultima_recebida_em: string | null;
+  recebidas_24h: number | string | null;
 }
 
-interface InstanceStatus {
-  instance_name: string;
-  last_event: string;
-  status: 'active' | 'inactive' | 'error';
-  event_count: number;
-  error_count: number;
+const RELEITURA_MS = 60_000;
+
+/** "agora mesmo", "há 5 minutos", "há 3 horas", "há 2 dias". */
+export function haQuantoTempo(instante: Date, agora: Date = new Date()): string {
+  const minutos = Math.floor((agora.getTime() - instante.getTime()) / 60_000);
+  if (minutos < 1) return 'agora mesmo';
+  if (minutos < 60) return `há ${plural(minutos, 'minuto', 'minutos')}`;
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) return `há ${plural(horas, 'hora', 'horas')}`;
+  const dias = Math.floor(horas / 24);
+  return `há ${plural(dias, 'dia', 'dias')}`;
 }
 
-export function WebhookDashboard() {
+export function WebhookDashboard({ numeros }: { numeros: readonly NumeroMonitorado[] }) {
   const { supabase } = useSupabase();
-  const [logs, setLogs] = useState<WebhookLog[]>([]);
-  const [stats, setStats] = useState<WebhookStats | null>(null);
-  const [instanceStatuses, setInstanceStatuses] = useState<InstanceStatus[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  // Leitura que falhou sem nada antes na tela: o quadro diz isso, nunca 0 nem
-  // lista vazia. Releitura de 30 s que falha mantém o que já estava (lote E do
-  // checkup 2026-12). Sem aviso flutuante: ele repetiria a cada 30 s.
-  const [falhou, setFalhou] = useState({ stats: false, logs: false, numeros: false });
-  const marcar = (parte: keyof typeof falhou, valor: boolean) =>
-    setFalhou((atual) => (atual[parte] === valor ? atual : { ...atual, [parte]: valor }));
-  const [numerosCarregados, setNumerosCarregados] = useState(false);
-  const [logsCarregados, setLogsCarregados] = useState(false);
+  const [porNumero, setPorNumero] = useState<Map<string, Recebidas> | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [lendo, setLendo] = useState(false);
+  const ids = numeros.map((n) => n.id);
+  const chave = ids.join(',');
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
+  // Em ref: um cliente novo a cada render não pode virar uma nova leitura.
+  const clienteRef = useRef(supabase);
+  clienteRef.current = supabase;
 
-  const fetchWebhookStats = async () => {
+  const ler = useCallback(async () => {
+    const atuais = idsRef.current;
+    if (atuais.length === 0) return;
+    setLendo(true);
     try {
-      const { data, error } = await supabase
-        .from('webhook_logs')
-        .select('*')
-        .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
-
+      const { data, error } = await clienteRef.current.rpc('numeros_mensagens_recebidas' as never, { p_instancias: atuais } as never);
       if (error) throw error;
-
-      const totalEvents = data.length;
-      const successEvents = data.filter(log => log.http_status! >= 200 && log.http_status! < 300).length;
-      const errorEvents = data.filter(log => log.http_status! >= 400).length;
-      const eventsLastHour = data.filter(log => 
-        new Date(log.created_at) > new Date(Date.now() - 60 * 60 * 1000)
-      ).length;
-      
-      const avgProcessingTime = data.length > 0 
-        ? data.reduce((sum, log) => sum + (log.processing_time_ms || 0), 0) / data.length
-        : 0;
-
-      setStats({
-        total_events: totalEvents,
-        success_rate: totalEvents > 0 ? (successEvents / totalEvents) * 100 : 0,
-        avg_processing_time: avgProcessingTime,
-        error_count: errorEvents,
-        events_last_hour: eventsLastHour
+      const mapa = new Map<string, Recebidas>();
+      for (const linha of (Array.isArray(data) ? data : []) as Recebidas[]) mapa.set(linha.whatsapp_instance_id, linha);
+      setPorNumero(mapa);
+      setFalhou(false);
+    } catch (error) {
+      logger.error('Erro ao ler as mensagens recebidas por número', {
+        error: error instanceof Error ? error.message : String((error as { message?: string })?.message ?? error),
       });
-      marcar('stats', false);
-    } catch (error) {
-      logger.error('Erro ao carregar as estatísticas dos avisos', { error: error instanceof Error ? error.message : String(error) });
-      marcar('stats', true);
+      // Releitura que falha mantém o que já estava na tela.
+      setFalhou(true);
+    } finally {
+      setLendo(false);
     }
-  };
-
-  const fetchRecentLogs = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('webhook_logs')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      if (error) throw error;
-      setLogs((data || []) as WebhookLog[]);
-      setLogsCarregados(true);
-      marcar('logs', false);
-    } catch (error) {
-      logger.error('Erro ao carregar os últimos avisos', { error: error instanceof Error ? error.message : String(error) });
-      marcar('logs', true);
-    }
-  };
-
-  const fetchInstanceStatuses = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('webhook_logs')
-        .select('instance_name, created_at, http_status')
-        .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      const instanceMap = new Map<string, InstanceStatus>();
-      
-      data?.forEach(log => {
-        const instanceName = log.instance_name;
-        if (!instanceMap.has(instanceName)) {
-          instanceMap.set(instanceName, {
-            instance_name: instanceName,
-            last_event: log.created_at,
-            status: 'inactive',
-            event_count: 0,
-            error_count: 0
-          });
-        }
-        
-        const instance = instanceMap.get(instanceName)!;
-        instance.event_count++;
-        
-        if (log.http_status! >= 400) {
-          instance.error_count++;
-        }
-        
-        // Determine status based on recent activity and errors
-        const lastEventTime = new Date(instance.last_event);
-        const isRecent = Date.now() - lastEventTime.getTime() < 30 * 60 * 1000; // 30 minutes
-        
-        if (instance.error_count > instance.event_count * 0.5) {
-          instance.status = 'error';
-        } else if (isRecent) {
-          instance.status = 'active';
-        } else {
-          instance.status = 'inactive';
-        }
-      });
-
-      setInstanceStatuses(Array.from(instanceMap.values()));
-      setNumerosCarregados(true);
-      marcar('numeros', false);
-    } catch (error) {
-      logger.error('Erro ao carregar o estado dos números', { error: error instanceof Error ? error.message : String(error) });
-      marcar('numeros', true);
-    }
-  };
-
-  const refreshData = async () => {
-    setRefreshing(true);
-    await Promise.all([
-      fetchWebhookStats(),
-      fetchRecentLogs(),
-      fetchInstanceStatuses()
-    ]);
-    setRefreshing(false);
-  };
-
-  useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      await refreshData();
-      setLoading(false);
-    };
-
-    loadData();
-
-    // Auto-refresh every 30 seconds
-    const interval = setInterval(refreshData, 30000);
-    return () => clearInterval(interval);
   }, []);
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'active':
-        return <CheckCircle className="h-4 w-4 text-success" />;
-      case 'error':
-        return <AlertTriangle className="h-4 w-4 text-destructive" />;
-      default:
-        return <Clock className="h-4 w-4 text-muted-foreground" />;
-    }
-  };
+  useEffect(() => {
+    if (!chave) return;
+    void ler();
+    const intervalo = setInterval(() => void ler(), RELEITURA_MS);
+    return () => clearInterval(intervalo);
+  }, [chave, ler]);
 
-  const getStatusBadge = (httpStatus: number) => {
-    if (httpStatus >= 200 && httpStatus < 300) {
-      return <Badge variant="default" className="bg-success/10 text-success">Recebido</Badge>;
-    } else if (httpStatus >= 400) {
-      return <Badge variant="destructive">Erro</Badge>;
-    }
-    return <Badge variant="secondary">Registrando</Badge>;
-  };
-
-  const formatDuration = (ms: number) => {
-    if (ms < 1000) return `${ms}ms`;
-    return `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
-  };
-
-  const formatRelativeTime = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    
-    if (diffMins < 1) return 'Agora';
-    if (diffMins < 60) return `${diffMins}m atrás`;
-    if (diffHours < 24) return `${diffHours}h atrás`;
-    return date.toLocaleDateString('pt-BR');
-  };
-
-  const semStats = falhou.stats && stats === null;
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-info"></div>
-      </div>
-    );
-  }
+  const agora = new Date();
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Avisos dos números</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Mensagens recebidas por número</h2>
           <p className="text-muted-foreground">
-            Cada número avisa o ConvoFlow quando uma mensagem chega ou muda de situação. Aqui você vê se esses avisos estão chegando.
+            Quando chegou a última mensagem de um cliente em cada número da Loja, no horário de Brasília.
           </p>
         </div>
-        <Button onClick={refreshData} disabled={refreshing} variant="outline">
-          <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-          Atualizar
-        </Button>
+        {numeros.length > 0 && (
+          <Button onClick={() => void ler()} disabled={lendo} variant="outline">
+            <RefreshCw className={`h-4 w-4 mr-2 ${lendo ? 'animate-spin' : ''}`} />
+            Atualizar
+          </Button>
+        )}
       </div>
 
-      {/* Stats Cards */}
-      {semStats && (
+      {numeros.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum número de WhatsApp nesta Loja ainda.</p>
+      ) : falhou && porNumero === null ? (
         <ErroAoCarregar
-          cartao
-          oQue="os números dos avisos"
-          tentando={refreshing}
-          onTentarDeNovo={() => void refreshData()}
+          oQue="as mensagens recebidas por número"
+          tentando={lendo}
+          onTentarDeNovo={() => void ler()}
         />
-      )}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Avisos recebidos</CardTitle>
-            <Activity className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{semStats ? '—' : stats?.total_events || 0}</div>
-            <p className="text-xs text-muted-foreground">Últimas 24h</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Recebidos sem erro</CardTitle>
-            <CheckCircle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{semStats ? '—' : formatarPorcentagem(stats?.success_rate ?? 0)}</div>
-            <p className="text-xs text-muted-foreground">Dos avisos recebidos</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Tempo médio</CardTitle>
-            <Zap className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{semStats ? '—' : formatDuration(stats?.avg_processing_time || 0)}</div>
-            <p className="text-xs text-muted-foreground">Para registrar cada aviso</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Erros</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{semStats ? '—' : stats?.error_count || 0}</div>
-            <p className="text-xs text-muted-foreground">Últimas 24h</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Última hora</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{semStats ? '—' : stats?.events_last_hour || 0}</div>
-            <p className="text-xs text-muted-foreground">Avisos recebidos</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Tabs defaultValue="logs" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="logs">Últimos avisos</TabsTrigger>
-          <TabsTrigger value="instances">Estado dos números</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="logs" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Últimos avisos</CardTitle>
-              <CardDescription>
-                Os 50 avisos mais recentes de todos os números
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {falhou.logs && !logsCarregados ? (
-                <ErroAoCarregar
-                  compacto
-                  oQue="os últimos avisos"
-                  tentando={refreshing}
-                  onTentarDeNovo={() => void refreshData()}
-                />
-              ) : (
-              <ScrollArea className="h-96">
-                <ResponsiveTable
-                  ariaLabel="Últimos avisos dos números"
-                  rows={logs}
-                  rowKey={(log) => log.id}
-                  empty="Nenhum evento ainda."
-                  columns={[
-                    { key: 'instancia', header: 'Número', card: 'title', cellClassName: 'font-medium', cell: (log) => log.instance_name },
-                    { key: 'evento', header: 'Tipo de aviso', card: 'badge', cell: (log) => <Badge variant="outline">{nomeDoAviso(log.event_type)}</Badge> },
-                    { key: 'status', header: 'Resultado', card: 'badge', cell: (log) => getStatusBadge(log.http_status) },
-                    { key: 'tempo', header: 'Tempo', cell: (log) => formatDuration(log.processing_time_ms) },
-                    { key: 'quando', header: 'Quando', cell: (log) => formatRelativeTime(log.created_at) },
-                  ]}
-                />
-              </ScrollArea>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="instances" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Estado dos números</CardTitle>
-              <CardDescription>
-                Como está cada número de WhatsApp agora
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {falhou.numeros && !numerosCarregados ? (
-                <ErroAoCarregar
-                  compacto
-                  oQue="o estado dos números"
-                  tentando={refreshing}
-                  onTentarDeNovo={() => void refreshData()}
-                />
-              ) : instanceStatuses.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nenhum número mandou aviso nas últimas 24 horas.</p>
-              ) : (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {instanceStatuses.map((instance) => (
-                  <Card key={instance.instance_name}>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">
-                        {instance.instance_name}
-                      </CardTitle>
-                      {getStatusIcon(instance.status)}
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                          <span>Avisos:</span>
-                          <span className="font-medium">{instance.event_count}</span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span>Erros:</span>
-                          <span className="font-medium text-destructive">{instance.error_count}</span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span>Último aviso:</span>
-                          <span className="text-muted-foreground">
-                            {formatRelativeTime(instance.last_event)}
-                          </span>
-                        </div>
+      ) : porNumero === null ? (
+        <div className="flex items-center justify-center h-32" aria-busy="true">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-info" />
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {numeros.map((numero) => {
+            const linha = porNumero.get(numero.id);
+            const ultima = linha?.ultima_recebida_em ? new Date(linha.ultima_recebida_em) : null;
+            const quantas = Number(linha?.recebidas_24h ?? 0);
+            return (
+              <Card key={numero.id}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">{numero.name || 'Número sem nome'}</CardTitle>
+                  <MessageSquare className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                </CardHeader>
+                <CardContent>
+                  {ultima ? (
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between gap-2">
+                        <span>Última mensagem recebida:</span>
+                        <span className="text-right text-muted-foreground">
+                          {haQuantoTempo(ultima, agora)} ({dataHoraCurtaEmBrasilia(ultima)})
+                        </span>
                       </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+                      <div className="flex justify-between gap-2">
+                        <span>Recebidas nas últimas 24 horas:</span>
+                        <span className="font-medium" data-testid={`recebidas-24h-${numero.id}`}>{quantas}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <CardDescription>Nenhuma mensagem recebida ainda neste número.</CardDescription>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

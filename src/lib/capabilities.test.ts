@@ -73,6 +73,16 @@ describe('can() do servidor — o que cada role NÃO pode', () => {
     expect(canServer('atendente', 'campaigns.view_convos')).toBe(true);
   });
 
+  it('excluir contato: Gestor, Gerente e Superadmin, nunca o Atendente (checkup 2026-12, lote F)', () => {
+    expect(ALL_CAPABILITIES).toContain('contacts.delete');
+    expect(canServer('atendente', 'contacts.delete' as ServerCapability)).toBe(false);
+    expect(canServer('gestor', 'contacts.delete' as ServerCapability)).toBe(true);
+    expect(canServer('gerente', 'contacts.delete' as ServerCapability)).toBe(true);
+    expect(canServer('superadmin', 'contacts.delete' as ServerCapability)).toBe(true);
+    // Role desconhecida cai no Atendente: não exclui.
+    expect(canServer('lixo', 'contacts.delete' as ServerCapability)).toBe(false);
+  });
+
   it('gestor dispara campanha e configura WhatsApp, mas não troca de Loja', () => {
     expect(canServer('gestor', 'campaigns.dispatch')).toBe(true);
     expect(canServer('gestor', 'whatsapp.configure')).toBe(true);

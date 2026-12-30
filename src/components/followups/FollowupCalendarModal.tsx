@@ -10,6 +10,37 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock, User, Loader2 } from 'lucide-react';
 import { useFollowups } from '@/hooks/useFollowups';
 import type { IndividualFollowup } from '@/lib/followups/types';
+import {
+  dataParaCalendario,
+  diaDeIso,
+  diaDoCalendario,
+  diaEmBrasilia,
+  diaIso,
+  horaEmBrasilia,
+} from '@/lib/datas/brasilia';
+
+/**
+ * O instante do follow up: o envio agendado usa scheduled_at; o manual (tarefa)
+ * só tem due_date. A mesma regra de FollowupScheduler (checkup 2026-12, A4).
+ */
+function instanteDoFollowup(f: IndividualFollowup): string | null {
+  return (f.mode === 'scheduled' ? f.scheduled_at : null) ?? f.due_date ?? null;
+}
+
+/** O dia de Brasília do follow up, "AAAA-MM-DD". */
+function diaDoFollowup(f: IndividualFollowup): string | null {
+  const iso = instanteDoFollowup(f);
+  return iso ? diaIso(diaEmBrasilia(new Date(iso))) : null;
+}
+
+/** "Hoje" de Brasília, "AAAA-MM-DD", em qualquer fuso do computador. */
+const hojeEmBrasilia = () => diaIso(diaEmBrasilia());
+
+/** "29 de dezembro" de um "AAAA-MM-DD", sem passar por UTC. */
+const nomeDoDia = (dia: string) =>
+  dataParaCalendario(diaDeIso(dia)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+
+const PRIORIDADE: Record<string, string> = { high: 'Alta', medium: 'Média', low: 'Baixa' };
 
 interface FollowupCalendarModalProps {
   isOpen: boolean;
@@ -20,7 +51,7 @@ interface FollowupCalendarModalProps {
 
 export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModalProps) => {
   const { followups, loading, falhou, tentarDeNovo, tentando } = useFollowups();
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState(() => dataParaCalendario(diaEmBrasilia()));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [viewType, setViewType] = useState<'month' | 'week'>('month');
 
@@ -29,8 +60,8 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
     const grouped: Record<string, IndividualFollowup[]> = {};
     
     followups.forEach(followup => {
-      if (followup.scheduled_at) {
-        const dateKey = followup.scheduled_at.split('T')[0]!;
+      const dateKey = diaDoFollowup(followup);
+      if (dateKey) {
         if (!grouped[dateKey]) {
           grouped[dateKey] = [];
         }
@@ -57,7 +88,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
       days.push({
         date: prevDate,
         isCurrentMonth: false,
-        dateString: prevDate.toISOString().split('T')[0]!
+        dateString: diaIso(diaDoCalendario(prevDate))
       });
     }
     
@@ -67,7 +98,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
       days.push({
         date: currentDateObj,
         isCurrentMonth: true,
-        dateString: currentDateObj.toISOString().split('T')[0]!
+        dateString: diaIso(diaDoCalendario(currentDateObj))
       });
     }
     
@@ -90,8 +121,8 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
   };
 
   const goToToday = () => {
-    setCurrentDate(new Date());
-    setSelectedDate(new Date().toISOString().split('T')[0]!);
+    setCurrentDate(dataParaCalendario(diaEmBrasilia()));
+    setSelectedDate(hojeEmBrasilia());
   };
 
   const getPriorityColor = (priority: string) => {
@@ -116,11 +147,8 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
   const selectedEvents = selectedDate ? followupsByDate[selectedDate] || [] : [];
 
   const formatFollowupTime = (followup: IndividualFollowup) => {
-    if (followup.scheduled_at) {
-      const date = new Date(followup.scheduled_at);
-      return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    }
-    return '';
+    const iso = instanteDoFollowup(followup);
+    return iso ? horaEmBrasilia(new Date(iso)) : '';
   };
 
   const getFollowupTitle = (followup: IndividualFollowup) => {
@@ -198,7 +226,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
                         {days.map((day, index) => {
                           const events = followupsByDate[day.dateString] || [];
                           const isSelected = selectedDate === day.dateString;
-                          const isToday = day.dateString === new Date().toISOString().split('T')[0];
+                          const isToday = day.dateString === hojeEmBrasilia();
                           
                           return (
                             <div
@@ -206,6 +234,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
                               role="button"
                               tabIndex={0}
                               aria-pressed={isSelected}
+                              aria-current={isToday ? 'date' : undefined}
                               aria-label={`${day.date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, ${events.length === 0 ? 'nenhum follow up' : events.length === 1 ? '1 follow up' : `${events.length} follow ups`}`}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {
@@ -260,13 +289,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg">
-                    {selectedDate ? 
-                      new Date(selectedDate).toLocaleDateString('pt-BR', { 
-                        day: 'numeric', 
-                        month: 'long' 
-                      }) : 
-                      'Selecione um dia'
-                    }
+                    {selectedDate ? nomeDoDia(selectedDate) : 'Selecione um dia'}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -291,7 +314,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
                               </div>
                             </div>
                             <Badge className={getPriorityColor(followup.priority)}>
-                              {followup.priority}
+                              {PRIORIDADE[followup.priority] ?? followup.priority}
                             </Badge>
                           </div>
                           <div className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -314,7 +337,7 @@ export const FollowupCalendarModal = ({ isOpen, onClose }: FollowupCalendarModal
                       <p>Nenhum follow up agendado</p>
                       {selectedDate && (
                         <p className="text-xs mt-1">
-                          para {new Date(selectedDate).toLocaleDateString('pt-BR')}
+                          para {dataParaCalendario(diaDeIso(selectedDate)).toLocaleDateString('pt-BR')}
                         </p>
                       )}
                     </div>

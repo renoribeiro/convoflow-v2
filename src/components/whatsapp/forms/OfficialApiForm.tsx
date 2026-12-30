@@ -75,7 +75,11 @@ export const OfficialApiForm = ({ values, onChange, loading, onSignupSuccess, av
       </Alert>
 
       <div className="space-y-2">
-        <Label htmlFor="meta-name">Nome do número *</Label>
+        {/* Na conexão automática o nome é opcional (o código aceita vazio); nos
+            campos de Avançado ele é obrigatório (checkup C38.5). */}
+        <Label htmlFor="meta-name">
+          {embeddedSignupAvailable && !avancado ? 'Nome do número (opcional)' : 'Nome do número *'}
+        </Label>
         <Input
           id="meta-name"
           placeholder="Ex: WhatsApp Vendas"

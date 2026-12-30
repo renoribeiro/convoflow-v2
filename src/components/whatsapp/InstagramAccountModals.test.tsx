@@ -89,6 +89,8 @@ describe('Excluir conta do Instagram', () => {
     expect(screen.queryByRole('button', { name: /Excluir/ })).toBeNull();
     expect(screen.getByTestId('delete-counts')).toHaveTextContent('Mensagens9');
     expect(dialogText()).toContain('reconectar');
+    // O botão de verdade, no cartão da conta (C37.3).
+    expect(dialogText()).toContain('use "Reconectar", no cartão da conta');
     expect(dialogText()).not.toMatch(/QR Code|Desconectar|Conectar número/);
     expect(dialogText()).not.toMatch(/inst[aâ]ncia/i);
   });

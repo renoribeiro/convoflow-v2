@@ -3,8 +3,7 @@ import { AlertTriangle, RefreshCw, Home, Bug } from 'lucide-react';
 import { Button } from './ui/button';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { captureError, addBreadcrumb } from '@/lib/sentry';
-import { caminhoLimpo } from '@/lib/logging/caminhoLimpo';
+import { logger } from '@/lib/logger';
 
 interface Props {
   children: ReactNode;
@@ -40,12 +39,6 @@ class ErrorBoundary extends Component<Props, State> {
   override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     const { onError, level = 'component' } = this.props;
 
-    // Add breadcrumb for debugging
-    addBreadcrumb('Error boundary triggered', 'error', {
-      level,
-      errorId: this.state.errorId,
-    });
-
     // Log do erro
     console.error('Error caught by boundary:', {
       error: error.message,
@@ -61,22 +54,18 @@ class ErrorBoundary extends Component<Props, State> {
       onError(error, errorInfo);
     }
 
-    // Report error to Sentry (in production)
+    // Registro do erro (S11 passo 2): vai para erros_do_site pelo logger,
+    // que só manda no site publicado e só a lista fechada de campos.
     if (import.meta.env.PROD) {
-      this.reportError(error, errorInfo);
+      this.reportError(error);
     }
 
     this.setState({ errorInfo });
   }
 
-  private reportError = (error: Error, errorInfo: ErrorInfo) => {
-    // Use Sentry for error reporting
-    captureError(error, {
-      componentStack: errorInfo.componentStack,
-      userAgent: navigator.userAgent,
-      url: caminhoLimpo(window.location.pathname),
-      errorId: this.state.errorId,
-      level: this.props.level,
+  private reportError = (error: Error) => {
+    logger.error('A tela quebrou (tela de erro inesperado)', undefined, error, {
+      component: `ErrorBoundary ${this.props.level ?? 'component'}`,
     });
   };
 

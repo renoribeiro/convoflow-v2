@@ -20,6 +20,7 @@ import {
 import { useFollowupMutations } from '@/hooks/useFollowups';
 import { toast } from 'sonner';
 import { Calendar, Clock, User } from 'lucide-react';
+import { diaDeIso, diaEmBrasilia, diaIso, instanteEmBrasilia } from '@/lib/datas/brasilia';
 
 interface FollowupModalProps {
   isOpen: boolean;
@@ -58,8 +59,14 @@ export function FollowupModal({ isOpen, onClose, contactId, contactName }: Follo
     setIsLoading(true);
 
     try {
-      const scheduledDateTime = new Date(`${scheduledDate}T${scheduledTime}`);
-      
+      // O dia e a hora escolhidos são de Brasília, em qualquer computador
+      // (checkup 2026-12, A4; a mesma conta de FollowupScheduler).
+      const scheduledDateTime = instanteEmBrasilia(diaDeIso(scheduledDate), scheduledTime);
+      if (!scheduledDateTime) {
+        toast.error('Confira o horário: ele precisa estar no formato 14:30.');
+        return;
+      }
+
       // As colunas de individual_followups, como a tela de Follow ups grava um
       // follow up manual: o título é a tarefa (task), a descrição vai nas notas
       // e a data e a hora são o prazo (due_date). A janela não pergunta a
@@ -99,8 +106,9 @@ export function FollowupModal({ isOpen, onClose, contactId, contactName }: Follo
     onClose();
   };
 
-  // Definir data mínima como hoje
-  const today = new Date().toISOString().split('T')[0];
+  // Data mínima: hoje em Brasília. toISOString() é UTC e, das 21h à meia
+  // noite, já dava o dia seguinte (checkup 2026-12, A4).
+  const today = diaIso(diaEmBrasilia());
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>

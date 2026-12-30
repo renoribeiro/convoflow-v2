@@ -228,7 +228,7 @@ export const AutomationAnalytics = ({ flowId }: AutomationAnalyticsProps) => {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="1d">Último dia</SelectItem>
+                <SelectItem value="1d">Últimas 24 horas</SelectItem>
                 <SelectItem value="7d">Últimos 7 dias</SelectItem>
                 <SelectItem value="30d">Últimos 30 dias</SelectItem>
                 <SelectItem value="90d">Últimos 90 dias</SelectItem>

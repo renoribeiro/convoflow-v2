@@ -25,7 +25,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 const PERIOD_LABELS: Record<string, string> = {
   today: 'Últimas 24 horas',
-  '1day': 'Último dia',
+  '1day': 'Últimas 24 horas',
   '7days': 'Últimos 7 dias',
   '14days': 'Últimos 14 dias',
   '30days': 'Últimos 30 dias',

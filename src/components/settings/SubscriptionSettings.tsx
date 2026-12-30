@@ -850,7 +850,7 @@ export const SubscriptionSettings = () => {
         isOpen={confirmarRetomada}
         onClose={() => setConfirmarRetomada(false)}
         onConfirm={desfazerCancelamento}
-        title="Retomar a assinatura?"
+        title="Desfazer o cancelamento?"
         description={
           pagaPorBoleto
             ? 'A assinatura volta a renovar sozinha, e o boleto da próxima mensalidade chega por email na data de renovação.'
@@ -858,7 +858,7 @@ export const SubscriptionSettings = () => {
         }
         reversivel
         comoDesfazer='"Cancelar assinatura", nesta mesma tela.'
-        confirmText="Retomar assinatura"
+        confirmText="Desfazer cancelamento"
         isLoading={ocupado === 'desfazer'}
         icon={<RotateCcw className="h-5 w-5" />}
       />

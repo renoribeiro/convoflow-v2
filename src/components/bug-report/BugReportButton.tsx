@@ -17,6 +17,7 @@ import { useTenant } from '@/contexts/TenantContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { AnyUserRole, roleLabel } from '@/types/userHierarchy';
 import { logger } from '@/lib/logger';
+import { caminhoLimpo } from '@/lib/logging/caminhoLimpo';
 import { cn } from '@/lib/utils';
 
 const BUCKET = 'bug-reports';
@@ -220,7 +221,9 @@ export const BugReportButton: React.FC<BugReportButtonProps> = ({
         attachmentType = file.type.startsWith('video/') ? 'video' : 'image';
       }
 
-      const pageUrl = window.location.href;
+      // Só o caminho limpo (checkup 2026-12, S11): o endereço completo levava
+      // ?contact=<id>, #access_token=... e outros códigos para o banco e o email.
+      const pageUrl = caminhoLimpo(window.location.pathname);
       const userRoleLabel = roleLabel(profile?.role as AnyUserRole | undefined);
       // Loja = linha de tenants com kind='store' (hierarquia V2).
       const storeId = (tenant as any)?.kind === 'store' ? tenant?.id ?? null : null;

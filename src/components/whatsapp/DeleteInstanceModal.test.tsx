@@ -153,6 +153,14 @@ describe('DeleteInstanceModal — estados', () => {
     expect(screen.queryByText(/Na Meta, nada muda/)).toBeNull();
   });
 
+  it('recusada (QR Code): aponta o botão "Conectar pelo QR Code" da linha do número, sem "instância" (C37.3)', async () => {
+    stubPreview({ ok: false, reason: 'has_history', counts: VAGA_CERTA, total: 3104, message: 'x' });
+    renderModal({ instance: { ...baseInstance, provider: 'evolution' } });
+    await screen.findByText('Exclusão recusada: este número guarda histórico');
+    expect(screen.getByText(/Use "Conectar pelo QR Code", o ícone de QR Code na linha do número\./)).toBeInTheDocument();
+    expect(screen.queryByText(/na linha da instância/)).toBeNull();
+  });
+
   it('vazia (WAHA): diz que a sessão é apagada no servidor do cliente', async () => {
     stubPreview({ ok: true, reason: 'empty', counts: ZERO, total: 0 });
     renderModal({ instance: { ...baseInstance, provider: 'waha' } });

@@ -72,6 +72,21 @@ describe('QRCodeModal', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  it('só fala em código de pareamento quando o servidor manda um (C38.4)', async () => {
+    acao.mockResolvedValue({ ok: true, state: 'qrcode', qr: QR1 });
+    abrir();
+    expect(await screen.findByAltText('QR Code para conexão WhatsApp')).toBeInTheDocument();
+    expect(screen.getByText(/escaneando o QR Code/)).toBeInTheDocument();
+    expect(screen.queryByText(/código de pareamento/)).not.toBeInTheDocument();
+  });
+
+  it('com código de pareamento, a frase oferece os dois jeitos', async () => {
+    acao.mockResolvedValue({ ok: true, state: 'qrcode', qr: QR1, pairing_code: 'ABCD1234' });
+    abrir();
+    expect(await screen.findByText('ABCD1234')).toBeInTheDocument();
+    expect(screen.getByText(/escaneando o QR Code ou usando o código de pareamento/)).toBeInTheDocument();
+  });
+
   it('mostra a frase do servidor quando não dá, e não tenta conectar de novo sozinha', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     acao.mockResolvedValue({ ok: false, reason: 'no_credentials', error: 'Este número não tem chave salva no ConvoFlow.' });

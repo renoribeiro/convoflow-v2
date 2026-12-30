@@ -86,9 +86,11 @@ export default defineConfig(({ mode }) => {
       // PWA Plugin - only in production
       VitePWA({
         registerType: 'autoUpdate',
-        // O registro sai do src/lib/pwa/atualizacao.ts (procura versão nova a
-        // cada volta para a tela); com o módulo virtual em uso o plugin não
-        // injeta mais o registerSW.js.
+        // O registro é nosso, em src/lib/pwa/atualizacao.ts: procura versão
+        // nova a cada volta para a tela e só troca na próxima mudança de tela.
+        // Sem o registerSW.js do plugin e sem o módulo virtual, que recarrega
+        // todas as abas no meio do que a pessoa digita.
+        injectRegister: false,
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'robots.txt'],
         manifest: {
           name: 'ConvoFlow: atendimento e vendas pelo WhatsApp',
@@ -200,6 +202,12 @@ export default defineConfig(({ mode }) => {
               },
             },
           ],
+          // As três páginas legais vêm sempre do servidor: o link do email do
+          // aviso abre a versão publicada, não o index.html guardado (que
+          // mostrava a versão antiga até o service worker novo instalar).
+          // Sem âncora no fim: o Workbox compara caminho + ?versao=.
+          // Teste: src/lib/pwa/paginasLegais.test.ts.
+          navigateFallbackDenylist: [/^\/(terms-of-service|privacy-policy|exclusao-de-dados)/],
           // Clean old caches
           cleanupOutdatedCaches: true,
           // Skip waiting
