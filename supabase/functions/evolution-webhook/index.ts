@@ -4,6 +4,15 @@ import { contatoNovoDaEvolution, limparNomeDoPerfil } from '../_shared/nome-do-p
 import { origemDoContatoAntigo } from '../_shared/nome-do-lead.ts'
 import { resolverRemetenteEvolution, telefoneDoJid, numerosDaInstancia } from '../_shared/evolution-remetente.ts'
 import { aplicarAvisosDeStatus } from '../_shared/evolution-status.ts'
+import {
+  emSegundoPlano,
+  horaDoProvedor,
+  registrarIgnorada,
+  tipoDeEndereco,
+  type BancoDaIgnorada,
+  type MensagemIgnorada,
+} from '../_shared/mensagem-ignorada.ts'
+import { depsDoEvolution, resolverPeloServidor, type RegistroEvolution } from '../_shared/evolution-lid.ts'
 import { aplicarApagadas, depsDoBanco, type EventoDeApagada } from '../_shared/evolution-apagada.ts'
 import {
   baixadorDoEvolution,
@@ -192,6 +201,11 @@ serve(async (req) => {
         // A hora em que o webhook recebeu (startTime, no começo do atendimento):
         // o chatbot não toma como resposta o que chegou antes da pergunta.
         await processIncomingMessage(supabase, instance, instanceName, eventData as MessageData, sender, logger, midia, new Date(startTime).toISOString())
+        // As mensagens pendentes (sem telefone) deste número: nova tentativa em
+        // segundo plano, sem atrasar a resposta (2026-12-31).
+        if (credenciaisDaMidia) {
+          emSegundoPlano(tentarPendentes(supabase, instance, credenciaisDaMidia, sender, logger, midia))
+        }
         break
 
       case 'messages.update':
@@ -204,7 +218,7 @@ serve(async (req) => {
         break
 
       case 'send.message':
-        await processSentMessage(supabase, instance, instanceName, eventData as MessageData, sender, logger, midia)
+        await processSentMessage(supabase, instance, instanceName, eventData as MessageData, sender, logger, midia, 'send.message')
         break
 
       case 'connection.update':
@@ -297,25 +311,45 @@ async function processIncomingMessage(
 ) {
   const { key, message, messageTimestamp, pushName } = messageData
 
-  if (key.fromMe) {
+  // Toda saída sem gravar deixa rastro (2026-12-31, _shared/mensagem-ignorada.ts).
+  const rastro = (motivo: string, extra: Partial<MensagemIgnorada> = {}) =>
+    ignorarMensagem(supabase, instance, {
+      evento: 'messages.upsert',
+      motivo,
+      idDaMensagem: key?.id,
+      enviada: key?.fromMe === true,
+      tipoDoEndereco: tipoDeEndereco(key?.remoteJid),
+      tipoDaMensagem: extractMessageContent(message ?? {}).messageType,
+      ocorridaEm: messageTimestamp,
+      ...extra,
+    }, logger)
+
+  if (key?.fromMe) {
     // Mensagem que a Loja mandou pelo CELULAR (desde 2026-11-18): grava como
     // saída de pessoa, para a conversa mostrar e o bot do gatilho "Sem conversa
     // humana recente" parar. Espera um pouco para o envio feito pela tela, por
     // campanha ou pelo bot gravar a linha dele antes; processSentMessage não
     // grava de novo o que já tem o mesmo id e reconhece o eco do bot.
     const { messageType: tipo } = extractMessageContent(message ?? {})
-    if (!key.id) return
+    if (!key.id) return rastro('sem_id')
     const destino = resolverRemetenteEvolution({
       key, sender, telefoneDaInstancia: instance.phone_number, instancia: instanceName,
     })
-    if (!destino.ok) return
-    if (tipo === 'protocol' || tipo === 'reaction' || tipo === 'unknown') return
+    if (!destino.ok) {
+      // Sem telefone (@lid) ou com o número da própria Loja no lugar: fica
+      // pendente e o servidor procura o telefone depois (_shared/evolution-lid.ts).
+      return rastro(destino.motivo, {
+        situacao: motivoPendente(destino.motivo, true) ? 'pendente' : 'ignorada',
+        tipoDoEndereco: destino.motivo === 'alt_do_proprio_numero' ? 'lid' : tipoDeEndereco(key.remoteJid),
+      })
+    }
+    if (tipo === 'protocol' || tipo === 'reaction' || tipo === 'unknown') return rastro('tipo_sem_conteudo')
     await new Promise((r) => setTimeout(r, 2500))
-    await processSentMessage(supabase, instance, instanceName, messageData, sender, logger, midia)
+    await processSentMessage(supabase, instance, instanceName, messageData, sender, logger, midia, 'messages.upsert')
     return
   }
 
-  if (!key?.id) return
+  if (!key?.id) return rastro('sem_id')
 
   // Determine message content and type
   const { content: rawMessageContent, messageType } = extractMessageContent(message)
@@ -331,7 +365,7 @@ async function processIncomingMessage(
     if (remetente.motivo === 'lid_sem_telefone' || remetente.motivo === 'sem_telefone' || remetente.motivo === 'numero_da_instancia') {
       logger.warn('Inbound message ignored: sender not resolved', { motivo: remetente.motivo, id: key.id, instanceName })
     }
-    return;
+    return rastro(remetente.motivo, { situacao: motivoPendente(remetente.motivo, false) ? 'pendente' : 'ignorada' });
   }
   const phone = remetente.telefone
 
@@ -348,7 +382,7 @@ async function processIncomingMessage(
   if (!contact) {
     // Com a primeira mensagem (sessão 2 do Lead novo): o "Entra um contato
     // novo" sai com o texto, como na Meta e no WAHA.
-    const { data: newContact } = await supabase.from('contacts').insert(contatoNovoDaEvolution({
+    const { data: newContact, error: erroDoContato } = await supabase.from('contacts').insert(contatoNovoDaEvolution({
       telefone: phone,
       pushName,
       tenantId: instance.tenant_id,
@@ -356,6 +390,17 @@ async function processIncomingMessage(
       primeiraMensagem: rawMessageContent,
     })).select('id, name, name_source').single();
     contact = newContact;
+    if (!contact && (erroDoContato as { code?: string } | null)?.code === '23505') {
+      // Duas mensagens da mesma pessoa ao mesmo tempo: a outra criou o contato.
+      const { data: existente } = await supabase
+        .from('contacts')
+        .select('id, name, name_source')
+        .eq('phone', phone)
+        .eq('tenant_id', instance.tenant_id)
+        .eq('whatsapp_instance_id', instance.id)
+        .maybeSingle();
+      contact = existente;
+    }
   } else if (pushName && (!contact.name || contact.name === phone)) {
     // Contato existia com nome placeholder (igual ao phone) — promover ao pushName recebido.
     await supabase
@@ -374,7 +419,7 @@ async function processIncomingMessage(
     }
   }
 
-  if (!contact) return;
+  if (!contact) return rastro('contato_nao_gravado');
 
   // V4: opt-out por palavra-chave — apenas mensagens de texto puro.
   // Verifica antes do processamento normal; é idempotente e best-effort.
@@ -421,8 +466,12 @@ async function processIncomingMessage(
     logger.info('Repeated delivery of the same message id; skipping side effects', { id: key.id, instanceName })
     return
   }
-  if (erroAoGravar) {
-    logger.warn('Inbound message insert failed (continuing)', { id: key.id, code: (erroAoGravar as { code?: string }).code })
+  if (erroAoGravar || !linhaRecebida?.id) {
+    // Mensagem que não foi gravada não aciona bot, automação nem nada
+    // (2026-12-31): antes o bot respondia a uma mensagem que a conversa não
+    // mostrava. Fica o rastro, com o código do erro no registro.
+    logger.warn('Inbound message insert failed; side effects skipped', { id: key.id, code: (erroAoGravar as { code?: string } | null)?.code ?? null })
+    return rastro('erro_ao_gravar')
   }
 
   // Foto, áudio, vídeo, documento, figurinha: o arquivo vem em segundo plano.
@@ -817,12 +866,25 @@ async function processSentMessage(
   sender: string | undefined,
   logger: any,
   midia: ContextoDaMidia | null = null,
+  evento: 'messages.upsert' | 'send.message' = 'send.message',
 ) {
   const { key, message, messageTimestamp } = messageData;
 
-  if (!key?.id || !key.fromMe) return;
+  const { content, messageType } = extractMessageContent(message ?? {});
+  const rastro = (motivo: string, extra: Partial<MensagemIgnorada> = {}) =>
+    ignorarMensagem(supabase, instance, {
+      evento,
+      motivo,
+      idDaMensagem: key?.id,
+      enviada: true,
+      tipoDoEndereco: tipoDeEndereco(key?.remoteJid),
+      tipoDaMensagem: messageType,
+      ocorridaEm: messageTimestamp,
+      ...extra,
+    }, logger);
 
-  const { content, messageType } = extractMessageContent(message);
+  if (!key?.fromMe) return;
+  if (!key.id) return rastro('sem_id');
 
   // O destino (mesma regra da entrada, _shared/evolution-remetente.ts): nunca
   // grupo, status, canal nem o próprio número (mensagem para si mesmo).
@@ -830,23 +892,20 @@ async function processSentMessage(
     key, sender, telefoneDaInstancia: instance.phone_number, instancia: instanceName,
   });
   if (!destino.ok) {
-    if (destino.motivo === 'lid_sem_telefone') {
-      logger.warn('Sent message has LID remoteJid without alt — skip', { id: key.id });
-    }
-    return;
+    return rastro(destino.motivo, {
+      situacao: motivoPendente(destino.motivo, true) ? 'pendente' : 'ignorada',
+      tipoDoEndereco: destino.motivo === 'alt_do_proprio_numero' ? 'lid' : tipoDeEndereco(key.remoteJid),
+    });
   }
   const phone = destino.telefone;
 
-  // Find the contact — escopo por instância
-  const { data: contact } = await supabase
-    .from('contacts')
-    .select('id')
-    .eq('phone', phone)
-    .eq('tenant_id', instance.tenant_id)
-    .eq('whatsapp_instance_id', instance.id)
-    .maybeSingle();
-
-  if (!contact) return;
+  // Find the contact — escopo por instância. Quem ainda não é contato vira
+  // contato agora (decisão de 2026-12-31): a conversa existe desde a primeira
+  // mensagem da Loja, mas o contato só "nasce" (contato novo, Lead novo,
+  // automação, bot de boas-vindas) na primeira mensagem dele. Regras no banco:
+  // contacts.aguarda_cliente, migração 20270104000001.
+  const contact = await acharOuCriarContatoDoCelular(supabase, instance, phone, logger);
+  if (!contact) return rastro('contato_nao_gravado');
 
   // Check if message already exists (avoid duplicates)
   const { data: existingMsg } = await supabase
@@ -891,7 +950,7 @@ async function processSentMessage(
   // Trigger BEFORE INSERT já gerencia a conversa por (contact, tenant).
   // Como contatos agora são per-instance, a conversa naturalmente também fica per-instance.
 
-  const { data: linhaEnviada } = await supabase.from('messages').insert({
+  const { data: linhaEnviada, error: erroAoGravar } = await supabase.from('messages').insert({
     contact_id: contact.id,
     tenant_id: instance.tenant_id,
     whatsapp_instance_id: instance.id,
@@ -901,6 +960,16 @@ async function processSentMessage(
     evolution_message_id: key.id,
     status: 'sent',
   }).select('id').maybeSingle();
+
+  // A mesma mensagem já gravada por outro caminho ao mesmo tempo: nada a fazer.
+  if (ehEntregaRepetida(erroAoGravar, key.id)) {
+    logger.info('Sent message already recorded', { id: key.id });
+    return;
+  }
+  if (erroAoGravar || !linhaEnviada?.id) {
+    logger.warn('Sent message insert failed', { id: key.id, code: (erroAoGravar as { code?: string } | null)?.code ?? null });
+    return rastro('erro_ao_gravar');
+  }
 
   logger.info('Sent message recorded', { id: key.id, messageType });
 
@@ -921,6 +990,193 @@ async function processSentMessage(
 interface ContextoDaMidia {
   supabase: SupabaseClient;
   baixar: DepsDaMidia['baixar'];
+}
+
+// ============================================
+// Mensagens não gravadas (2026-12-31)
+// ============================================
+// Regra completa e números: docs/RUNBOOK_mensagens_ignoradas.md.
+
+type InstanciaDoWebhook = { id: string; tenant_id: string; instance_key: string; phone_number?: string | null };
+
+/** Grava o rastro em segundo plano: a resposta ao Evolution não espera. */
+function ignorarMensagem(
+  supabase: SupabaseClient,
+  instance: { id: string; tenant_id: string },
+  p: Omit<MensagemIgnorada, 'tenantId' | 'instanciaId' | 'provedor'>,
+  logger: any,
+): void {
+  emSegundoPlano(registrarIgnorada(supabase as unknown as BancoDaIgnorada, {
+    ...p,
+    tenantId: instance.tenant_id,
+    instanciaId: instance.id,
+    provedor: 'evolution',
+  }, logger));
+}
+
+/**
+ * Motivos em que o telefone pode aparecer depois no servidor do Evolution:
+ * a mensagem fica pendente. Na saída, o "próprio número" também (pode ser o
+ * número da Loja no lugar do da pessoa; o servidor diz se era para si mesmo).
+ */
+function motivoPendente(motivo: string, enviada: boolean): boolean {
+  if (motivo === 'lid_sem_telefone' || motivo === 'alt_do_proprio_numero') return true;
+  return enviada && motivo === 'numero_da_instancia';
+}
+
+/**
+ * O contato do telefone neste número; se não existe, cria como "aguarda o
+ * cliente" (nome = telefone: o pushName de mensagem da Loja é o perfil da
+ * PRÓPRIA Loja). Conflito com outra criação ao mesmo tempo: relê.
+ */
+async function acharOuCriarContatoDoCelular(
+  supabase: SupabaseClient,
+  instance: { id: string; tenant_id: string },
+  phone: string,
+  logger: any,
+): Promise<{ id: string } | null> {
+  const buscar = () => supabase
+    .from('contacts')
+    .select('id')
+    .eq('phone', phone)
+    .eq('tenant_id', instance.tenant_id)
+    .eq('whatsapp_instance_id', instance.id)
+    .maybeSingle();
+  const { data: achado } = await buscar();
+  if (achado) return achado;
+  const { data: criado, error } = await supabase.from('contacts').insert({
+    phone,
+    name: phone,
+    name_source: 'telefone',
+    tenant_id: instance.tenant_id,
+    whatsapp_instance_id: instance.id,
+    aguarda_cliente: true,
+    nasceu_do_celular_em: new Date().toISOString(),
+  }).select('id').single();
+  if (criado) {
+    logger.info('Contact created by a message sent from the phone (awaiting client)', { contactId: criado.id });
+    return criado;
+  }
+  if ((error as { code?: string } | null)?.code === '23505') {
+    const { data: outro } = await buscar();
+    return outro ?? null;
+  }
+  logger.warn('Contact from phone message not created', { code: (error as { code?: string } | null)?.code ?? null });
+  return null;
+}
+
+/**
+ * Tenta de novo, em segundo plano, até 3 mensagens pendentes deste número
+ * (as que o banco libera: espera crescente, até 7 dias). Achou o telefone:
+ * grava com a data original e a marca `recuperada` (inerte: não aciona bot,
+ * automação, aviso nem distribuição). Nunca chuta o telefone.
+ */
+async function tentarPendentes(
+  supabase: SupabaseClient,
+  instance: InstanciaDoWebhook,
+  credenciais: { baseUrl: string; apiKey: string },
+  sender: string | undefined,
+  logger: any,
+  midia: ContextoDaMidia | null,
+): Promise<void> {
+  const { data: pendentes, error } = await supabase.rpc('mensagens_ignoradas_pegar', { p_instancia: instance.id, p_limite: 3 });
+  if (error) {
+    logger.warn('Pending messages: claim failed', { code: (error as { code?: string }).code ?? null });
+    return;
+  }
+  if (!Array.isArray(pendentes) || pendentes.length === 0) return;
+
+  const deps = depsDoEvolution({ baseUrl: credenciais.baseUrl, apiKey: credenciais.apiKey, instancia: instance.instance_key });
+  const proprios = numerosDaInstancia(sender, instance.phone_number);
+
+  for (const p of pendentes as Array<{ id: string; id_da_mensagem: string | null }>) {
+    if (!p.id_da_mensagem) continue;
+    const inicio = Date.now();
+    const r = await resolverPeloServidor(p.id_da_mensagem, proprios, deps);
+    if (r.situacao === 'pendente') {
+      logger.info('Pending message still unresolved', { id: p.id_da_mensagem, detalhe: r.detalhe, ms: Date.now() - inicio });
+      continue;
+    }
+    if (r.situacao === 'sem_solucao') {
+      await supabase.from('mensagens_ignoradas')
+        .update({ situacao: 'sem_solucao', detalhe: r.detalhe, tentar_depois_de: null })
+        .eq('id', p.id);
+      logger.info('Pending message closed without phone', { id: p.id_da_mensagem, detalhe: r.detalhe, ms: Date.now() - inicio });
+      continue;
+    }
+    const gravada = await gravarResolvida(supabase, instance, r.telefone, r.registro, p.id_da_mensagem, logger, midia);
+    await supabase.from('mensagens_ignoradas')
+      .update(gravada.ok
+        ? { situacao: 'resolvida', resolvida_em: new Date().toISOString(), message_id: gravada.messageId, tentar_depois_de: null }
+        : { situacao: 'sem_solucao', detalhe: gravada.detalhe, tentar_depois_de: null })
+      .eq('id', p.id);
+    logger.info('Pending message resolved', { id: p.id_da_mensagem, gravada: gravada.ok, ms: Date.now() - inicio });
+  }
+}
+
+async function gravarResolvida(
+  supabase: SupabaseClient,
+  instance: InstanciaDoWebhook,
+  phone: string,
+  registro: RegistroEvolution,
+  idDaMensagem: string,
+  logger: any,
+  midia: ContextoDaMidia | null,
+): Promise<{ ok: true; messageId: string } | { ok: false; detalhe: string }> {
+  const { content, messageType } = extractMessageContent(registro.message ?? {});
+  if (messageType === 'protocol' || messageType === 'reaction' || messageType === 'unknown') {
+    return { ok: false, detalhe: 'tipo_sem_conteudo' };
+  }
+  const enviada = registro.key?.fromMe === true;
+
+  const { data: jaExiste } = await supabase.from('messages').select('id').eq('evolution_message_id', idDaMensagem).maybeSingle();
+  if (jaExiste?.id) return { ok: true, messageId: jaExiste.id };
+
+  const contact = await acharOuCriarContatoDoCelular(supabase, instance, phone, logger);
+  if (!contact) return { ok: false, detalhe: 'contato_nao_gravado' };
+
+  const chave = registro.key ?? {};
+  const { data: linha, error } = await supabase.from('messages').insert({
+    contact_id: contact.id,
+    tenant_id: instance.tenant_id,
+    whatsapp_instance_id: instance.id,
+    direction: enviada ? 'outbound' : 'inbound',
+    message_type: messageType,
+    content,
+    evolution_message_id: idDaMensagem,
+    status: enviada ? 'sent' : 'received',
+    created_at: horaDoProvedor(registro.messageTimestamp) ?? new Date().toISOString(),
+    metadata: {
+      evolution: {
+        remoteJid: typeof chave.remoteJid === 'string' ? chave.remoteJid : null,
+        remoteJidAlt: typeof chave.remoteJidAlt === 'string' ? chave.remoteJidAlt : null,
+        participant: null,
+        fromMe: enviada,
+        instance: instance.instance_key,
+      },
+      recuperada: true,
+      recuperada_em: new Date().toISOString(),
+      recuperada_por: 'pendente',
+    },
+  }).select('id').maybeSingle();
+
+  if (ehEntregaRepetida(error, idDaMensagem)) {
+    const { data: outra } = await supabase.from('messages').select('id').eq('evolution_message_id', idDaMensagem).maybeSingle();
+    return outra?.id ? { ok: true, messageId: outra.id } : { ok: false, detalhe: 'erro_ao_gravar' };
+  }
+  if (error || !linha?.id) return { ok: false, detalhe: 'erro_ao_gravar' };
+
+  if (ehTipoDeMidia(messageType)) {
+    agendarMidiaDaEvolution(midia, {
+      linhaId: linha.id,
+      tenantId: instance.tenant_id,
+      idDoWhatsapp: idDaMensagem,
+      pasta: enviada ? 'celular' : 'inbound',
+      tipo: messageType,
+      mensagem: { key: chave as unknown as Record<string, unknown>, message: registro.message },
+    }, logger);
+  }
+  return { ok: true, messageId: linha.id };
 }
 
 /**

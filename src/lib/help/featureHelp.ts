@@ -349,7 +349,10 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Antes existia um filtro "Fonte", mas ele nunca chegou a funcionar e foi retirado. Numa automação antiga que o guardava, ele some quando você salva de novo.',
     ],
     example: 'Novo contato do WhatsApp → enviar mensagem de boas-vindas.',
-    tips: ['A automação só dispara com contatos do WhatsApp, nunca do Instagram.'],
+    tips: [
+      'A automação só dispara com contatos do WhatsApp, nunca do Instagram.',
+      'Contato criado por mensagem que a Loja mandou pelo celular do número só dispara este gatilho quando a pessoa responde pela primeira vez.',
+    ],
     category: 'automacao',
     area: 'Gatilhos',
   },
@@ -556,6 +559,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Como Superadmin, o painel pede que você escolha uma Conta no topo da tela antes de mostrar qualquer coisa. Com a Conta escolhida, ele mostra os follow ups atrasados e os contatos parados; as conversas sem resposta não entram, porque só quem é da Conta as vê, e uma linha no fim do painel diz isso.',
       'Atendente numa Loja que mostra a cada um só as próprias conversas: o painel lista só as conversas que você vê em Conversas, e os cartões contam a Loja inteira (etiqueta "Toda a Loja").',
       'A lista "Primeiros passos" muda com o cargo. Gerente, a Conta inteira: "Assinatura ativa", "Criar sua primeira Loja", "Conectar o WhatsApp" e "Convidar a equipe" são obrigatórios; "Dados para a nota fiscal", o funil, as respostas rápidas e "Definir horário e distribuição" são recomendados; o chatbot é opcional. "Assinatura ativa" não tem "Fazer agora": ela fica feita quando a Conta está liberada. Gestor, só a sua Loja: "Conectar o WhatsApp" e "Convidar os atendentes" são obrigatórios; funil, respostas rápidas e horário são recomendados; chatbot é opcional. Atendente: "Colocar sua foto" e "Responder sua primeira conversa", os dois recomendados. Superadmin não vê boas vindas nem lista.',
+      'Novos Contatos conta cada contato no dia em que a pessoa escreveu pela primeira vez. Quem a Loja procurou pelo celular de um número QR Code e ainda não respondeu já aparece em Conversas e em Contatos, mas só entra em Novos Contatos, na atividade recente e nos relatórios no dia em que responder.',
       'Quando os obrigatórios e os recomendados ficam prontos, a lista dá lugar a "Tudo pronto por aqui", com o botão "Fechar". O passo opcional não segura a lista.',
       'Quem já usava o ConvoFlow antes de 21/10/2026 não vê a boas vindas, e a lista só aparece para essa pessoa enquanto houver passo OBRIGATÓRIO pendente na Conta ou na Loja dela. Por isso o Atendente antigo, que não tem passo obrigatório, não vê a lista.',
       'Gerente: WhatsApp, funil, respostas rápidas, horário e chatbot são configurados dentro de uma Loja. Com a Conta em foco, "Fazer agora" abre a Loja sozinho se ela for a única (aparece "Abrimos a Loja ... para este passo."); com várias, destaca "Escolher Loja", no topo, para você escolher; sem nenhuma Loja, avisa "Crie a primeira Loja antes deste passo." e abre a Equipe.',
@@ -656,6 +660,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'A mensagem de voz chega para o cliente com o microfone, igual às gravadas no próprio WhatsApp, e no número da API Oficial ele pode ver a transcrição. Até cerca de 2 minutos e meio ela toca na hora; mais longa, o cliente toca depois de baixar. Em iPhone com sistema anterior ao iOS 18.4 a gravação chega como arquivo de áudio, não como mensagem de voz.',
       'No histórico, áudio com o desenho do microfone é mensagem de voz, sua ou do cliente; sem o microfone é arquivo de áudio.',
       'Em número QR Code (Evolution), a foto, o áudio, o vídeo, o documento e a figurinha que o cliente manda abrem na própria conversa, e também o que a Loja manda direto pelo celular do número. O arquivo leva alguns segundos para aparecer depois da mensagem. Arquivo maior que 20 MB, ou de um tipo que o ConvoFlow não abre, fica com a linha "Arquivo disponível só no celular": veja pelo WhatsApp do celular do número. Se o cliente apagar a mensagem para todos, o arquivo também sai do ConvoFlow e não volta.',
+      'Em número QR Code (Evolution), a mensagem que a Loja manda pelo celular do número para alguém que ainda não é contato cria o contato (com o telefone no lugar do nome) e a conversa, para você ver o que foi dito. Ela não liga chatbot, automação, agente de IA, distribuição, aviso de espera nem Lead novo: tudo isso acontece quando a pessoa responder, como com qualquer contato novo. Quando o WhatsApp manda a mensagem só com o endereço novo dele, sem o telefone, ela pode levar algum tempo para aparecer, sempre com a hora original; se o telefone não for descoberto em 7 dias, ela fica só no celular.',
       'O Instagram só deixa responder até 24 horas depois da última mensagem do cliente. Passado esse prazo o campo trava com o aviso, e não existe template nem outro jeito de reabrir: a conversa volta quando o cliente escrever de novo.',
       'No Instagram a mensagem enviada mostra um risco só ("Enviada") e fica assim. O Instagram não avisa quando entregou nem quando o cliente leu. Não é falha.',
       'Cada resposta no Instagram tem limite de 1.000 bytes. Acento e emoji ocupam mais de um, então o limite chega antes de 1.000 letras. O contador aparece perto do fim, e o botão Enviar desliga se passar.',
@@ -1851,7 +1856,7 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Uma pessoa vê o anúncio e escreve pela primeira vez no WhatsApp da Loja. O Make recebe o Lead novo com data, nome, telefone e a primeira mensagem, e acrescenta uma linha na planilha do gestor de tráfego.',
     tips: [
       'Se aparecer "Não foi possível carregar os avisos cadastrados" (ou "as Lojas da Conta"), clique em "Tentar de novo". Enquanto a lista não carrega, o formulário de novo aviso não aparece: assim você não cadastra de novo um aviso que já existe.',
-      '"Lead novo" sai uma vez só, na primeira mensagem de quem nunca falou com a Loja. Contato cadastrado à mão, importado ou aberto em "Nova conversa" não conta, nem se a pessoa responder depois. Traz exatamente: data_entrada (DD/MM/AAAA HH:MM, horário de Brasília), data_entrada_iso, lead_id, nome, telefone (só algarismos, com 55 e DDD), primeiramensagem e loja.',
+      '"Lead novo" sai uma vez só, na primeira mensagem de quem nunca falou com a Loja. Contato cadastrado à mão, importado ou aberto em "Nova conversa" não conta, nem se a pessoa responder depois. Contato criado por mensagem que a Loja mandou pelo celular do número conta: o Lead novo sai quando a pessoa responde pela primeira vez. Traz exatamente: data_entrada (DD/MM/AAAA HH:MM, horário de Brasília), data_entrada_iso, lead_id, nome, telefone (só algarismos, com 55 e DDD), primeiramensagem e loja.',
       'O nome vem do perfil do WhatsApp da pessoa, no número oficial, no WAHA e na Evolution, e é gravado no contato quando ela escreve. Nome que a Loja já digitou nunca é trocado. Se a pessoa não tem nome no perfil, o campo nome chega vazio.',
       '"Entra um contato novo" continua igual: sai para todo contato criado, inclusive à mão, com a ficha inteira do contato.',
       '"Enviar aviso de teste" manda um Lead novo com dados de mentira (Contato de teste do ConvoFlow). Funciona mesmo com o aviso desligado. No máximo 5 testes por minuto em cada aviso.',
@@ -2243,10 +2248,11 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
     minRole: 'superadmin',
     title: 'Administração › Configurações',
     whatItDoes:
-      'Três ajustes que valem para a plataforma inteira, um cartão cada: o modo de manutenção (que tem a própria ajuda no cartão), quem recebe por email os relatos do botão "Relatar problema" e qual número de WhatsApp o sistema usa para enviar relatórios.',
+      'Três ajustes que valem para a plataforma inteira, um cartão cada: o modo de manutenção (que tem a própria ajuda no cartão), quem recebe por email os relatos do botão "Relatar problema" e qual número de WhatsApp o sistema usa para enviar relatórios. Entre eles fica o cartão "Mensagens não gravadas", só de leitura.',
     howToConfigure: [
       'Manutenção vem primeiro de propósito: é a única coisa aqui que fecha o sistema para todos os clientes. O botão de ajuda dele está no próprio cartão.',
       'Em "Quem recebe os relatos de problema": escreva em "Emails (um por linha)" quem deve receber os relatos que qualquer usuário manda pelo botão "Relatar problema", e clique em "Salvar". O relato chega com print, tela e Conta de quem mandou.',
+      'Leia o cartão "Mensagens não gravadas": ele conta, por motivo, as mensagens de WhatsApp dos últimos 30 dias que chegaram ao ConvoFlow e não entraram nas Conversas, de todas as Contas. Só números: nenhum texto, telefone ou nome é guardado.',
       'No cartão "Envio do sistema (WhatsApp)", em "Número de envio dos relatórios", escolha o número de WhatsApp que envia relatório quando alguém pede entrega por WhatsApp em Relatórios. Sem escolher, a entrega por WhatsApp falha e só o email sai. Só aparecem números de WhatsApp: a conta do Instagram não envia relatório. Número da API Oficial só manda texto para quem escreveu a ele nas últimas 24 horas; para relatório, prefira um número de QR Code.',
     ],
     example:
@@ -2256,6 +2262,8 @@ export const FEATURE_HELP: Record<string, FeatureHelpEntry> = {
       'Com a lista vazia, os relatos vão para o endereço que envia os relatórios por email. Todo relato fica guardado no ConvoFlow de qualquer jeito.',
       'Se aparecer "Não foi possível carregar a lista de quem recebe os relatos", clique em "Tentar de novo". Enquanto a lista não carrega, o campo e o "Salvar" não aparecem: assim a lista salva nunca é trocada por um campo vazio sem querer.',
       'O número de envio é da plataforma, não do cliente: o relatório de qualquer Conta sai por ele. Use um número que não seja de atendimento.',
+      'Em "Mensagens não gravadas", "tentando de novo" quer dizer que o ConvoFlow ainda procura o telefone de quem está no endereço novo do WhatsApp (LID) e grava a mensagem com a hora original quando achar, por até 7 dias; "gravada depois" já entrou na conversa; "sem solução" ficou só no celular. Grupo, status e reação aparecem aqui de propósito: o ConvoFlow não atende grupo.',
+      'Quando chega pela API Oficial uma mensagem de pessoa que usa nome de usuário no lugar do telefone, você recebe no sino "Mensagem da Meta sem telefone", no máximo uma vez por dia. O ConvoFlow ainda não atende essas pessoas: a mensagem fica contada aqui.',
       'Tudo nesta aba é lido por funções de servidor no momento do uso. Salvar vale na hora, sem reiniciar nada.',
     ],
     category: 'tela',

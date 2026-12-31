@@ -157,9 +157,12 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
   const convSparkQ = useLojaConversationCounts({ from: spark7dISO, bucket: 'day', enabled, keySuffix: ['spark'] });
 
   // ===== Novos Contatos (período) =====
+  // Contato criado por mensagem que a Loja mandou do celular só conta quando a
+  // pessoa escreve (aguarda_cliente; o created_at vira a primeira mensagem dela).
   const contactsPeriodQ = useSupabaseCount(
     'contacts',
     [
+      { column: 'aguarda_cliente', operator: 'eq', value: false },
       { column: 'created_at', operator: 'gte', value: startISO },
       { column: 'created_at', operator: 'lte', value: endISO },
     ],
@@ -169,6 +172,7 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
   const contactsPrevQ = useSupabaseCount(
     'contacts',
     [
+      { column: 'aguarda_cliente', operator: 'eq', value: false },
       { column: 'created_at', operator: 'gte', value: prevStartISO },
       { column: 'created_at', operator: 'lte', value: prevEndISO },
     ],
@@ -179,7 +183,10 @@ export function useDashboardKpis(period: UsePeriodFilterResult): DashboardKpis {
     table: 'contacts',
     queryKey: ['dashboard-charts', 'contacts-spark'],
     select: 'created_at',
-    filters: [{ column: 'created_at', operator: 'gte', value: spark7dISO }],
+    filters: [
+      { column: 'aguarda_cliente', operator: 'eq', value: false },
+      { column: 'created_at', operator: 'gte', value: spark7dISO },
+    ],
     limit: 5000,
     enabled,
     silent: true,

@@ -44,9 +44,14 @@ describe('resolverRemetenteEvolution', () => {
     });
   });
 
-  it('@lid com senderPn (Baileys antigo) também resolve', () => {
+  it('@lid com senderPn não resolve mais (2026-12-31: na mensagem da Loja ele é o próprio número)', () => {
     const r = resolver({ remoteJid: '99999000001111@lid', senderPn: `${CLIENTE_B}@s.whatsapp.net`, fromMe: false });
-    expect(r.ok && r.telefone).toBe(CLIENTE_B);
+    expect(r).toMatchObject({ ok: false, motivo: 'lid_sem_telefone' });
+  });
+
+  it('@lid com o número da própria Loja no remoteJidAlt: alt_do_proprio_numero, não "para si mesmo"', () => {
+    const r = resolver({ remoteJid: '99999000001111@lid', remoteJidAlt: SENDER, fromMe: true, addressingMode: 'lid' });
+    expect(r).toMatchObject({ ok: false, motivo: 'alt_do_proprio_numero' });
   });
 
   it('@lid sem telefone é ignorado (os dígitos do @lid não são telefone)', () => {
@@ -68,9 +73,11 @@ describe('resolverRemetenteEvolution', () => {
 
   it('remetente igual ao próprio número (sender) nunca vira contato', () => {
     expect(resolver({ remoteJid: SENDER, fromMe: false })).toMatchObject({ ok: false, motivo: 'numero_da_instancia' });
+    // @lid com o próprio número no remoteJidAlt também nunca vira contato, mas
+    // desde 2026-12-31 tem motivo próprio (fica pendente; era o caso de 30/12).
     expect(resolver({ remoteJid: '99999000001111@lid', remoteJidAlt: SENDER })).toMatchObject({
       ok: false,
-      motivo: 'numero_da_instancia',
+      motivo: 'alt_do_proprio_numero',
     });
   });
 

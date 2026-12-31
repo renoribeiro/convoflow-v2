@@ -101,7 +101,8 @@ export async function collectMetrics(db: ReportDb, tenantId: string, sinceIso: s
     conversationsArchived, messagesTotal, messagesSent, messagesReceived,
   ] = await Promise.all([
     countIn(db, 'contacts', (q) => q.eq('tenant_id', tenantId)),
-    countIn(db, 'contacts', (q) => q.eq('tenant_id', tenantId).gte('created_at', sinceIso)),
+    // Contato que aguarda a primeira mensagem da pessoa (criado pelo celular da Loja) não é novo ainda.
+    countIn(db, 'contacts', (q) => q.eq('tenant_id', tenantId).eq('aguarda_cliente', false).gte('created_at', sinceIso)),
     countIn(db, 'conversations', (q) => q.eq('tenant_id', tenantId)),
     countIn(db, 'conversations', (q) => q.eq('tenant_id', tenantId).gte('created_at', sinceIso)),
     countIn(db, 'conversations', (q) => q.eq('tenant_id', tenantId).eq('is_archived', true)),

@@ -11,6 +11,28 @@ import { ProviderFactory } from '../_shared/provider-factory.ts';
 import { MetaProvider } from '../_shared/whatsapp-providers/meta.ts';
 import { nomeDoPerfilMeta } from '../_shared/nome-do-perfil.ts';
 import {
+  emSegundoPlano,
+  registrarIgnorada,
+  type BancoDaIgnorada,
+  type MensagemIgnorada,
+} from '../_shared/mensagem-ignorada.ts';
+import { bsuidDaMensagemMeta } from '../_shared/meta-sem-telefone.ts';
+
+/** Grava o rastro da mensagem não gravada em segundo plano (2026-12-31). */
+function ignorarMeta(
+  supabase: SupabaseClient,
+  instance: { id: string; tenant_id: string },
+  p: Omit<MensagemIgnorada, 'tenantId' | 'instanciaId' | 'provedor'>,
+  logger: ReturnType<typeof createLogger>,
+): void {
+  emSegundoPlano(registrarIgnorada(supabase as unknown as BancoDaIgnorada, {
+    ...p,
+    tenantId: instance.tenant_id,
+    instanciaId: instance.id,
+    provedor: 'meta',
+  }, logger));
+}
+import {
   checkRateLimitDb,
   getRateLimitIdentifier,
   getRateLimitHeaders,
@@ -208,7 +230,10 @@ serve(async (req) => {
           await handlePhoneQualityUpdate(supabase, change.value || {}, logger);
           continue;
         }
-        if (change.field !== 'messages') continue;
+        // smb_message_echoes: o que a empresa manda pelo app do celular num
+        // número em coexistência. O ConvoFlow não grava (não há número assim
+        // hoje); cada uma fica registrada como ignorada (2026-12-31).
+        if (change.field !== 'messages' && change.field !== 'smb_message_echoes') continue;
 
         const value = change.value || {};
         const phoneNumberId: string | undefined = value.metadata?.phone_number_id;
@@ -232,12 +257,27 @@ serve(async (req) => {
           continue;
         }
 
+        if (change.field === 'smb_message_echoes') {
+          const ecos: any[] = Array.isArray(value.message_echoes) ? value.message_echoes : [];
+          for (const eco of ecos) {
+            ignorarMeta(supabase, instance, {
+              evento: 'smb_message_echoes',
+              motivo: 'eco_do_celular',
+              idDaMensagem: typeof eco?.id === 'string' ? eco.id : null,
+              enviada: true,
+              tipoDaMensagem: typeof eco?.type === 'string' ? eco.type : null,
+              ocorridaEm: eco?.timestamp,
+            }, logger);
+          }
+          continue;
+        }
+
         // Incoming messages
         const messages: any[] = Array.isArray(value.messages) ? value.messages : [];
         for (const msg of messages) {
           // O nome do perfil (value.contacts[].profile.name, SKILL §3.5) vai junto:
           // o contato novo nasce com ele e o Lead novo já sai com o nome.
-          await handleIncomingMessage(supabase, instance, msg, logger, app, nomeDoPerfilMeta(value, msg.from), recebidaEm);
+          await handleIncomingMessage(supabase, instance, msg, logger, app, nomeDoPerfilMeta(value, msg.from), recebidaEm, bsuidDaMensagemMeta(value, msg));
         }
 
         // Delivery / read statuses
@@ -309,16 +349,36 @@ async function handleIncomingMessage(
   app: MetaAppSlot | 'unknown' = 'unknown',
   nomeDoPerfil: string | null = null,
   recebidaEm: string | null = null,
+  bsuid: string | null = null,
 ) {
-  const rawPhone: string = msg.from || '';
+  // Toda mensagem não gravada deixa rastro, sem texto nem telefone (2026-12-31).
+  const rastro = (motivo: string, extra: Partial<MensagemIgnorada> = {}) =>
+    ignorarMeta(supabase, instance, {
+      evento: 'messages',
+      motivo,
+      idDaMensagem: typeof msg?.id === 'string' ? msg.id : null,
+      enviada: false,
+      tipoDaMensagem: typeof msg?.type === 'string' ? msg.type : null,
+      ocorridaEm: msg?.timestamp,
+      ...extra,
+    }, logger);
+
+  const rawPhone: string = typeof msg.from === 'string' ? msg.from : '';
   const phone = DataSanitizer.sanitizePhoneNumber(rawPhone);
-  if (!phone) return;
+  if (!phone) {
+    // Pessoa com nome de usuário: a Meta pode não mandar o telefone, só o
+    // BSUID (_shared/meta-sem-telefone.ts). Fica guardado e o sino avisa.
+    logger.warn('Meta message without phone (username/BSUID); not recorded', { id: msg?.id ?? null, comBsuid: !!bsuid });
+    rastro('meta_sem_telefone', { tipoDoEndereco: bsuid ? 'bsuid' : 'sem', bsuid });
+    return;
+  }
 
   const content = extractMessageContent(msg);
   const messageId: string | undefined = msg.id;
 
   if (!content || !messageId) {
     logger.info('Skipping Meta message without text content', { type: msg.type });
+    rastro(messageId ? 'tipo_sem_conteudo' : 'sem_id', { tipoDoEndereco: 'pessoa' });
     return;
   }
 
@@ -375,9 +435,11 @@ async function handleIncomingMessage(
     return;
   }
   if (rpcError) {
-    // Comportamento de sempre para qualquer outro erro: segue para o bot pelo
-    // fallback de contato. Só ganhou um log, que antes não existia.
-    logger.warn('process_incoming_message failed (continuing)', { id: messageId, app, error: rpcError.message });
+    // A mensagem não foi gravada: nada de bot, automação ou mídia por cima de
+    // uma mensagem que a conversa não mostra (2026-12-31). Fica o rastro.
+    logger.warn('receber_mensagem_whatsapp failed; side effects skipped', { id: messageId, app, code: (rpcError as { code?: string }).code ?? null });
+    rastro('erro_ao_gravar', { tipoDoEndereco: 'pessoa' });
+    return;
   }
 
   logger.info('Meta message processed', {

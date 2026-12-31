@@ -12,13 +12,22 @@
 // 2026-11-18, Evolution v2.3.7):
 //   - quem conversa é `key.remoteJid`;
 //   - quando ele é um @lid (endereço sem telefone), o telefone vem em
-//     `key.remoteJidAlt` (Baileys novo) ou `key.senderPn` (Baileys antigo);
+//     `key.remoteJidAlt` (o `senderPn` do Baileys antigo não vale mais desde
+//     2026-12-31: na mensagem mandada pela Loja ele é o PRÓPRIO número);
+//   - Evolution 2.4.0 inverte os dois (remoteJid = telefone, remoteJidAlt =
+//     @lid): a mesma regra serve, porque o @lid nunca vira telefone;
 //   - grupo (@g.us), status e listas (@broadcast) e canal (@newsletter) não são
 //     pessoa: o evento é ignorado;
 //   - o número da própria instância nunca vira contato (é a mensagem para si
 //     mesmo, ou o `sender`, que só serve para reconhecer esse número).
-//   - @lid sem telefone: não dá para saber quem é; ignora e avisa no log (usar
-//     os dígitos do @lid como telefone mandaria resposta para outra pessoa).
+//   - @lid sem telefone: não dá para saber quem é; o webhook registra a
+//     mensagem como pendente e o servidor tenta achar o telefone depois
+//     (_shared/evolution-lid.ts). NUNCA os dígitos do @lid como telefone:
+//     mandaria resposta para outra pessoa.
+//   - Correção de 2026-12-31: na mensagem da Loja num endereço @lid, o
+//     Evolution 2.3.7 às vezes põe no remoteJidAlt o número da PRÓPRIA Loja
+//     (e copia para o remoteJid antes do webhook). Isso não é "mensagem para
+//     si mesmo": é 'alt_do_proprio_numero', e também fica pendente.
 //
 // O mesmo vale para a mensagem que a Loja manda (fromMe): remoteJid é o
 // destino. Sem I/O: o Vitest testa sem Deno.
@@ -74,7 +83,8 @@ export type MotivoParaIgnorar =
   | 'canal'
   | 'lid_sem_telefone'
   | 'sem_telefone'
-  | 'numero_da_instancia';
+  | 'numero_da_instancia'
+  | 'alt_do_proprio_numero';
 
 export type Remetente =
   | { ok: true; telefone: string; dados: DadosDoRemetente }
@@ -83,9 +93,9 @@ export type Remetente =
 type ChaveEvolution = {
   remoteJid?: unknown;
   remoteJidAlt?: unknown;
-  senderPn?: unknown;
   participant?: unknown;
   fromMe?: unknown;
+  addressingMode?: unknown;
 } | null | undefined;
 
 const texto = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -102,7 +112,7 @@ export function resolverRemetenteEvolution(p: {
 }): Remetente {
   const key = p.key ?? {};
   const remoteJid = texto(key.remoteJid);
-  const alternativo = texto(key.remoteJidAlt) ?? texto(key.senderPn);
+  const alternativo = texto(key.remoteJidAlt);
   const dados: DadosDoRemetente = {
     remoteJid,
     remoteJidAlt: alternativo,
@@ -127,7 +137,10 @@ export function resolverRemetenteEvolution(p: {
   if (!telefone) return { ok: false, motivo: 'sem_telefone', dados };
 
   if (numerosDaInstancia(p.sender, p.telefoneDaInstancia).has(telefone)) {
-    return { ok: false, motivo: 'numero_da_instancia', dados };
+    // O endereço era @lid e o "telefone" veio do remoteJidAlt: é o número da
+    // Loja no lugar do da pessoa, não uma mensagem para si mesmo.
+    const viaLid = tipo === 'lid' || (typeof key.addressingMode === 'string' && key.addressingMode.toLowerCase() === 'lid');
+    return { ok: false, motivo: viaLid ? 'alt_do_proprio_numero' : 'numero_da_instancia', dados };
   }
   return { ok: true, telefone, dados };
 }

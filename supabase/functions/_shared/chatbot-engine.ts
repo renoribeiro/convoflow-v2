@@ -1791,7 +1791,7 @@ async function onVariablesChanged(
  * contato com o mesmo telefone na Loja, fora a rajada que abriu o bot agora.
  * Em erro, responde "nao" (o caminho de quem volta não pede nome).
  */
-async function primeiroContato(
+export async function primeiroContato(
   supabase: SupabaseClientLike,
   tenantId: string,
   contactId: string,
@@ -1813,12 +1813,18 @@ async function primeiroContato(
       ids = [...new Set([contactId, ...(mesmos ?? []).map((c) => c.id)])];
     }
     const antes = new Date(Date.now() - JANELA_DA_MENSAGEM_ATUAL_MS).toISOString();
+    // Não contam (2026-12-31): a mensagem que a Loja mandou do celular antes de
+    // a pessoa escrever (metadata.antes_do_cliente) e a gravada depois com a
+    // data original (metadata.recuperada). Sem elas a pessoa nova continua
+    // "primeiro contato" e o bot de boas-vindas pede o nome como sempre.
     const { data: anteriores, error } = await (supabase
       .from('messages')
       .select('id')
       .eq('tenant_id', tenantId)
       .in('contact_id', ids)
       .lt('created_at', antes)
+      .is('metadata->>antes_do_cliente', null)
+      .is('metadata->>recuperada', null)
       .limit(1) as unknown as Promise<{ data: { id: string }[] | null; error: unknown }>);
     if (error) throw error;
     return valorPrimeiroContato(anteriores?.length ?? 0);

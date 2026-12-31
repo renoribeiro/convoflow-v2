@@ -2526,6 +2526,7 @@ export type Database = {
       }
       contacts: {
         Row: {
+          aguarda_cliente: boolean
           avatar_url: string | null
           channel: string
           created_at: string
@@ -2541,6 +2542,7 @@ export type Database = {
           lead_source_id: string | null
           name: string | null
           name_source: string | null
+          nasceu_do_celular_em: string | null
           notes: string | null
           opt_in_at: string | null
           opt_in_mass_message: boolean
@@ -2560,6 +2562,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          aguarda_cliente?: boolean
           avatar_url?: string | null
           channel?: string
           created_at?: string
@@ -2575,6 +2578,7 @@ export type Database = {
           lead_source_id?: string | null
           name?: string | null
           name_source?: string | null
+          nasceu_do_celular_em?: string | null
           notes?: string | null
           opt_in_at?: string | null
           opt_in_mass_message?: boolean
@@ -2593,6 +2597,7 @@ export type Database = {
           whatsapp_instance_id?: string | null
         }
         Update: {
+          aguarda_cliente?: boolean
           avatar_url?: string | null
           channel?: string
           created_at?: string
@@ -2608,6 +2613,7 @@ export type Database = {
           lead_source_id?: string | null
           name?: string | null
           name_source?: string | null
+          nasceu_do_celular_em?: string | null
           notes?: string | null
           opt_in_at?: string | null
           opt_in_mass_message?: boolean
@@ -4173,6 +4179,94 @@ export type Database = {
           },
           {
             foreignKeyName: "mass_message_campaigns_whatsapp_instance_id_fkey"
+            columns: ["whatsapp_instance_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_instances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mensagens_ignoradas: {
+        Row: {
+          bsuid: string | null
+          criada_em: string
+          detalhe: string | null
+          enviada: boolean | null
+          evento: string
+          id: string
+          id_da_mensagem: string | null
+          message_id: string | null
+          motivo: string
+          ocorrida_em: string | null
+          provedor: string
+          resolvida_em: string | null
+          situacao: string
+          tenant_id: string | null
+          tentar_depois_de: string | null
+          tentativas: number
+          tipo_da_mensagem: string | null
+          tipo_do_endereco: string | null
+          whatsapp_instance_id: string | null
+        }
+        Insert: {
+          bsuid?: string | null
+          criada_em?: string
+          detalhe?: string | null
+          enviada?: boolean | null
+          evento: string
+          id?: string
+          id_da_mensagem?: string | null
+          message_id?: string | null
+          motivo: string
+          ocorrida_em?: string | null
+          provedor: string
+          resolvida_em?: string | null
+          situacao?: string
+          tenant_id?: string | null
+          tentar_depois_de?: string | null
+          tentativas?: number
+          tipo_da_mensagem?: string | null
+          tipo_do_endereco?: string | null
+          whatsapp_instance_id?: string | null
+        }
+        Update: {
+          bsuid?: string | null
+          criada_em?: string
+          detalhe?: string | null
+          enviada?: boolean | null
+          evento?: string
+          id?: string
+          id_da_mensagem?: string | null
+          message_id?: string | null
+          motivo?: string
+          ocorrida_em?: string | null
+          provedor?: string
+          resolvida_em?: string | null
+          situacao?: string
+          tenant_id?: string | null
+          tentar_depois_de?: string | null
+          tentativas?: number
+          tipo_da_mensagem?: string | null
+          tipo_do_endereco?: string | null
+          whatsapp_instance_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mensagens_ignoradas_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mensagens_ignoradas_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mensagens_ignoradas_whatsapp_instance_id_fkey"
             columns: ["whatsapp_instance_id"]
             isOneToOne: false
             referencedRelation: "whatsapp_instances"
@@ -8551,6 +8645,50 @@ export type Database = {
       mensagem_limite_do_teste: {
         Args: { p_limite: number; p_quantidade: number; p_recurso: string }
         Returns: string
+      }
+      mensagens_ignoradas_limpeza: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      mensagens_ignoradas_pegar: {
+        Args: { p_instancia: string; p_limite?: number }
+        Returns: {
+          bsuid: string | null
+          criada_em: string
+          detalhe: string | null
+          enviada: boolean | null
+          evento: string
+          id: string
+          id_da_mensagem: string | null
+          message_id: string | null
+          motivo: string
+          ocorrida_em: string | null
+          provedor: string
+          resolvida_em: string | null
+          situacao: string
+          tenant_id: string | null
+          tentar_depois_de: string | null
+          tentativas: number
+          tipo_da_mensagem: string | null
+          tipo_do_endereco: string | null
+          whatsapp_instance_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "mensagens_ignoradas"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      mensagens_ignoradas_resumo: {
+        Args: { p_dias?: number }
+        Returns: {
+          motivo: string
+          provedor: string
+          situacao: string
+          total: number
+          ultima: string
+        }[]
       }
       meta_signup_check: {
         Args: { p_phone_number_id: string; p_tenant_id: string }

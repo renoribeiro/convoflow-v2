@@ -13,6 +13,13 @@ import {
 import { mapWahaStatus } from '../_shared/instance-control.ts'
 import { nomeDoPerfilWaha } from '../_shared/nome-do-perfil.ts'
 import {
+  emSegundoPlano,
+  registrarIgnorada,
+  type BancoDaIgnorada,
+  type TipoDoEndereco,
+} from '../_shared/mensagem-ignorada.ts'
+import { remetenteWaha } from '../_shared/waha-remetente.ts'
+import {
   checkRateLimitDb,
   getRateLimitIdentifier,
   getRateLimitHeaders,
@@ -157,23 +164,44 @@ serve(async (req) => {
 
     if (payload.event === 'message') {
       const msg = payload.payload || {};
-      if (msg.fromMe) return new Response('Skipped fromMe', { status: 200 });
+      // Toda mensagem não gravada deixa rastro, sem texto nem telefone
+      // (2026-12-31, _shared/mensagem-ignorada.ts).
+      const rastro = (motivo: string, tipoDoEndereco: TipoDoEndereco | null = null) =>
+        emSegundoPlano(registrarIgnorada(supabase as unknown as BancoDaIgnorada, {
+          tenantId: instance.tenant_id,
+          instanciaId: instance.id,
+          provedor: 'waha',
+          evento: 'message',
+          motivo,
+          idDaMensagem: typeof msg.id === 'string' ? msg.id : (msg.id?._serialized ?? null),
+          enviada: msg.fromMe === true,
+          tipoDoEndereco,
+          tipoDaMensagem: typeof msg.type === 'string' ? msg.type : null,
+          ocorridaEm: msg.timestamp,
+        }, logger));
 
-      const fromRaw: string = typeof msg.from === 'string' ? msg.from : '';
-      if (!fromRaw) {
-        logger.warn('WAHA message without "from"', { id: msg.id });
-        return new Response('Missing from', { status: 200 });
+      if (msg.fromMe) {
+        // O WAHA não grava o que a Loja manda pelo celular (não implementado).
+        rastro('enviada_pelo_celular');
+        return new Response('Skipped fromMe', { status: 200 });
       }
-      // WAHA usa "<numero>@c.us" para contatos e "<id>@g.us" para grupos.
-      // Por enquanto ignoramos grupos para evitar inserir mensagens órfãs.
-      if (fromRaw.endsWith('@g.us')) {
-        return new Response('Skipped group message', { status: 200 });
+
+      // WAHA usa "<numero>@c.us" para contatos; @lid é o endereço novo sem
+      // telefone e nunca vira telefone (_shared/waha-remetente.ts).
+      const remetente = remetenteWaha(msg);
+      if (!remetente.ok) {
+        if (remetente.motivo === 'sem_remetente') logger.warn('WAHA message without "from"', { id: msg.id });
+        rastro(remetente.motivo, remetente.tipoDoEndereco);
+        return new Response('Skipped: ' + remetente.motivo, { status: 200 });
       }
-      const rawPhone = fromRaw.replace('@c.us', '');
-      const phone = DataSanitizer.sanitizePhoneNumber(rawPhone);
+      const phone = DataSanitizer.sanitizePhoneNumber(remetente.telefone);
       // Mídia sem legenda chega sem texto: vira "[Áudio]", "[Imagem]"... (as
       // mesmas marcas do número oficial) para não se perder. WAHA SKILL.md §4.2.
       const content = msg.body || (msg.hasMedia === true ? marcaDaMidia(msg) : '');
+      if (!content) {
+        rastro('tipo_sem_conteudo', remetente.tipoDoEndereco);
+        return new Response('Skipped: no content', { status: 200 });
+      }
 
       // V4: opt-out por palavra-chave — apenas mensagens de texto puro.
       // WAHA SKILL.md §4.2: type='chat' indica texto simples.
@@ -205,6 +233,15 @@ serve(async (req) => {
         if (ehEntregaRepetida(rpcError, typeof msg.id === 'string' ? msg.id : null)) {
           logger.info('Repeated delivery of the same message id; skipping side effects', { id: msg.id });
           return new Response(JSON.stringify({ success: true, duplicate: true }), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            status: 200,
+          });
+        }
+        if (rpcError) {
+          // Não gravou: nada de bot, automação ou campanha por cima (2026-12-31).
+          logger.warn('WAHA message not recorded; side effects skipped', { id: msg.id, code: (rpcError as { code?: string }).code ?? null });
+          rastro('erro_ao_gravar', remetente.tipoDoEndereco);
+          return new Response(JSON.stringify({ success: false }), {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
             status: 200,
           });

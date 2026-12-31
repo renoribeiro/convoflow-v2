@@ -86,7 +86,10 @@ export const useRecentActivity = (limit: number = 10): RecentActivityData => {
         color
       )
     `,
+    // Contato criado por mensagem que a Loja mandou do celular só vira
+    // "novo contato" quando a pessoa escreve (aguarda_cliente).
     filters: [
+      { column: 'aguarda_cliente', operator: 'eq', value: false },
       { column: 'created_at', operator: 'gte', value: last7Days.toISOString() }
     ],
     orderBy: [{ column: 'created_at', ascending: false }],

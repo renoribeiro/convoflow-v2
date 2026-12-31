@@ -23,6 +23,7 @@ import { useSupabaseMutation } from '@/hooks/useSupabaseMutation';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import { BugReportSettings } from '@/components/admin/BugReportSettings';
+import { MensagensNaoGravadas } from '@/components/admin/MensagensNaoGravadas';
 import { MaintenanceSettings } from '@/components/admin/MaintenanceSettings';
 import { RoleDescriptionCard } from '@/components/admin/RoleDescriptionCard';
 import { SystemSettings } from '@/components/settings/SystemSettings';
@@ -821,6 +822,7 @@ const AdminDashboard = () => {
               durante uma manutencao ve o estado antes de qualquer outra coisa. */}
           <MaintenanceSettings />
           <BugReportSettings />
+          <MensagensNaoGravadas />
           <SystemSettings />
         </TabsContent>
 
