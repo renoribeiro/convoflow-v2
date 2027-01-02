@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lerChegada, mensagemDoErro, mensagemDoErroDoLink, TIPO_DO_CODIGO } from './linkDoEmail';
+import { lerChegada, linkSoEntra, mensagemDoErro, mensagemDoErroDoLink, TIPO_DO_CODIGO } from './linkDoEmail';
 
 describe('lerChegada: de onde a pessoa veio', () => {
   it('sem nada no endereço é o "Esqueci minha senha"', () => {
@@ -25,7 +25,18 @@ describe('lerChegada: de onde a pessoa veio', () => {
 
   it('token_hash com type desconhecido ou faltando vira erro, sem tentar usar', () => {
     expect(lerChegada('?token_hash=abc123', '').tipo).toBe('erro');
-    expect(lerChegada('?token_hash=abc123&type=email_change', '').tipo).toBe('erro');
+    expect(lerChegada('?token_hash=abc123&type=phone_change', '').tipo).toBe('erro');
+    expect(lerChegada('?token_hash=abc123&type=sms', '').tipo).toBe('erro');
+  });
+
+  it('troca de email e link para entrar (emails da F3) são aceitos e só entram', () => {
+    expect(lerChegada('?token_hash=abc123&type=email_change', '')).toEqual({
+      tipo: 'link_novo', tokenHash: 'abc123', otpType: 'email_change',
+    });
+    expect(linkSoEntra('email_change')).toBe(true);
+    expect(linkSoEntra('email')).toBe(true);
+    expect(linkSoEntra('invite')).toBe(false);
+    expect(linkSoEntra('recovery')).toBe(false);
   });
 
   it('link antigo que funcionou chega com a sessão no fragmento', () => {

@@ -30,8 +30,8 @@ import { TRIAL_DAYS } from '@/lib/billing/trialOffer';
 import { SUPORTE_EMAIL } from '@/lib/billing/checkout';
 import { publicSignupSchema, type PublicSignupInput } from '@/lib/validations/publicSignup';
 import { enviarCadastroPublico } from '@/lib/signup/submitPublicSignup';
-import logoVertical from '@/assets/logos/logo-vertical.svg';
-import logoVerticalDark from '@/assets/logos/logo-vertical-dark.svg';
+import { Logo } from '@/components/marca/Logo';
+import { marcaAtual } from '@/lib/marca/atual';
 
 type Campo = keyof PublicSignupInput;
 
@@ -68,7 +68,9 @@ export default function Cadastro({ habilitado = PUBLIC_SIGNUP_ENABLED }: Cadastr
   const [enviado, setEnviado] = useState(false);
   const turnstile = useRef<TurnstileHandle>(null);
 
-  if (!habilitado) return <Navigate to={LOGIN_PATH} replace />;
+  // No endereço de uma Revenda não existe cadastro do ConvoFlow: quem cria a
+  // Conta do cliente é a própria Revenda.
+  if (!habilitado || !marcaAtual().padrao) return <Navigate to={LOGIN_PATH} replace />;
   if (session) return <Navigate to="/dashboard" replace />;
 
   const mudar = (campo: Campo, valor: string | boolean) => {
@@ -128,8 +130,7 @@ export default function Cadastro({ habilitado = PUBLIC_SIGNUP_ENABLED }: Cadastr
         <Card className="border-border/50 shadow-xl bg-card/95">
           <CardHeader className="text-center space-y-2">
             <div className="flex justify-center">
-              <img src={logoVertical} alt="ConvoFlow" className="h-16 w-auto dark:hidden" />
-              <img src={logoVerticalDark} alt="ConvoFlow" className="h-16 w-auto hidden dark:block" />
+              <Logo variante="vertical" className="h-16 w-auto" sempreConvoFlow />
             </div>
             {enviado ? (
               <>

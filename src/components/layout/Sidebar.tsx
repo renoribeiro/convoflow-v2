@@ -8,10 +8,8 @@ import { ICONES_DAS_TELAS } from '@/lib/access/iconesDasTelas';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import logoHorizontal from '@/assets/logos/logo-horizontal.svg';
-import logoHorizontalDark from '@/assets/logos/logo-horizontal-dark.svg';
-import iconGreen from '@/assets/logos/icon-green.svg';
-import iconWhite from '@/assets/logos/icon-white.svg';
+import { Logo } from '@/components/marca/Logo';
+import { useMarca } from '@/lib/marca/atual';
 
 interface SidebarProps {
   /** Estado expandido/recolhido da barra fixa (só tem efeito no desktop, lg+). */
@@ -159,15 +157,13 @@ const SidebarLogos = ({ mode }: { mode: SidebarMode }) => (
     {/* Logo horizontal: drawer (mobile) e desktop expandido */}
     {mode !== 'collapsed' && (
       <span className={cn('block', mode === 'expanded' && 'hidden lg:block')}>
-        <img src={logoHorizontal} alt="ConvoFlow" className="h-7 w-auto dark:hidden" />
-        <img src={logoHorizontalDark} alt="ConvoFlow" className="h-7 w-auto hidden dark:block" />
+        <Logo variante="horizontal" className="h-7 w-auto" />
       </span>
     )}
     {/* Ícone: tablet (md) e desktop recolhido */}
     {mode !== 'drawer' && (
       <span className={cn('block', mode === 'expanded' && 'lg:hidden')}>
-        <img src={iconGreen} alt="ConvoFlow" className="h-7 w-7 dark:hidden" />
-        <img src={iconWhite} alt="ConvoFlow" className="h-7 w-7 hidden dark:block" />
+        <Logo variante="icone" className="h-7 w-7" />
       </span>
     )}
   </>
@@ -175,6 +171,7 @@ const SidebarLogos = ({ mode }: { mode: SidebarMode }) => (
 
 export const Sidebar = ({ isOpen, onToggle, mobileOpen, onMobileClose }: SidebarProps) => {
   const { ctx } = useAcessoTelas();
+  const { nome: nomeDaMarca } = useMarca();
 
   // Esc fecha o drawer do mobile.
   useEffect(() => {
@@ -275,7 +272,7 @@ export const Sidebar = ({ isOpen, onToggle, mobileOpen, onMobileClose }: Sidebar
               <NavLink
                 to="/dashboard"
                 className="flex items-center justify-center lg:justify-start flex-1 min-w-0"
-                aria-label="ConvoFlow"
+                aria-label={nomeDaMarca}
               >
                 <SidebarLogos mode="expanded" />
               </NavLink>
@@ -335,7 +332,7 @@ export const Sidebar = ({ isOpen, onToggle, mobileOpen, onMobileClose }: Sidebar
                   to="/dashboard"
                   onClick={onMobileClose}
                   className="flex items-center flex-1 min-w-0"
-                  aria-label="ConvoFlow"
+                  aria-label={nomeDaMarca}
                 >
                   <SidebarLogos mode="drawer" />
                 </NavLink>

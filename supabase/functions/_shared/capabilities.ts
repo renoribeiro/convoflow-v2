@@ -22,7 +22,10 @@
 // também é importável pelo Vitest (Node) para o teste de paridade.
 // =============================================================================
 
-export type UserRole = 'superadmin' | 'gerente' | 'gestor' | 'atendente';
+// 'revenda' (F6): login de Revenda, fora das Contas. Não tem capacidade
+// nenhuma dentro de Conta (o banco também nega: current_capability_role não o
+// conhece e has_capability devolve false).
+export type UserRole = 'superadmin' | 'gerente' | 'gestor' | 'atendente' | 'revenda';
 
 export type Capability =
   | 'conversations.handle'
@@ -57,7 +60,7 @@ const LEGACY_ROLE_MAP: Record<string, UserRole> = {
 
 export function normalizeRole(role: string | null | undefined): UserRole | null {
   if (!role) return null;
-  if (role === 'superadmin' || role === 'gerente' || role === 'gestor' || role === 'atendente') {
+  if (role === 'superadmin' || role === 'gerente' || role === 'gestor' || role === 'atendente' || role === 'revenda') {
     return role;
   }
   return LEGACY_ROLE_MAP[role] ?? null;
@@ -129,6 +132,23 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
     'contacts.delete': false,
     'automations.operate': true,
     'campaigns.view_convos': true,
+    'campaigns.budget': false,
+    'campaigns.dispatch': false,
+    'store.admin': false,
+    'whatsapp.configure': false,
+    'billing.view': false,
+    'billing.manage': false,
+    'stores.switch': false,
+    'stores.compare': false,
+    'platform.ops': false,
+  },
+  // Revenda (F6): nada dentro de Conta. O painel dela usa as funções revenda_* do banco.
+  revenda: {
+    'conversations.handle': false,
+    'contacts.manage': false,
+    'contacts.delete': false,
+    'automations.operate': false,
+    'campaigns.view_convos': false,
     'campaigns.budget': false,
     'campaigns.dispatch': false,
     'store.admin': false,

@@ -18,6 +18,18 @@
 // Coberto por src/lib/reports/reportScheduler.test.ts.
 // =============================================================================
 
+import {
+  assinaturaDaMarca,
+  buscarMarcaDaConta,
+  escaparHtml,
+  linkDaMarca,
+  marcaConvoFlow,
+  remetenteComMarca,
+  responderParaDaMarca,
+  type ContextoDaMarca,
+  type MarcaNaMensagem,
+} from './marca-nas-mensagens.ts';
+
 /**
  * Cliente de banco no formato mínimo que este módulo usa. Tipado
  * estruturalmente de propósito: assim o módulo não importa o supabase-js por
@@ -219,82 +231,118 @@ export const EMAIL = {
   muted: "#6E7156", // oliva-acinzentado (texto secundário)
   border: "#E6E6D2", // borda creme
   card: "#FFFFFF",
-  font: '"NewBlack Typeface", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+  // Aspas simples: a fonte vai dentro de style="..." e aspas duplas cortavam o atributo.
+  font: "'NewBlack Typeface', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
 };
 
-function metricCard(label: string, value: number | string): string {
+/**
+ * As cores do relatório por marca (Revenda F3). ConvoFlow: exatamente a
+ * paleta EMAIL de antes. Revenda: neutros, e o cabeçalho na cor principal
+ * dela com o texto que dá leitura (src/lib/marca/cores.ts).
+ */
+export type PaletaDoRelatorio = typeof EMAIL & { cabecalho: string; textoDoCabecalho: string; subDoCabecalho: string };
+
+export function paletaDoRelatorio(marca: MarcaNaMensagem): PaletaDoRelatorio {
+  if (marca.padrao) return { ...EMAIL, cabecalho: EMAIL.ink, textoDoCabecalho: EMAIL.bg, subDoCabecalho: EMAIL.lime };
+  const p = marca.paleta;
+  return {
+    bg: p.fundo, ink: p.texto, lime: p.botao, olive: '#3F3F46', muted: p.apagado, border: p.borda, card: p.cartao,
+    font: EMAIL.font, cabecalho: p.botao, textoDoCabecalho: p.textoDoBotao, subDoCabecalho: p.textoDoBotao,
+  };
+}
+
+/** Marca ConvoFlow para quem chama renderHtml sem marca (testes antigos, bug report). */
+const MARCA_CONVOFLOW_SEM_AMBIENTE: MarcaNaMensagem = marcaConvoFlow({ supabaseUrl: '' });
+
+function iconeDoRelatorio(marca: MarcaNaMensagem): string {
+  if (marca.padrao) {
+    return `<img src="${BRAND_ICON}" alt="ConvoFlow" width="36" height="36" style="display:inline-block;vertical-align:middle;" />`;
+  }
+  if (!marca.logoUrl) return '';
+  // Logo do tema claro sobre um fundo branco: lê em qualquer cor principal.
+  return `<span style="display:inline-block;background:#FFFFFF;border-radius:8px;padding:6px 10px;"><img src="${escaparHtml(marca.logoUrl)}" alt="${escaparHtml(marca.nome)}" height="28" style="display:block;height:28px;width:auto;max-width:160px;border:0;" /></span>`;
+}
+
+function metricCard(P: PaletaDoRelatorio, label: string, value: number | string): string {
   return `
     <td style="padding:8px;">
-      <div style="background:${EMAIL.bg};border:1px solid ${EMAIL.border};border-radius:10px;padding:16px;text-align:center;">
-        <div style="font-size:26px;font-weight:700;color:${EMAIL.ink};">${value}</div>
-        <div style="font-size:12px;color:${EMAIL.muted};margin-top:4px;">${label}</div>
+      <div style="background:${P.bg};border:1px solid ${P.border};border-radius:10px;padding:16px;text-align:center;">
+        <div style="font-size:26px;font-weight:700;color:${P.ink};">${value}</div>
+        <div style="font-size:12px;color:${P.muted};margin-top:4px;">${label}</div>
       </div>
     </td>`;
 }
 
-function attendanceHtml(a: AttendanceMetrics | null): string {
+function attendanceHtml(P: PaletaDoRelatorio, a: AttendanceMetrics | null): string {
   if (!a) {
-    return `<p style="font-size:13px;color:${EMAIL.muted};margin:0;">Números de atendimento indisponíveis para esta Conta.</p>`;
+    return `<p style="font-size:13px;color:${P.muted};margin:0;">Números de atendimento indisponíveis para esta Conta.</p>`;
   }
   const median = a.firstHumanReplyCount > 0
-    ? `${formatMinutes(a.firstHumanReplyMedianMinutes)} <span style="color:${EMAIL.muted};">(na metade das ${a.firstHumanReplyCount} conversas iniciadas no período, alguém do time respondeu em até isso; não conta bot nem campanha)</span>`
-    : `— <span style="color:${EMAIL.muted};">(nenhuma conversa do período teve resposta de pessoa)</span>`;
+    ? `${formatMinutes(a.firstHumanReplyMedianMinutes)} <span style="color:${P.muted};">(na metade das ${a.firstHumanReplyCount} conversas iniciadas no período, alguém do time respondeu em até isso; não conta bot nem campanha)</span>`
+    : `— <span style="color:${P.muted};">(nenhuma conversa do período teve resposta de pessoa)</span>`;
   const waiting = a.waitingHumanUnowned > 0
-    ? `${a.waitingHumanNow} <span style="color:${EMAIL.muted};">(${a.waitingHumanUnowned} sem responsável)</span>`
+    ? `${a.waitingHumanNow} <span style="color:${P.muted};">(${a.waitingHumanUnowned} sem responsável)</span>`
     : `${a.waitingHumanNow}`;
   return `
-      <table role="presentation" width="100%" style="border-collapse:collapse;border:1px solid ${EMAIL.border};border-radius:8px;overflow:hidden;font-size:13px;">
+      <table role="presentation" width="100%" style="border-collapse:collapse;border:1px solid ${P.border};border-radius:8px;overflow:hidden;font-size:13px;">
         <tr>
-          <td style="padding:8px 12px;border-bottom:1px solid ${EMAIL.border};color:${EMAIL.olive};">1ª resposta de uma pessoa (mediana)</td>
-          <td style="padding:8px 12px;border-bottom:1px solid ${EMAIL.border};text-align:right;font-weight:600;color:${EMAIL.ink};">${median}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid ${P.border};color:${P.olive};">1ª resposta de uma pessoa (mediana)</td>
+          <td style="padding:8px 12px;border-bottom:1px solid ${P.border};text-align:right;font-weight:600;color:${P.ink};">${median}</td>
         </tr>
         <tr>
-          <td style="padding:8px 12px;border-bottom:1px solid ${EMAIL.border};color:${EMAIL.olive};">Esperando uma pessoa agora</td>
-          <td style="padding:8px 12px;border-bottom:1px solid ${EMAIL.border};text-align:right;font-weight:600;color:${EMAIL.ink};">${waiting}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid ${P.border};color:${P.olive};">Esperando uma pessoa agora</td>
+          <td style="padding:8px 12px;border-bottom:1px solid ${P.border};text-align:right;font-weight:600;color:${P.ink};">${waiting}</td>
         </tr>
         <tr>
-          <td style="padding:8px 12px;color:${EMAIL.olive};">Sem resposta de pessoa (conversas do período)</td>
-          <td style="padding:8px 12px;text-align:right;font-weight:600;color:${EMAIL.ink};">${a.noHumanReply} de ${a.conversationsInPeriod}</td>
+          <td style="padding:8px 12px;color:${P.olive};">Sem resposta de pessoa (conversas do período)</td>
+          <td style="padding:8px 12px;text-align:right;font-weight:600;color:${P.ink};">${a.noHumanReply} de ${a.conversationsInPeriod}</td>
         </tr>
       </table>`;
 }
 
-export function renderHtml(opts: { name: string; typeLabel: string; periodLabel: string; generatedAt: string; m: Metrics }): string {
+export function renderHtml(opts: {
+  name: string; typeLabel: string; periodLabel: string; generatedAt: string; m: Metrics;
+  /** Revenda F3: a marca da Conta. Sem ela, ConvoFlow (como antes). */
+  marca?: MarcaNaMensagem;
+}): string {
   const { name, typeLabel, periodLabel, generatedAt, m } = opts;
+  const marca = opts.marca ?? MARCA_CONVOFLOW_SEM_AMBIENTE;
+  const P = paletaDoRelatorio(marca);
+  const nomeDaMarca = escaparHtml(marca.nome);
   const funnelRows = m.funnelStages.length
     ? m.funnelStages.map((s) => `
         <tr>
-          <td style="padding:8px 12px;border-bottom:1px solid ${EMAIL.border};color:${EMAIL.olive};">${s.name}</td>
-          <td style="padding:8px 12px;border-bottom:1px solid ${EMAIL.border};text-align:right;font-weight:600;color:${EMAIL.ink};">${s.count}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid ${P.border};color:${P.olive};">${s.name}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid ${P.border};text-align:right;font-weight:600;color:${P.ink};">${s.count}</td>
         </tr>`).join('')
-    : `<tr><td colspan="2" style="padding:12px;color:${EMAIL.muted};">Sem estágios de funil configurados.</td></tr>`;
+    : `<tr><td colspan="2" style="padding:12px;color:${P.muted};">Sem estágios de funil configurados.</td></tr>`;
   return `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;background:${EMAIL.bg};font-family:${EMAIL.font};">
+<body style="margin:0;background:${P.bg};font-family:${P.font};">
   <div style="max-width:640px;margin:0 auto;padding:24px;">
-    <div style="background:${EMAIL.ink};border-radius:12px 12px 0 0;padding:24px;display:flex;align-items:center;gap:12px;">
-      <img src="${BRAND_ICON}" alt="ConvoFlow" width="36" height="36" style="display:inline-block;vertical-align:middle;" />
+    <div style="background:${P.cabecalho};border-radius:12px 12px 0 0;padding:24px;display:flex;align-items:center;gap:12px;">
+      ${iconeDoRelatorio(marca)}
       <div>
-        <div style="color:${EMAIL.bg};font-size:20px;font-weight:700;">ConvoFlow · Relatório</div>
-        <div style="color:${EMAIL.lime};font-size:13px;margin-top:4px;">${typeLabel} · ${periodLabel}</div>
+        <div style="color:${P.textoDoCabecalho};font-size:20px;font-weight:700;">${nomeDaMarca} · Relatório</div>
+        <div style="color:${P.subDoCabecalho};font-size:13px;margin-top:4px;">${typeLabel} · ${periodLabel}</div>
       </div>
     </div>
-    <div style="background:${EMAIL.card};border:1px solid ${EMAIL.border};border-top:none;border-radius:0 0 12px 12px;padding:24px;">
-      <h1 style="font-size:18px;color:${EMAIL.ink};margin:0 0 4px;">${name}</h1>
-      <p style="font-size:13px;color:${EMAIL.muted};margin:0 0 20px;">Gerado em ${generatedAt}</p>
+    <div style="background:${P.card};border:1px solid ${P.border};border-top:none;border-radius:0 0 12px 12px;padding:24px;">
+      <h1 style="font-size:18px;color:${P.ink};margin:0 0 4px;">${name}</h1>
+      <p style="font-size:13px;color:${P.muted};margin:0 0 20px;">Gerado em ${generatedAt}</p>
       <table role="presentation" width="100%" style="border-collapse:collapse;">
-        <tr>${metricCard('Contatos (total)', m.contactsTotal)}${metricCard('Novos contatos', m.contactsNew)}</tr>
-        <tr>${metricCard('Conversas (total)', m.conversationsTotal)}${metricCard('Novas conversas', m.conversationsNew)}</tr>
-        <tr>${metricCard('Mensagens enviadas', m.messagesSent)}${metricCard('Mensagens recebidas', m.messagesReceived)}</tr>
+        <tr>${metricCard(P, 'Contatos (total)', m.contactsTotal)}${metricCard(P, 'Novos contatos', m.contactsNew)}</tr>
+        <tr>${metricCard(P, 'Conversas (total)', m.conversationsTotal)}${metricCard(P, 'Novas conversas', m.conversationsNew)}</tr>
+        <tr>${metricCard(P, 'Mensagens enviadas', m.messagesSent)}${metricCard(P, 'Mensagens recebidas', m.messagesReceived)}</tr>
       </table>
-      <h2 style="font-size:15px;color:${EMAIL.ink};margin:24px 0 8px;">Resumo de mensagens</h2>
-      <p style="font-size:13px;color:${EMAIL.olive};margin:0;">Total de mensagens no período: <strong>${m.messagesTotal}</strong> &middot; Conversas arquivadas: <strong>${m.conversationsArchived}</strong></p>
-      <h2 style="font-size:15px;color:${EMAIL.ink};margin:24px 0 8px;">Atendimento (Loja inteira)</h2>
-      ${attendanceHtml(m.attendance)}
-      <h2 style="font-size:15px;color:${EMAIL.ink};margin:24px 0 8px;">Contatos por etapa do funil</h2>
-      <table role="presentation" width="100%" style="border-collapse:collapse;border:1px solid ${EMAIL.border};border-radius:8px;overflow:hidden;">${funnelRows}</table>
-      <p style="font-size:12px;color:${EMAIL.muted};margin:24px 0 0;border-top:1px solid ${EMAIL.border};padding-top:16px;">Este relatório foi gerado automaticamente pelo ConvoFlow com os dados da sua Loja. <a href="https://convoflow.com.br/dashboard/reports" style="color:${EMAIL.ink};">Abrir o ConvoFlow</a>.</p>
-      <p style="font-size:12px;color:${EMAIL.muted};margin:8px 0 0;">Não quer mais receber? Peça a quem criou este envio para tirar o seu email em Relatórios, na aba Agendamentos.</p>
+      <h2 style="font-size:15px;color:${P.ink};margin:24px 0 8px;">Resumo de mensagens</h2>
+      <p style="font-size:13px;color:${P.olive};margin:0;">Total de mensagens no período: <strong>${m.messagesTotal}</strong> &middot; Conversas arquivadas: <strong>${m.conversationsArchived}</strong></p>
+      <h2 style="font-size:15px;color:${P.ink};margin:24px 0 8px;">Atendimento (Loja inteira)</h2>
+      ${attendanceHtml(P, m.attendance)}
+      <h2 style="font-size:15px;color:${P.ink};margin:24px 0 8px;">Contatos por etapa do funil</h2>
+      <table role="presentation" width="100%" style="border-collapse:collapse;border:1px solid ${P.border};border-radius:8px;overflow:hidden;">${funnelRows}</table>
+      <p style="font-size:12px;color:${P.muted};margin:24px 0 0;border-top:1px solid ${P.border};padding-top:16px;">Este relatório foi gerado automaticamente pelo ${nomeDaMarca} com os dados da sua Loja. <a href="${escaparHtml(linkDaMarca(marca, '/dashboard/reports'))}" style="color:${P.ink};">Abrir o ${nomeDaMarca}</a>.</p>
+      <p style="font-size:12px;color:${P.muted};margin:8px 0 0;">Não quer mais receber? Peça a quem criou este envio para tirar o seu email em Relatórios, na aba Agendamentos.</p>
     </div>
   </div>
 </body></html>`;
@@ -329,7 +377,11 @@ export function renderCsv(m: Metrics): string {
 // Resumo do relatório em texto puro (WhatsApp).
 // Mantido: o canal de WhatsApp do caminho interativo continua existindo no
 // servidor, mesmo não sendo mais oferecido no agendamento.
-export function renderWhatsAppText(name: string, typeLabel: string, periodLabel: string, m: Metrics): string {
+export function renderWhatsAppText(
+  name: string, typeLabel: string, periodLabel: string, m: Metrics,
+  /** Revenda F3: assina com o nome da marca da Conta. Sem ela, ConvoFlow. */
+  marca: Pick<MarcaNaMensagem, 'nome'> = MARCA_CONVOFLOW_SEM_AMBIENTE,
+): string {
   const lines = [
     `📊 *${name}*`,
     `${typeLabel} · ${periodLabel}`,
@@ -352,7 +404,7 @@ export function renderWhatsAppText(name: string, typeLabel: string, periodLabel:
       `   • Sem resposta de pessoa: ${m.attendance.noHumanReply} de ${m.attendance.conversationsInPeriod}`,
     );
   }
-  lines.push('', 'Equipe ConvoFlow');
+  lines.push('', assinaturaDaMarca(marca));
   return lines.join('\n');
 }
 
@@ -363,15 +415,17 @@ export interface SendEmailArgs {
   subject: string;
   html: string;
   attachments?: Array<{ filename: string; content: string }>;
+  /** Revenda F3: a marca da Conta (nome no "De:" e resposta para o suporte dela). */
+  marca?: MarcaNaMensagem;
 }
 
 /** Envia pelo Resend e devolve o id do e-mail (null se o Resend não devolver). */
 export async function sendViaResend(opts: {
   apiKey: string; from: string; to: string[]; subject: string; html: string;
   attachments?: Array<{ filename: string; content: string }>;
-  /** Versão em texto puro do mesmo email. */
+  /** Versão só texto (opcional). */
   text?: string;
-  /** Para onde vai a resposta de quem só clica em "Responder". */
+  /** Resposta vai para cá (Revenda F3: o suporte da marca). */
   replyTo?: string;
   /** O mesmo pedido repetido em 24 h com a mesma chave não manda outro email. */
   idempotencyKey?: string;
@@ -385,7 +439,8 @@ export async function sendViaResend(opts: {
     },
     body: JSON.stringify({
       from: opts.from, to: opts.to, subject: opts.subject, html: opts.html, attachments: opts.attachments,
-      text: opts.text, reply_to: opts.replyTo,
+      ...(opts.text ? { text: opts.text } : {}),
+      ...(opts.replyTo ? { reply_to: opts.replyTo } : {}),
     }),
   });
   if (!res.ok) {
@@ -398,13 +453,27 @@ export async function sendViaResend(opts: {
 
 /** Fábrica do transporte de e-mail usada pelo agendador (secrets → função). */
 export function resendTransport(apiKey: string, from: string) {
-  return (args: SendEmailArgs) => sendViaResend({ apiKey, from, ...args });
+  return (args: SendEmailArgs) => {
+    const { marca, ...resto } = args;
+    return sendViaResend({
+      apiKey,
+      ...resto,
+      from: marca ? remetenteComMarca(from, marca) : from,
+      replyTo: marca ? responderParaDaMarca(marca) : undefined,
+    });
+  };
 }
 
 // ── Montagem completa ────────────────────────────────────────────────────────
 
 export interface BuildReportOptions {
   tenantId: string;
+  /**
+   * Revenda F3: endereços deste ambiente para a marca (logo e links). Sem
+   * ele a marca da Conta é buscada do mesmo jeito, só que com os endereços
+   * padrão do ConvoFlow.
+   */
+  contextoDaMarca?: ContextoDaMarca;
   name?: string;
   type?: string;
   dateRange?: string;
@@ -419,6 +488,8 @@ export interface ReportPayload {
   html: string;
   attachments?: Array<{ filename: string; content: string }>;
   metrics: Metrics;
+  /** A marca da Conta do relatório (Revenda F3). */
+  marca: MarcaNaMensagem;
 }
 
 function toBase64(value: string): string {
@@ -445,7 +516,9 @@ export async function buildReportPayload(
   const name = (opts.name && opts.name.trim()) || `Relatório ${typeLabel}`;
   const generatedAt = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 
-  const html = renderHtml({ name, typeLabel, periodLabel, generatedAt, m: metrics });
+  // A marca é a da Conta do relatório (o mesmo tenantId de todas as consultas).
+  const marca = await buscarMarcaDaConta(db, opts.tenantId, opts.contextoDaMarca ?? { supabaseUrl: '' });
+  const html = renderHtml({ name, typeLabel, periodLabel, generatedAt, m: metrics, marca });
   const attachments = opts.format === 'csv' || opts.format === 'excel'
     ? [{ filename: `${name.replace(/[^\w.-]+/g, '_')}.csv`, content: toBase64(renderCsv(metrics)) }]
     : undefined;
@@ -458,5 +531,6 @@ export async function buildReportPayload(
     html,
     attachments,
     metrics,
+    marca,
   };
 }

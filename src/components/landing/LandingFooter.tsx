@@ -1,7 +1,7 @@
 
 import { Mail, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import logoHorizontalDark from '@/assets/logos/logo-horizontal-dark.svg';
+import { Logo } from '@/components/marca/Logo';
 
 export const LandingFooter = () => {
   return (
@@ -11,7 +11,7 @@ export const LandingFooter = () => {
           {/* Company Info */}
           <div className="col-span-1 sm:col-span-2 md:col-span-2">
             <div className="flex items-center mb-4">
-              <img src={logoHorizontalDark} alt="ConvoFlow" className="h-7 sm:h-9 w-auto" />
+              <Logo variante="horizontal" tema="escuro" sempreConvoFlow className="h-7 sm:h-9 w-auto" />
             </div>
             <p className="text-sm sm:text-base text-muted-foreground mb-4 sm:mb-6 max-w-md">
               A plataforma mais completa para automatizar e gerenciar seu WhatsApp Business. 

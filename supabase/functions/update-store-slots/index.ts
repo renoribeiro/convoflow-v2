@@ -20,13 +20,14 @@
 // =============================================================================
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 import Stripe from 'npm:stripe@14.14.0';
 import {
   buildCorsHeaders,
   SecureError,
   createErrorResponse,
   DataSanitizer,
+  corsDaOrigem,
 } from '../_shared/validation.ts';
 import {
   authorizeSlotChange,
@@ -87,7 +88,7 @@ async function contarLojas(admin: SupabaseClient, accountId: string): Promise<nu
 }
 
 Deno.serve(async (req: Request) => {
-  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const cors = await corsDaOrigem(req.headers.get('origin'));
 
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405, cors);

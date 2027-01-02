@@ -43,7 +43,10 @@ const preenchido = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
  * não entra: pode faltar quando o endereço foi digitado à mão, e a emissão
  * (parte 2) resolve pela cidade e UF.
  */
-export function billingDetailsMissing(row: BillingDetailsRow | null | undefined): string[] {
+export function billingDetailsMissing(
+  row: BillingDetailsRow | null | undefined,
+  opts: { exigirCidadeDoCpf?: boolean } = {},
+): string[] {
   if (!row) return ['linha'];
   const faltando: string[] = [];
   const tipo = row.person_type;
@@ -55,7 +58,9 @@ export function billingDetailsMissing(row: BillingDetailsRow | null | undefined)
     if (!preenchido(row[campo])) faltando.push(campo);
   }
   if (!/^[0-9]{8}$/.test(row.cep ?? '')) faltando.push('cep');
-  if (tipo === 'cpf' && !preenchido(row.cpf_cidade_confirmada_em)) faltando.push('cpf_cidade_confirmada_em');
+  // A Conta de cliente de Revenda não recebe nota do ConvoFlow: lá a cidade do
+  // CPF não precisa de confirmação (revenda-painel passa false).
+  if (tipo === 'cpf' && opts.exigirCidadeDoCpf !== false && !preenchido(row.cpf_cidade_confirmada_em)) faltando.push('cpf_cidade_confirmada_em');
   return faltando;
 }
 

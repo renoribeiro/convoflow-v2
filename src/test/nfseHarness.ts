@@ -61,6 +61,14 @@ export interface OpcoesDoMontar {
   cobrancas?: Cobranca[];
   dados?: DadosFiscais;
   itensDaFatura?: Portas['itensDaFatura'];
+  /** Fila da Revenda: tenant_id das cobranças = a Revenda; contasTeste = as Revendas de teste. */
+  origem?: 'conta' | 'revenda';
+  contasTeste?: string[];
+  /** Dados fiscais por tomador (padrão: DADOS para as duas Contas de teste). */
+  dadosDe?: (tenantId: string) => DadosFiscais | null;
+  /** Contas que são clientes de Revenda (fila das Contas). */
+  contasDeRevenda?: string[];
+  soHomologacao?: boolean;
   /** A consulta do CNPJ na Receita. Padrão: sem resposta. */
   consultarCnpj?: (cnpj: string) => Promise<ResultadoDaReceita>;
 }
@@ -95,7 +103,9 @@ export function montar(opts: OpcoesDoMontar = {}) {
 
   const portas: Portas = {
     ambiente,
-    contasTeste: [CONTA_TESTE],
+    contasTeste: opts.contasTeste ?? [CONTA_TESTE],
+    origem: opts.origem,
+    soHomologacao: opts.soHomologacao,
     emailTeste: 'teste@example.com',
     emailAvisos: 'dono@example.com',
     agora: () => agora,
@@ -103,14 +113,19 @@ export function montar(opts: OpcoesDoMontar = {}) {
       async config() { return { ...config }; },
       async atualizarConfig(p) { Object.assign(config, p); },
       async candidatas(amb, limite) {
+        const fila = opts.origem === 'revenda' ? ['aguardando_emissao', 'emitindo', 'erro', 'aguardando_dados'] : ['aguardando_emissao', 'emitindo', 'erro'];
         return [...cobrancas.values()]
-          .filter((c) => ['aguardando_emissao', 'emitindo', 'erro'].includes(c.nota_status) && c.amount_paid_cents > 0)
+          .filter((c) => fila.includes(c.nota_status) && c.amount_paid_cents > 0)
           .map((c) => ({ cobranca: { ...c }, nota: [...notas.values()].find((n) => n.charge_id === c.id && n.ambiente === amb) ?? null }))
           .filter(({ nota }) => !nota || ((!nota.proxima_tentativa_em || new Date(nota.proxima_tentativa_em) <= agora) && (!nota.travada_ate || new Date(nota.travada_ate) < agora)))
           .slice(0, limite);
       },
       async cobranca(id) { const c = cobrancas.get(id); return c ? { ...c } : null; },
-      async dadosFiscais(t) { return t === CONTA_TESTE || t === OUTRA_CONTA ? { ...dados, tenant_id: t } : null; },
+      async dadosFiscais(t) {
+        if (opts.dadosDe) { const d = opts.dadosDe(t); return d ? { ...d } : null; }
+        return t === CONTA_TESTE || t === OUTRA_CONTA ? { ...dados, tenant_id: t } : null;
+      },
+      ...(opts.contasDeRevenda ? { async contaDeRevenda(t: string) { return opts.contasDeRevenda!.includes(t); } } : {}),
       async gravarConsultaDaReceita(_t, taxId, r) {
         if (taxId !== dados.tax_id) return;
         Object.assign(dados, { receita_city_ibge_code: r.cidadeIbge, receita_endereco: r.endereco, receita_consultada_em: agora.toISOString(), receita_fonte: r.fonte });

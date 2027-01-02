@@ -31,7 +31,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0'
 import { createLogger } from '../_shared/logger.ts'
 import { guardBackendCaller } from '../_shared/backend-gate.ts'
 import { corsHeaders } from '../_shared/validation.ts'
-import { resendTransport } from '../_shared/report-core.ts'
+import { transporteDeEmail, BALDE_DE_ENSAIO } from '../_shared/envio-de-email.ts'
+import { contextoDoAmbiente, remetenteComMarca, responderParaDaMarca } from '../_shared/marca-nas-mensagens.ts'
 import { runDueSchedules, type RunDueSchedulesOptions } from '../_shared/report-scheduler.ts'
 
 /** Teto por tick — bem acima do volume real, só para o laço não ser infinito. */
@@ -56,9 +57,17 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
     if (!supabaseUrl || !supabaseServiceKey) throw new Error('Missing Supabase configuration')
 
-    const resendApiKey = Deno.env.get('RESEND_API_KEY')
+    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+
+    // Revenda F3: o transporte com marca (Resend, ou o ensaio do projeto de teste).
+    const enviar = transporteDeEmail((k) => Deno.env.get(k), async (nome, conteudo) => {
+      const { error } = await supabase.storage
+        .from(BALDE_DE_ENSAIO)
+        .upload(nome, new Blob([conteudo], { type: 'application/json' }), { contentType: 'application/json' })
+      if (error) throw new Error(`ensaio: ${error.message}`)
+    })
     const fromEmail = Deno.env.get('REPORT_FROM_EMAIL')
-    if (!resendApiKey || !fromEmail) {
+    if (!enviar || !fromEmail) {
       // Sem secret de e-mail nada pode ser entregue. Falha alto em vez de rodar
       // marcando tudo como falha e queimando as janelas das agendas.
       logger.error('RESEND_API_KEY ou REPORT_FROM_EMAIL não configuradas')
@@ -68,7 +77,6 @@ serve(async (req) => {
       )
     }
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
     const startedAt = Date.now()
 
     const acesso = criarMemoDeAcesso(supabase, (id, erro) =>
@@ -77,12 +85,21 @@ serve(async (req) => {
     const result = await runDueSchedules({
       db: supabase,
       contaLiberada: acesso.liberada,
-      // Conversões só de tipo: o agendador ignora o que o envio devolve, e o
-      // EdgeLogger aceita o que o agendador manda.
-      sendEmail: resendTransport(resendApiKey, fromEmail) as unknown as RunDueSchedulesOptions['sendEmail'],
+      sendEmail: async (args) => {
+        await enviar({
+          de: args.marca ? remetenteComMarca(fromEmail, args.marca) : fromEmail,
+          para: args.to,
+          assunto: args.subject,
+          html: args.html,
+          anexos: args.attachments,
+          responderPara: args.marca ? responderParaDaMarca(args.marca) : undefined,
+        })
+      },
+      contextoDaMarca: contextoDoAmbiente((k) => Deno.env.get(k)),
       now: new Date(),
       lookbackMinutes: LOOKBACK_MINUTES,
       maxSchedules: MAX_SCHEDULES,
+      // Conversão só de tipo: o EdgeLogger aceita o que o agendador manda.
       logger: logger as RunDueSchedulesOptions['logger'],
     })
 

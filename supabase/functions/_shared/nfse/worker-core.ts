@@ -65,6 +65,7 @@ import { dataBr, descricaoDoServico, ultimoDiaDoPeriodo, type ItensDaFatura } fr
 import type { ClienteNfse, ErroSefin, RespostaNfse } from './cliente-vercel.ts';
 import { valor } from './xml-leitura.ts';
 import { emailDaNota, reais, VALIDADE_LINK_S } from './email.ts';
+import { faltasNosDadosDaNota, fraseDasFaltas } from './revenda-nota.ts';
 import {
   avisoAoGerente,
   avisoAoSuperadmin,
@@ -94,6 +95,11 @@ export interface Cobranca {
   period_end: string | null;
   nota_status: StatusCobranca;
   fatura_itens: ItensDaFatura | null;
+  /**
+   * Texto do serviço já pronto (fatura da Revenda: taxa da marca, Contas de
+   * cliente cobradas e período). Ausente = o texto da Conta, das linhas da fatura.
+   */
+  descricao?: string | null;
 }
 
 export interface DadosFiscais {
@@ -200,6 +206,11 @@ export interface PortaBanco {
    * qualquer ambiente. Só serve para avisar: nada daqui é emitido.
    */
   esperandoNota(ate: Date): Promise<Cobranca[]>;
+  /**
+   * A Conta é cliente de uma Revenda? (Só a fila das Contas.) Conta de Revenda
+   * não paga ao ConvoFlow e nunca recebe nota dele: a nota sai para a Revenda.
+   */
+  contaDeRevenda?(tenantId: string): Promise<boolean>;
 }
 
 export interface PortaArquivos {
@@ -238,9 +249,17 @@ export interface Portas {
   /** A cidade do CNPJ na Receita (BrasilAPI, depois Minha Receita). */
   consultarCnpj: (cnpj: string) => Promise<ResultadoDaReceita>;
   log: (msg: string, ctx?: Record<string, unknown>) => void;
+  /** De quem é a fila: as cobranças das Contas (padrão) ou as faturas das Revendas. */
+  origem?: 'conta' | 'revenda';
+  /**
+   * Projeto que só pode usar a homologação (todo projeto que não é o da
+   * produção): a leitura diária de Fortaleza em PRODUÇÃO não é feita.
+   */
+  soHomologacao?: boolean;
 }
 
 export type Resultado =
+  | 'aguardando_dados'
   | 'fora_do_escopo'
   | 'ocupada'
   | 'ja_finalizada'
@@ -574,11 +593,36 @@ export async function processarCobranca(p: Portas, cobrancaId: string, opts: { s
   if (!cobrancaNoEscopo(p.ambiente, cobranca.tenant_id, p.contasTeste) || cobranca.amount_paid_cents <= 0) return 'fora_do_escopo';
   if (['emitida', 'cancelada', 'cancelar_manual', 'sem_nota'].includes(cobranca.nota_status)) return 'ja_finalizada';
 
+  // Conta de cliente de uma Revenda: não paga ao ConvoFlow e nunca recebe nota
+  // dele (a nota sai para a Revenda). Conta sem Revenda: segue como sempre.
+  if (p.origem !== 'revenda' && cobranca.tenant_id && p.banco.contaDeRevenda && (await p.banco.contaDeRevenda(cobranca.tenant_id))) {
+    await p.banco.atualizarCobranca(cobranca.id, { nota_status: 'sem_nota' });
+    p.log('nfse: cobrança de Conta de Revenda, sem nota do ConvoFlow', { cobranca: cobranca.id });
+    return 'sem_nota';
+  }
+
   const reembolso = situacaoDoReembolso(cobranca.amount_paid_cents, cobranca.amount_refunded_cents);
   if (reembolso === 'total') {
     // Devolvida inteira antes de virar nota: não há serviço a declarar.
     await p.banco.atualizarCobranca(cobranca.id, { nota_status: 'sem_nota' });
     return 'sem_nota';
+  }
+
+  // Fatura da Revenda: os dados fiscais são conferidos ANTES de reservar o
+  // número. Faltando algo, a nota espera (sem número e sem erro), o Superadmin
+  // é avisado uma vez e o painel mostra o que falta. Sai no ciclo seguinte ao
+  // preenchimento.
+  if (p.origem === 'revenda') {
+    const faltas = faltasNosDadosDaNota(cobranca.tenant_id ? await p.banco.dadosFiscais(cobranca.tenant_id) : null);
+    if (faltas.length) {
+      await p.banco.atualizarCobranca(cobranca.id, { nota_status: 'aguardando_dados', nota_faltas: faltas });
+      await p.avisos.superadmin(
+        `revenda-dados:${cobranca.id}`,
+        'Nota fiscal da Revenda esperando os dados fiscais',
+        `A fatura da Revenda paga em ${dataBr(cobranca.paid_at)} (${reais(cobranca.amount_paid_cents)}) ainda não virou nota. ${fraseDasFaltas(faltas)} Nada falhou: a nota sai sozinha depois que os dados forem preenchidos em Administração, Marcas, Cobrança, ou no painel da Revenda, aba Pagamento.`,
+      );
+      return 'aguardando_dados';
+    }
   }
 
   // Antes de reservar o número: sem liberação, a cobrança não gasta número.
@@ -650,19 +694,22 @@ export async function processarCobranca(p: Portas, cobrancaId: string, opts: { s
     }
   }
 
-  let itens = cobranca.fatura_itens;
-  if (!itens) {
-    try {
-      itens = await p.itensDaFatura(cobranca.stripe_invoice_id);
-      await p.banco.atualizarCobranca(cobranca.id, { fatura_itens: itens });
-    } catch (e) {
-      await p.banco.atualizarNota(nota.id, { tentativas: nota.tentativas + 1 });
-      await marcarErro(p, { ...nota, tentativas: nota.tentativas + 1 }, cobranca, 'STRIPE', `Não consegui ler a fatura no Stripe: ${(e as Error).message}`, { verificar: false });
-      return 'erro';
+  // Fatura da Revenda: o texto já vem pronto. Cobrança de Conta: das linhas da fatura, como sempre.
+  let descricao = cobranca.descricao ?? null;
+  if (!descricao) {
+    let itens = cobranca.fatura_itens;
+    if (!itens) {
+      try {
+        itens = await p.itensDaFatura(cobranca.stripe_invoice_id);
+        await p.banco.atualizarCobranca(cobranca.id, { fatura_itens: itens });
+      } catch (e) {
+        await p.banco.atualizarNota(nota.id, { tentativas: nota.tentativas + 1 });
+        await marcarErro(p, { ...nota, tentativas: nota.tentativas + 1 }, cobranca, 'STRIPE', `Não consegui ler a fatura no Stripe: ${(e as Error).message}`, { verificar: false });
+        return 'erro';
+      }
     }
+    descricao = descricaoDoServico({ inicio: cobranca.period_start, fim: cobranca.period_end, itens });
   }
-
-  const descricao = descricaoDoServico({ inicio: cobranca.period_start, fim: cobranca.period_end, itens });
   const tentativas = nota.tentativas + 1;
   await p.banco.atualizarNota(nota.id, {
     status: 'emitindo',
@@ -907,8 +954,13 @@ export async function rodarDiario(p: Portas, config: Config): Promise<Record<str
 
   // Fortaleza em PRODUÇÃO, lida em qualquer ambiente. Só informação: nada aqui
   // liga ou desliga a emissão. Avisa quando um dos dois campos muda de valor.
-  const prod = await p.nfse.chamar('parametros_producao');
-  if (prod.resultado === 'ok' && typeof prod.aderenteEmissorNacional === 'boolean') {
+  // Projeto só de homologação (o de teste): não lê nada da produção.
+  const prod: RespostaNfse = p.soHomologacao
+    ? { resultado: 'incerta', detalhe: 'não lido: este projeto só fala com a homologação' }
+    : await p.nfse.chamar('parametros_producao');
+  if (p.soHomologacao) {
+    out.prefeituraProducao = prod.detalhe;
+  } else if (prod.resultado === 'ok' && typeof prod.aderenteEmissorNacional === 'boolean') {
     const situacaoRfb = typeof prod.situacaoEmissaoPadraoContribuintesRFB === 'number' ? prod.situacaoEmissaoPadraoContribuintesRFB : null;
     await p.banco.atualizarConfig({
       prefeitura_producao_emissor_nacional: prod.aderenteEmissorNacional,
@@ -1015,4 +1067,32 @@ export async function rodarCiclo(p: Portas, opts: { limite?: number } = {}): Pro
   for (const n of await p.banco.semEmail(p.ambiente)) if (await enviarEmail(p, n)) emails++;
   out.emails = emails;
   return out;
+}
+
+/**
+ * O ciclo das faturas pagas das Revendas (F4). Roda depois do ciclo das Contas,
+ * com as portas da Revenda (origem 'revenda'). A checagem diária, a liberação
+ * da produção e a numeração são as mesmas; o que muda é a fonte (revenda_faturas),
+ * o tomador (os dados fiscais da Revenda), o texto (taxa da marca e Contas
+ * cobradas) e a espera pelos dados fiscais. Cancelamento por reembolso ainda
+ * não existe para a Revenda (o reembolso dela não muda nada hoje).
+ */
+export async function rodarCicloDaRevenda(p: Portas, opts: { limite?: number } = {}): Promise<Record<string, unknown>> {
+  if (p.origem !== 'revenda') throw new Error('rodarCicloDaRevenda: portas que não são da Revenda');
+  const resultados: Record<string, number> = {};
+  for (const { cobranca } of await p.banco.candidatas(p.ambiente, opts.limite ?? 10)) {
+    if (!cobrancaNoEscopo(p.ambiente, cobranca.tenant_id, p.contasTeste)) continue;
+    let r: Resultado;
+    try {
+      r = await processarCobranca(p, cobranca.id);
+    } catch (e) {
+      p.log('nfse: falha inesperada numa fatura da Revenda', { fatura: cobranca.id, erro: (e as Error).message });
+      r = 'erro';
+    }
+    resultados[r] = (resultados[r] ?? 0) + 1;
+    if (r === 'nao_liberada' || r === 'ambiente_nao_confirmado' || r === 'certificado_vencido') break;
+  }
+  let emails = 0;
+  for (const n of await p.banco.semEmail(p.ambiente)) if (await enviarEmail(p, n)) emails++;
+  return { emissao: resultados, emails };
 }

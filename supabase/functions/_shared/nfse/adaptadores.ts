@@ -13,21 +13,52 @@
 //   NFSE_EMAIL_AVISOS    quem recebe também o e-mail de mudança nos campos de Fortaleza
 //   NFSE_FROM_EMAIL      remetente (cai para REPORT_FROM_EMAIL)
 //   RESEND_API_KEY, STRIPE_SECRET_KEY, STRIPE_PRICE_STORE_SLOT, STRIPE_PRODUCT_ATTENDANT (já existiam)
+//   Revenda (F4, só no projeto de teste por enquanto):
+//   NFSE_REVENDAS_TESTE  ids das Revendas de teste (vírgula): a restrita só emite para elas
+//   NFSE_FUNCAO_BYPASS   chave de passagem do Vercel (o site de teste é protegido)
+//   REVENDA_NFSE_LIGADA  "1" liga a fila das faturas das Revendas
+//
+// Fora do Supabase da produção a nota só usa a HOMOLOGAÇÃO (homologacao.ts):
+// lerConfiguracao recusa NFSE_AMBIENTE=producao e endereço da produção.
 // =============================================================================
 
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { sendViaResend } from '../report-core.ts';
+import { descricaoDaNotaDaRevenda } from '../revenda-cobranca.ts';
 import { criarClienteNfse } from './cliente-vercel.ts';
 import { gerarDanfsePdf } from './danfse-pdf.ts';
 import { modeloDoDanfse } from './danfse-modelo.ts';
 import { enderecoDasLinhasDaFatura, itensDasLinhasDaFatura } from './descricao.ts';
-import { ambienteValido, STATUS_FINAIS, STATUS_NA_FILA, type Ambiente, type StatusCobranca } from './regras.ts';
+import { projetoDeProducao, recusaDaHomologacao } from './homologacao.ts';
+import { ambienteValido, STATUS_FINAIS, STATUS_NA_FILA, STATUS_NA_FILA_DA_REVENDA, type Ambiente, type StatusCobranca } from './regras.ts';
 import type { Cobranca, Config, DadosFiscais, Nota, PortaBanco, Portas } from './worker-core.ts';
 import { consultarCnpjNaReceita } from './cidade-da-receita.ts';
 
 export const BUCKET = 'notas-fiscais';
 const LINK_FATURAMENTO = '/dashboard/admin';
 const LINK_ASSINATURA = '/dashboard/settings?tab=subscription';
+/** Onde o Superadmin vê a cobrança das Revendas. */
+export const LINK_DAS_REVENDAS = '/dashboard/admin?tab=marcas';
+
+const lerIds = (nome: string): string[] =>
+  (Deno.env.get(nome) ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^[0-9a-f-]{36}$/i.test(s));
+
+export interface ConfiguracaoNfse {
+  ok: true;
+  ambiente: Ambiente;
+  url: string;
+  segredo: string;
+  contasTeste: string[];
+  emailTeste: string | null;
+  emailAvisos: string | null;
+  /** Todo projeto que não é o da produção: só homologação. */
+  soHomologacao: boolean;
+  revendasTeste: string[];
+  bypass: string | null;
+}
 
 export function clienteDeServico(): SupabaseClient {
   return createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
@@ -36,25 +67,30 @@ export function clienteDeServico(): SupabaseClient {
 }
 
 /** Lê e confere as secrets. Devolve o motivo quando falta alguma. */
-export function lerConfiguracao(): { ok: true; ambiente: Ambiente; url: string; segredo: string; contasTeste: string[]; emailTeste: string | null; emailAvisos: string | null } | { ok: false; motivo: string } {
+export function lerConfiguracao(): ConfiguracaoNfse | { ok: false; motivo: string } {
   const ambiente = Deno.env.get('NFSE_AMBIENTE');
   const url = Deno.env.get('NFSE_FUNCAO_URL') ?? '';
   const segredo = Deno.env.get('NFSE_HMAC_SECRET') ?? '';
   if (!ambienteValido(ambiente)) return { ok: false, motivo: 'NFSE_AMBIENTE ausente ou inválido' };
   if (!/^https:\/\/[^/]+\/api\/nfse$/.test(url)) return { ok: false, motivo: 'NFSE_FUNCAO_URL ausente ou inválido' };
   if (segredo.length < 32) return { ok: false, motivo: 'NFSE_HMAC_SECRET ausente ou curto' };
-  const contasTeste = (Deno.env.get('NFSE_CONTAS_TESTE') ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => /^[0-9a-f-]{36}$/i.test(s));
+  // Projeto de teste: só a homologação. A produção é recusada antes de qualquer chamada.
+  const soHomologacao = !projetoDeProducao(Deno.env.get('SUPABASE_URL'));
+  if (soHomologacao) {
+    const recusa = recusaDaHomologacao({ ambiente, funcaoUrl: url });
+    if (recusa) return { ok: false, motivo: recusa };
+  }
   return {
     ok: true,
     ambiente,
     url,
     segredo,
-    contasTeste,
+    contasTeste: lerIds('NFSE_CONTAS_TESTE'),
     emailTeste: Deno.env.get('NFSE_EMAIL_TESTE')?.trim() || null,
     emailAvisos: Deno.env.get('NFSE_EMAIL_AVISOS')?.trim() || null,
+    soHomologacao,
+    revendasTeste: lerIds('NFSE_REVENDAS_TESTE'),
+    bypass: Deno.env.get('NFSE_FUNCAO_BYPASS')?.trim() || null,
   };
 }
 
@@ -178,6 +214,7 @@ export function bancoSupabase(db: SupabaseClient, contasTeste: string[], ambient
       const { data, error } = await db
         .from('notas_fiscais')
         .select('*')
+        .not('charge_id', 'is', null) // só notas de Conta; as da Revenda têm a fila dela
         .eq('ambiente', amb)
         .eq('status', 'emitida')
         .is('email_enviado_em', null)
@@ -230,6 +267,148 @@ export function bancoSupabase(db: SupabaseClient, contasTeste: string[], ambient
       if (error) falhou('esperando nota', error);
       return (data ?? []) as Cobranca[];
     },
+    async contaDeRevenda(tenantId) {
+      // Sem a coluna (banco sem a Revenda), a consulta falha: Conta comum, como sempre.
+      const { data, error } = await db.from('tenants').select('revenda_id').eq('id', tenantId).maybeSingle();
+      if (error) return false;
+      return !!(data as { revenda_id?: string | null } | null)?.revenda_id;
+    },
+  };
+}
+
+// -----------------------------------------------------------------------------
+// A fila da Revenda (F4): as faturas pagas de revenda_faturas, com as notas em
+// notas_fiscais.revenda_fatura_id. Para o worker-core, uma fatura é uma
+// "cobrança" cujo id é o id da fatura no Stripe e cujo tenant_id é a Revenda
+// (o tomador são os dados fiscais dela). A numeração é a mesma das Contas.
+// -----------------------------------------------------------------------------
+
+type Linha = Record<string, unknown>;
+
+/** A linha de revenda_faturas no formato que o worker-core entende. */
+export function cobrancaDaFatura(f: Linha): Cobranca {
+  const descricao = typeof f.nota_descricao === 'string' && f.nota_descricao.trim()
+    ? f.nota_descricao
+    : descricaoDaNotaDaRevenda({
+        inicio: (f.periodo_inicio as string | null) ?? null,
+        fim: (f.periodo_fim as string | null) ?? null,
+        contas: typeof f.contas_cobradas === 'number' ? f.contas_cobradas : null,
+      });
+  return {
+    id: String(f.stripe_invoice_id),
+    tenant_id: String(f.revenda_id),
+    stripe_invoice_id: String(f.stripe_invoice_id),
+    amount_paid_cents: Number(f.pago_centavos ?? 0),
+    amount_refunded_cents: 0,
+    paid_at: String(f.paga_em ?? f.atualizada_em),
+    period_start: (f.periodo_inicio as string | null) ?? null,
+    period_end: (f.periodo_fim as string | null) ?? null,
+    nota_status: f.nota_status as StatusCobranca,
+    fatura_itens: null,
+    descricao,
+  };
+}
+
+/** A nota de uma fatura da Revenda vista pelo worker-core: charge_id = a fatura, tenant_id = a Revenda. */
+export function notaDaRevenda(n: Linha): Nota {
+  return { ...(n as unknown as Nota), charge_id: String(n.revenda_fatura_id), tenant_id: String(n.revenda_id) };
+}
+
+export function bancoDaRevenda(db: SupabaseClient, revendasTeste: string[], ambiente: Ambiente): PortaBanco {
+  const base = bancoSupabase(db, [], ambiente);
+  const noEscopo = <T extends { in: (c: string, v: string[]) => T }>(q: T): T =>
+    ambiente === 'restrita' ? q.in('revenda_id', revendasTeste.length ? revendasTeste : ['00000000-0000-0000-0000-000000000000']) : q;
+  return {
+    config: base.config,
+    atualizarConfig: base.atualizarConfig,
+    travar: base.travar,
+    atualizarNota: base.atualizarNota,
+    async candidatas(amb, limite) {
+      const { data, error } = await noEscopo(
+        db
+          .from('revenda_faturas')
+          .select('*, notas:notas_fiscais(*)')
+          .eq('situacao', 'paid')
+          .in('nota_status', STATUS_NA_FILA_DA_REVENDA as string[])
+          .gt('pago_centavos', 0),
+      )
+        .order('paga_em', { ascending: true })
+        .limit(limite * 5);
+      if (error) falhou('faturas da Revenda na fila', error);
+      const agora = Date.now();
+      return (data ?? [])
+        .map((l: Linha) => {
+          const nota = ((l.notas as Linha[] | null) ?? []).find((n) => n.ambiente === amb) ?? null;
+          return { cobranca: cobrancaDaFatura(l), nota: nota ? notaDaRevenda(nota) : null };
+        })
+        .filter(({ nota }) =>
+          !nota ||
+          ((!nota.proxima_tentativa_em || new Date(nota.proxima_tentativa_em).getTime() <= agora) &&
+            (!nota.travada_ate || new Date(nota.travada_ate).getTime() < agora)))
+        .slice(0, limite);
+    },
+    async cobranca(id) {
+      const { data, error } = await db.from('revenda_faturas').select('*').eq('stripe_invoice_id', id).eq('situacao', 'paid').maybeSingle();
+      if (error) falhou('fatura da Revenda', error);
+      return data ? cobrancaDaFatura(data as Linha) : null;
+    },
+    async dadosFiscais(revendaId) {
+      const { data, error } = await db.from('revenda_dados_fiscais').select('*').eq('revenda_id', revendaId).maybeSingle();
+      if (error) falhou('dados fiscais da Revenda', error);
+      return data ? ({ ...(data as Linha), tenant_id: revendaId } as unknown as DadosFiscais) : null;
+    },
+    async gravarConsultaDaReceita(revendaId, taxId, r) {
+      const { error } = await db
+        .from('revenda_dados_fiscais')
+        .update({ receita_city_ibge_code: r.cidadeIbge, receita_endereco: r.endereco, receita_consultada_em: new Date().toISOString(), receita_fonte: r.fonte })
+        .eq('revenda_id', revendaId)
+        .eq('tax_id', taxId);
+      if (error) falhou('guardar a consulta da Receita (Revenda)', error);
+    },
+    async marcarNotaParada(revendaId, valor) {
+      const { error } = await db.from('revenda_dados_fiscais').update({ nota_parada_pela_cidade: valor }).eq('revenda_id', revendaId);
+      if (error) falhou('marcar a nota parada (Revenda)', error);
+    },
+    async reservarNota(faturaId, amb) {
+      const { data, error } = await db.rpc('nfse_reservar_numero_revenda', { p_fatura: faturaId, p_ambiente: amb });
+      if (error) falhou('reservar número (Revenda)', error);
+      return notaDaRevenda((Array.isArray(data) ? data[0] : data) as Linha);
+    },
+    async nota(id) {
+      const { data, error } = await db.from('notas_fiscais').select('*').eq('id', id).not('revenda_fatura_id', 'is', null).maybeSingle();
+      if (error) falhou('nota da Revenda', error);
+      return data ? notaDaRevenda(data as Linha) : null;
+    },
+    async atualizarCobranca(id, patch) {
+      // Só a situação (e o que falta) muda na fatura, e só pela porta da fila:
+      // o gatilho do banco ignora qualquer outra escrita na nota da fatura.
+      if (typeof patch.nota_status !== 'string') return;
+      const faltas = Array.isArray(patch.nota_faltas) ? (patch.nota_faltas as string[]) : null;
+      const { error } = await db.rpc('revenda_fatura_nota', { p_fatura: id, p_status: patch.nota_status, p_faltas: faltas });
+      if (error) falhou('atualizar a nota da fatura', error);
+    },
+    async emitidasComReembolso() {
+      return []; // reembolso da Revenda ainda não cancela nota (plano, 12.6)
+    },
+    async semEmail(amb) {
+      const { data, error } = await db
+        .from('notas_fiscais')
+        .select('*')
+        .not('revenda_fatura_id', 'is', null)
+        .eq('ambiente', amb)
+        .eq('status', 'emitida')
+        .is('email_enviado_em', null)
+        .lt('email_tentativas', 3)
+        .not('pdf_path', 'is', null)
+        .limit(20);
+      if (error) falhou('sem e-mail (Revenda)', error);
+      return ((data ?? []) as Linha[]).map(notaDaRevenda);
+    },
+    // A checagem diária é a das Contas: a fila da Revenda não roda nada disto.
+    async cobrancasNoEstado() { return []; },
+    async pagasSemTentativa() { return []; },
+    async paradas() { return []; },
+    async esperandoNota() { return []; },
   };
 }
 
@@ -238,7 +417,24 @@ function semAcento(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-export function montarPortas(db: SupabaseClient, cfg: { ambiente: Ambiente; url: string; segredo: string; contasTeste: string[]; emailTeste: string | null; emailAvisos?: string | null }, log: (m: string, c?: Record<string, unknown>) => void): Portas {
+export function montarPortas(
+  db: SupabaseClient,
+  cfg: {
+    ambiente: Ambiente;
+    url: string;
+    segredo: string;
+    contasTeste: string[];
+    emailTeste: string | null;
+    emailAvisos?: string | null;
+    soHomologacao?: boolean;
+    revendasTeste?: string[];
+    bypass?: string | null;
+  },
+  log: (m: string, c?: Record<string, unknown>) => void,
+  opcoes: { origem?: 'conta' | 'revenda' } = {},
+): Portas {
+  const daRevenda = opcoes.origem === 'revenda';
+  const linkDosAvisos = daRevenda ? LINK_DAS_REVENDAS : LINK_FATURAMENTO;
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const remetente = Deno.env.get('NFSE_FROM_EMAIL') || Deno.env.get('REPORT_FROM_EMAIL') || '';
   const enviar = async (para: string[], assunto: string, html: string, anexos?: Array<{ nome: string; base64: string }>): Promise<string | null> => {
@@ -255,12 +451,21 @@ export function montarPortas(db: SupabaseClient, cfg: { ambiente: Ambiente; url:
 
   return {
     ambiente: cfg.ambiente,
-    contasTeste: cfg.contasTeste,
+    // Na fila da Revenda, o "escopo de teste" da restrita são as Revendas de teste.
+    contasTeste: daRevenda ? (cfg.revendasTeste ?? []) : cfg.contasTeste,
     emailTeste: cfg.emailTeste,
     emailAvisos: cfg.emailAvisos ?? null,
+    origem: daRevenda ? 'revenda' : 'conta',
+    soHomologacao: cfg.soHomologacao === true,
     agora: () => new Date(),
-    banco: bancoSupabase(db, cfg.contasTeste, cfg.ambiente),
-    nfse: criarClienteNfse({ url: cfg.url, segredo: cfg.segredo, ambiente: cfg.ambiente }),
+    banco: daRevenda ? bancoDaRevenda(db, cfg.revendasTeste ?? [], cfg.ambiente) : bancoSupabase(db, cfg.contasTeste, cfg.ambiente),
+    nfse: criarClienteNfse({
+      url: cfg.url,
+      segredo: cfg.segredo,
+      ambiente: cfg.ambiente,
+      soHomologacao: cfg.soHomologacao === true,
+      cabecalhos: cfg.bypass ? { 'x-vercel-protection-bypass': cfg.bypass } : undefined,
+    }),
     arquivos: {
       async salvar(caminho, conteudo, tipo) {
         // Conversão só de tipo: o Deno novo não aceita Uint8Array<ArrayBufferLike> como BlobPart.
@@ -302,8 +507,8 @@ export function montarPortas(db: SupabaseClient, cfg: { ambiente: Ambiente; url:
             title: titulo,
             message: mensagem,
             type: 'warning',
-            action_url: LINK_FATURAMENTO,
-            action_label: 'Abrir Faturamento',
+            action_url: linkDosAvisos,
+            action_label: daRevenda ? 'Abrir Marcas' : 'Abrir Faturamento',
             metadata: { source: 'nfse', chave },
           });
           const { data } = await db.auth.admin.getUserById(uid);
@@ -312,7 +517,8 @@ export function montarPortas(db: SupabaseClient, cfg: { ambiente: Ambiente; url:
         if (opts?.emails) emails.push(...opts.emails.filter(Boolean));
         if (emails.length) {
           try {
-            await enviar([...new Set(emails)], `[ConvoFlow] ${titulo}`, `<p>${mensagem.replace(/</g, '&lt;')}</p><p>Abra Administração, Faturamento, Cobranças.</p>`);
+            const onde = daRevenda ? 'Abra Administração, Marcas, Cobrança da Revenda.' : 'Abra Administração, Faturamento, Cobranças.';
+            await enviar([...new Set(emails)], `[ConvoFlow] ${titulo}`, `<p>${mensagem.replace(/</g, '&lt;')}</p><p>${onde}</p>`);
           } catch (e) {
             log('nfse: e-mail do alerta falhou', { erro: (e as Error).message });
           }
@@ -320,6 +526,10 @@ export function montarPortas(db: SupabaseClient, cfg: { ambiente: Ambiente; url:
         return true;
       },
       async gerente(tenantId, chave, titulo, mensagem) {
+        // O painel da Revenda não tem sino: para ela, o aviso é a linha da
+        // fatura (motivoDoErroDaNota) e o quadro dos dados fiscais
+        // (nota_parada_pela_cidade). O superadmin recebe o dele normalmente.
+        if (daRevenda) return false;
         const { error } = await db.from('nfse_alertas').insert({ chave: chave.slice(0, 300), titulo });
         if (error) {
           if ((error as { code?: string }).code === '23505') return false; // já avisado

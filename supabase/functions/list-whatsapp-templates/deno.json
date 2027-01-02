@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "https://esm.sh/@supabase/supabase-js@2.121.0": "https://esm.sh/@supabase/supabase-js@2.119.0"
+  }
+}

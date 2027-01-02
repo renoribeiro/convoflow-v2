@@ -6,6 +6,8 @@ interface Conta {
   complemento: MotivoDoComplemento;
   ate: string | null;
   assinatura: 'active' | 'trialing' | 'past_due' | null;
+  /** A Revenda que paga por esta Conta. */
+  revenda?: string | null;
 }
 
 /** O interruptor do complemento de uma Conta: como aparece e o que o trava. */
@@ -19,7 +21,7 @@ export function situacaoDoComplemento(conta: Conta, preco: number | null): { lig
     const data = dataCurta(conta.ate);
     return { ligado, travado: conta.assinatura !== null && preco === null, texto: `Desligado. Funciona até ${data ?? 'o fim do mês já pago'}.` };
   }
-  if (conta.complemento === 'pago') return { ligado, travado: false, texto: 'Cobrado na assinatura da Conta.' };
+  if (conta.complemento === 'pago') return { ligado, travado: false, texto: conta.revenda ? `Cobrado na assinatura da Revenda ${conta.revenda}.` : 'Cobrado na assinatura da Conta.' };
   if (conta.complemento === 'manual') return { ligado, travado: false, texto: 'Liberado sem cobrança: a Conta não paga assinatura.' };
   if (conta.assinatura && preco === null) {
     return { ligado, travado: true, texto: 'Salve o preço do complemento, no quadro "A IA", para poder ligar nesta Conta.' };

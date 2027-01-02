@@ -2,6 +2,7 @@
  * Na tela de entrar: por que a sessão terminou e o que a pessoa estava
  * escrevendo (S09). Ver src/lib/auth/sessaoTerminou.ts.
  */
+import { comMarca } from '@/lib/marca/atual';
 import { useState } from 'react';
 import { Check, Copy, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -39,7 +40,7 @@ export function AvisoDeSessaoTerminada() {
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="space-y-1">
           <p className="font-medium">{SESSAO_TERMINOU_TITULO}</p>
-          <p>{SESSAO_TERMINOU_MOTIVO}</p>
+          <p>{comMarca(SESSAO_TERMINOU_MOTIVO)}</p>
         </div>
       </div>
       {aviso.textos.length > 0 ? (

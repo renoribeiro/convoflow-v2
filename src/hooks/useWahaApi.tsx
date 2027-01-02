@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -53,7 +54,7 @@ export const useWahaApi = (): UseWahaApiReturn => {
       toast({
         title: 'Número WAHA criado',
         description:
-          'A sessão foi criada no seu servidor WAHA com o endereço de entrega do ConvoFlow. Agora clique no QR Code do número para conectar.',
+          comMarca('A sessão foi criada no seu servidor WAHA com o endereço de entrega do ConvoFlow. Agora clique no QR Code do número para conectar.'),
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erro desconhecido';

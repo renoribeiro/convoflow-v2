@@ -1,6 +1,7 @@
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useEffect, useRef, useState } from 'react';
+import { useMarca } from '@/lib/marca/atual';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +16,7 @@ import { logger } from '@/lib/logger';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/queryClient';
 import { useTenant as useTenantCtx } from '@/contexts/TenantContext';
+import { AssinaturaDaRevenda } from './AssinaturaDaRevenda';
 
 // =============================================================================
 // PLANO GERENTE — R$ 499,90/mês (inclui 5 lojas) + lojas extras R$ 99,90/mês
@@ -92,6 +94,7 @@ const BADGE_CLASS: Record<BadgeTone, string> = {
 };
 
 export const SubscriptionSettings = () => {
+  const emailSuporte = useMarca().suporte.email;
   const { tenant, profile } = useTenant();
   const { refreshTenant } = useTenantCtx();
   const queryClient = useQueryClient();
@@ -230,6 +233,16 @@ export const SubscriptionSettings = () => {
     );
   }
   if (!conta) return null;
+
+  // Conta de cliente de Revenda (F6): sem assinatura própria. O Superadmin
+  // continua vendo a tela de sempre (ele opera a plataforma).
+  if ((conta as { revenda_id?: string | null }).revenda_id && !isSuperAdmin) {
+    return (
+      <AssinaturaDaRevenda
+        lojasIncluidas={(conta as { store_slots_included?: number }).store_slots_included ?? INCLUDED_SLOTS}
+      />
+    );
+  }
 
   // Situação da assinatura, lida da linha da Conta que o stripe-webhook mantém
   // igual ao Stripe. "Tem assinatura" = ativa, em teste grátis ou com
@@ -816,7 +829,7 @@ export const SubscriptionSettings = () => {
               {pagaPorBoleto ? 'no boleto da mensalidade.' : 'no mesmo cartão da assinatura.'}
             </p>
             <p>A diferença proporcional deste mês entra na próxima fatura.</p>
-            <p>Para reduzir as Lojas extras depois, escreva para contato@convoflow.com.br.</p>
+            <p>Para reduzir as Lojas extras depois, {emailSuporte ? `escreva para ${emailSuporte}` : 'fale com o suporte'}.</p>
           </>
         }
         confirmText={`Contratar ${extraSlots} Loja${extraSlots > 1 ? 's' : ''} por ${emReais(extraSlots * SLOT_PRICE_CENTAVOS)}/mês`}

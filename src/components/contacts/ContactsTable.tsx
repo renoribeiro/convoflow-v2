@@ -1,4 +1,5 @@
 
+import { comMarca } from '@/lib/marca/atual';
 import { EmailQuebravel } from '@/components/shared/EmailQuebravel';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ResponsiveTable, type ResponsiveColumn } from '@/components/shared/ResponsiveTable';
@@ -278,7 +279,7 @@ export const ContactsTable = ({ filters, whatsappInstanceId, channel = 'all', ca
     // messages.conversation_id não apagam em cascata, então o banco recusa
     // para todos, sempre (checkup 2026-12, A3). "Tente de novo" nunca daria certo.
     mensagemPorCodigo: {
-      '23503': 'Este contato já tem mensagens e não pode ser excluído por aqui. Para apagar o contato e o histórico dele, escreva para contato@convoflow.com.br.',
+      '23503': comMarca('Este contato já tem mensagens e não pode ser excluído por aqui. Para apagar o contato e o histórico dele, escreva para contato@convoflow.com.br.'),
     },
   });
 

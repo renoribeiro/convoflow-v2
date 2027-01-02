@@ -1,11 +1,18 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0'
 import Stripe from 'npm:stripe@14.14.0'
 import { syncSubscriptionFromEvent } from '../_shared/stripe-webhook-sync.ts'
 import type { TenantBillingRow } from '../_shared/subscription-state.ts'
 import { recordChargeFromEvent, type ChargeRow } from '../_shared/billing-charges.ts'
 import { avisarFalhaDoWebhook, type FalhaDoWebhook } from '../_shared/alerta-webhook-stripe.ts'
 import { sendViaResend } from '../_shared/report-core.ts'
+import {
+  ENV_NOTA_LIGADA,
+  ENV_PRECO_MARCA,
+  ENV_PRODUTO_CONTA,
+  revendaDoEvento,
+  tratarEventoDaRevenda,
+} from '../_shared/revenda-cobranca.ts'
 import { agentesIaNoWebhook } from '../_shared/agentes-ia-addon.ts'
 import { boletoNoWebhook, type BoletoGravado } from '../_shared/boleto.ts'
 import type { BillingDetailsRow } from '../_shared/billing-details.ts'
@@ -106,6 +113,102 @@ serve(async (req) => {
   if (jaProcessado) {
     console.log(`Evento ${event.id} ja processado; ignorando reenvio.`)
     return new Response(JSON.stringify({ received: true, duplicate: true }), {
+      headers: { 'Content-Type': 'application/json' },
+      status: 200,
+    })
+  }
+
+  // Revenda (F4, só no projeto de teste por enquanto): evento de um cliente do
+  // Stripe que é Revenda segue o caminho dela e NUNCA o das Contas. Sem as
+  // tabelas da Revenda (ou com o banco fora), a consulta falha em silêncio e
+  // só a metadata decide: evento de Conta segue o caminho de sempre, intocado.
+  const revendaId = await revendaDoEvento(event, async (cliente) => {
+    const { data, error } = await supabase
+      .from('revenda_assinaturas').select('revenda_id').eq('stripe_customer_id', cliente).maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data?.revenda_id as string | undefined) ?? null;
+  }, (m) => console.warn(m));
+
+  if (revendaId) {
+    try {
+      // Agentes de IA: o produto, para o texto da nota. Banco sem a fase 5: não há.
+      const { data: ia, error: erroIa } = await supabase.from('agentes_ia_plataforma').select('stripe_produto_id').maybeSingle();
+      if (erroIa && !['42703', '42P01', 'PGRST205'].includes(erroIa.code)) throw erroIa;
+      let faturaLida: Record<string, unknown> | null = null;
+      const r = await tratarEventoDaRevenda(event, revendaId, {
+        produtoAgentesIa: (ia?.stripe_produto_id as string | null | undefined) ?? null,
+        retrieveInvoice: async (id) => {
+          const f = await faturaInteira(id) as unknown as Record<string, unknown>;
+          faturaLida = f;
+          return f;
+        },
+        retrieveSubscription: async (id) => {
+          try {
+            return await stripe.subscriptions.retrieve(id);
+          } catch (e) {
+            if ((e as { code?: string })?.code === 'resource_missing') return null;
+            throw e;
+          }
+        },
+        assinaturaGravada: async (id) => {
+          const { data, error } = await supabase
+            .from('revenda_assinaturas').select('stripe_subscription_id').eq('revenda_id', id).maybeSingle();
+          if (error) throw error;
+          return data ?? null;
+        },
+        atualizarAssinatura: async (id, atual, patch) => {
+          const q = supabase.from('revenda_assinaturas').update(patch).eq('revenda_id', id);
+          const { error } = await (atual ? q.eq('stripe_subscription_id', atual) : q.is('stripe_subscription_id', null));
+          if (error) throw error;
+        },
+        gravarFatura: async (linha) => {
+          const { error } = await supabase.from('revenda_faturas').upsert(linha, { onConflict: 'stripe_invoice_id' });
+          if (error) throw error;
+        },
+        dadosFiscais: async (id) => {
+          const { data, error } = await supabase
+            .from('revenda_dados_fiscais')
+            .select('person_type, tax_id, legal_name, cep, street, number, complement, district, city, city_ibge_code, state, invoice_email')
+            .eq('revenda_id', id).maybeSingle();
+          if (error) throw error;
+          return data ?? null;
+        },
+        definirPagamento: async (id, situacao, desde) => {
+          const { error } = await supabase.rpc('revenda_definir_pagamento', {
+            p_revenda_id: id, p_situacao: situacao, p_em_atraso_desde: desde, p_origem: 'stripe',
+          });
+          if (error) throw error;
+        },
+        produtoConta: Deno.env.get(ENV_PRODUTO_CONTA) ?? '',
+        precoMarca: Deno.env.get(ENV_PRECO_MARCA) ?? '',
+        notaLigada: Deno.env.get(ENV_NOTA_LIGADA) === '1',
+        agora: () => new Date(),
+      });
+      // As linhas "Uso do Agente de IA" das Contas dela, quando a fatura é paga.
+      await agentesIaNoWebhook({ fatura: faturaLida }, {
+        produtoId: async () => null,
+        sincronizar: async () => undefined,
+        linhasDaFatura: async (id) => (await stripe.invoices.listLineItems(id, { limit: 100 })).data,
+        marcarPagos: async (ids, invoiceId) => {
+          const { data, error } = await supabase.rpc('agentes_ia_uso_pago', { p_ids: ids, p_fatura: invoiceId });
+          if (error) throw error;
+          return Number(data) || 0;
+        },
+      });
+      console.log(`Revenda ${r.revendaId}: fatura ${r.fatura ?? '-'} (${r.situacaoDaFatura ?? '-'}), assinatura ${r.situacaoDaAssinatura ?? '-'}, pagamento: ${r.pagamento.mudar ?? `sem mudança (${r.pagamento.motivo})`}`)
+    } catch (err) {
+      console.error(`Erro no evento ${event.id} da Revenda: ${(err as Error).message}`)
+      await avisarSuperadmin({ tipo: 'processamento', evento: event.type })
+      return new Response(`Error processing webhook: revenda: ${(err as Error).message}`, { status: 500 })
+    }
+    const { error: logError } = await supabase.from('stripe_webhook_logs').insert({
+      stripe_event_id: event.id,
+      event_type: event.type,
+      payload: event.data.object,
+      processed: true,
+    });
+    if (logError) console.error("Error logging webhook:", logError);
+    return new Response(JSON.stringify({ received: true, revenda: true }), {
       headers: { 'Content-Type': 'application/json' },
       status: 200,
     })

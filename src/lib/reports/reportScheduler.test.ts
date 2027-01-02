@@ -460,8 +460,10 @@ describe('atendimento no relatório', () => {
 
     await runDueSchedules({ db: dbComRpc, sendEmail, now: NOW });
 
-    expect(calls.map((c) => c.fn)).toEqual(['loja_conversation_metrics', 'loja_conversation_metrics']);
-    expect(calls.map((c) => c.args.p_tenant_id).sort()).toEqual(['tenant-A', 'tenant-B']);
+    // Desde a F3 da Revenda o relatório também pede a marca da Conta (marca_da_conta).
+    const metricas = calls.filter((c) => c.fn === 'loja_conversation_metrics');
+    expect(metricas).toHaveLength(2);
+    expect(metricas.map((c) => c.args.p_tenant_id).sort()).toEqual(['tenant-A', 'tenant-B']);
     const execA = dbComRpc.rows('report_executions').find((e) => e.tenant_id === 'tenant-A');
     expect(execA!.parameters.result.attendance).toEqual({
       firstHumanReplyMedianMinutes: 448.2,
@@ -517,5 +519,81 @@ describe('atendimento no relatório', () => {
     expect(formatMinutes(0.1)).toBe('6 s');
     expect(formatMinutes(448.2)).toBe('7 h 28 min');
     expect(formatMinutes(null)).toBe('—');
+  });
+});
+
+// ── Revenda F3: a marca da Conta no relatório ────────────────────────────────
+// O relatório sai com a marca da Revenda da Conta da agenda (nome, logo,
+// cores, link e assinatura). Conta sem Revenda: ConvoFlow, igual a antes.
+
+import { marcaNaMensagem } from '../../../supabase/functions/_shared/marca-nas-mensagens.ts';
+
+describe('marca da Conta no relatório (Revenda F3)', () => {
+  const CTX = { supabaseUrl: 'https://projeto-teste.supabase.example', siteConvoFlow: 'https://site-teste.example' };
+  const LINHA = {
+    nome: 'Alfa Atende', logo_path: 'acacacac-0000-4000-8000-000000000001/logo.png',
+    cor_primaria: '#1e6fd9', cor_secundaria: '#f59e0b', email_suporte: 'suporte@alfa.example', dominio: 'app.alfa.example',
+  };
+  const metricas: Metrics = {
+    contactsTotal: 1, contactsNew: 1, conversationsTotal: 1, conversationsNew: 1,
+    conversationsArchived: 0, messagesTotal: 2, messagesSent: 1, messagesReceived: 1,
+    funnelStages: [], attendance: null,
+  };
+
+  it('HTML com a marca da Alfa: nome, logo e link no domínio dela, nada do ConvoFlow', () => {
+    const marca = marcaNaMensagem(LINHA, CTX);
+    const html = renderHtml({ name: 'Semanal', typeLabel: 'Geral', periodLabel: '7 dias', generatedAt: 'agora', m: metricas, marca });
+    expect(html).toContain('Alfa Atende · Relatório');
+    expect(html).toContain(`src="${marca.logoUrl}"`);
+    expect(html).toContain('href="https://app.alfa.example/dashboard/reports"');
+    expect(html).toContain(`background:${marca.paleta.botao}`);
+    expect(html).not.toMatch(/convoflow/i);
+    // A fonte vai dentro de style="...": aspas duplas nela cortavam o atributo.
+    expect(html).not.toMatch(/font-family:[^;"]*"/);
+  });
+
+  it('sem marca: o relatório do ConvoFlow de sempre', () => {
+    const html = renderHtml({ name: 'X', typeLabel: 'Geral', periodLabel: '7 dias', generatedAt: 'agora', m: metricas });
+    expect(html).toContain('ConvoFlow · Relatório');
+    expect(html).toContain('alt="ConvoFlow"');
+  });
+
+  it('WhatsApp assina com o nome da marca; sem marca, Equipe ConvoFlow', () => {
+    const marca = marcaNaMensagem(LINHA, CTX);
+    const comMarca = renderWhatsAppText('Semanal', 'Geral', '7 dias', metricas, marca).split('\n');
+    expect(comMarca[comMarca.length - 1]).toBe('Equipe Alfa Atende');
+    expect(renderWhatsAppText('Semanal', 'Geral', '7 dias', metricas, marcaNaMensagem({ ...LINHA, nome: 'Beta Conecta' }, CTX)))
+      .toMatch(/Equipe Beta Conecta$/);
+    expect(renderWhatsAppText('Semanal', 'Geral', '7 dias', metricas)).toMatch(/Equipe ConvoFlow$/);
+  });
+
+  it('agenda de Conta da Revenda: pede a marca pelo tenant da agenda e o envio leva a marca', async () => {
+    const pedidos: Array<Record<string, unknown>> = [];
+    const dbComMarca = Object.assign(db, {
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        if (fn === 'marca_da_conta') {
+          pedidos.push(args);
+          return { data: args.p_tenant === 'aaaaaaaa-0000-4000-8000-00000000000a' ? [LINHA] : [], error: null };
+        }
+        return { data: [], error: null };
+      },
+    });
+    dbComMarca.seed('report_schedules', [
+      schedule({ id: 'sched-A', tenant_id: 'aaaaaaaa-0000-4000-8000-00000000000a', name: 'Da Alfa' }),
+      schedule({ id: 'sched-B', tenant_id: 'aaaaaaaa-0000-4000-8000-00000000000b', name: 'Sem Revenda' }),
+    ]);
+    const { sendEmail, sent } = makeSender();
+    await runDueSchedules({ db: dbComMarca, sendEmail, now: NOW, contextoDaMarca: CTX });
+
+    expect(pedidos.map((p) => p.p_tenant).sort()).toEqual([
+      'aaaaaaaa-0000-4000-8000-00000000000a', 'aaaaaaaa-0000-4000-8000-00000000000b',
+    ]);
+    const daAlfa = sent.find((e) => e.subject.includes('Da Alfa'))!;
+    const semRevenda = sent.find((e) => e.subject.includes('Sem Revenda'))!;
+    expect(daAlfa.marca?.nome).toBe('Alfa Atende');
+    expect(daAlfa.html).toContain('href="https://app.alfa.example/dashboard/reports"');
+    expect(semRevenda.marca?.padrao).toBe(true);
+    expect(semRevenda.html).toContain('ConvoFlow · Relatório');
+    expect(semRevenda.html).toContain('href="https://site-teste.example/dashboard/reports"');
   });
 });

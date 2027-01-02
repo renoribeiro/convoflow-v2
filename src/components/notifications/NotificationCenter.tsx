@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import React, { useEffect, useState } from 'react';
@@ -232,14 +233,14 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ classNam
                                 : 'font-medium text-muted-foreground',
                             )}>
                               {!notification.is_read && <span className="sr-only">Não lida: </span>}
-                              {notification.title}
+                              {comMarca(notification.title)}
                             </span>
                             <span className="text-xs text-muted-foreground ml-2 flex-shrink-0">
                               {formatDate(notification.created_at)}
                             </span>
                           </span>
                           <span className="block text-sm text-muted-foreground mt-1 line-clamp-2">
-                            {notification.message}
+                            {comMarca(notification.message)}
                           </span>
                           {notification.action_label && (
                             <span className="mt-2 inline-block text-xs text-accent">

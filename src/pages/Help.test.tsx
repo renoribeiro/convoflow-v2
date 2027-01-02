@@ -7,6 +7,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { objetoComMarca } from '@/lib/marca/atual';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { UserRole } from '@/types/userHierarchy';
@@ -168,7 +169,8 @@ describe('Help — tutoriais', () => {
   });
 
   it('mostra objetivo, público e os passos numerados do tutorial aberto', () => {
-    const tutorial = TUTORIALS[0]!;
+    // A tela mostra o texto com a marca em uso (o marcador [[ConvoFlow]] sai como ConvoFlow).
+    const tutorial = objetoComMarca(TUTORIALS[0]!);
     renderHelp(`#${tutorialKey(tutorial.id)}`);
 
     const item = document.getElementById(tutorialKey(tutorial.id)) as HTMLElement;

@@ -261,3 +261,35 @@ describe('normalizeAccessDecision', () => {
     expect(normalizeAccessDecision({}).unlocked).toBe(false);
   });
 });
+
+describe('Conta de cliente de Revenda (F6)', () => {
+  const conta = { kind: 'account', subscription_status: null, manual_access_granted: false, revenda_id: 'acacacac-0000-4000-8000-000000000001' };
+  const loja = { kind: 'store', parent_tenant_id: 'aaaaaaaa-0000-4000-8000-000000000201', subscription_status: null, manual_access_granted: false };
+  const agora = new Date('2026-11-28T15:00:00Z');
+
+  it('sem assinatura e sem liberação própria: a Revenda libera (Conta e Loja)', () => {
+    expect(resolveTenantAccess(conta, null)).toEqual({ unlocked: true, source: 'manual' });
+    expect(resolveTenantAccess(loja, conta)).toEqual({ unlocked: true, source: 'manual' });
+  });
+
+  it('suspensa pela Revenda: trava, mesmo com assinatura ou liberação própria', () => {
+    const suspensa = { ...conta, subscription_status: 'active', manual_access_granted: true, revenda_suspensa_em: '2026-11-28T10:00:00Z' };
+    expect(resolveTenantAccess(suspensa, null)).toEqual({ unlocked: false, source: 'locked' });
+    expect(resolveTenantAccess(loja, suspensa)).toEqual({ unlocked: false, source: 'locked' });
+  });
+
+  it('Revenda com mais de 7 dias de atraso: trava; até o dia 7: libera', () => {
+    expect(resolveTenantAccess(conta, null, [], agora, { pagamento_situacao: 'em_atraso', em_atraso_desde: '2026-11-20' }))
+      .toEqual({ unlocked: false, source: 'locked' });
+    expect(resolveTenantAccess(conta, null, [], agora, { pagamento_situacao: 'em_atraso', em_atraso_desde: '2026-11-21' }))
+      .toEqual({ unlocked: true, source: 'manual' });
+  });
+
+  it('Conta sem Revenda: a regra de sempre (sem assinatura nem liberação, trava)', () => {
+    expect(resolveTenantAccess({ ...conta, revenda_id: null }, null)).toEqual({ unlocked: false, source: 'locked' });
+  });
+
+  it('o source "revenda" do banco vira liberação manual na tela', () => {
+    expect(normalizeAccessDecision({ unlocked: true, source: 'revenda' })).toEqual({ unlocked: true, source: 'manual' });
+  });
+});

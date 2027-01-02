@@ -12,8 +12,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
 import { motivoDoEnvioBarrado, registrarEnvioBarradoNoNavegador } from '@/lib/signup/authEmailFailure';
-import { lerChegada, mensagemDoErroDoLink, TIPO_DO_CODIGO } from '@/lib/auth/linkDoEmail';
+import { lerChegada, linkSoEntra, mensagemDoErroDoLink, TIPO_DO_CODIGO } from '@/lib/auth/linkDoEmail';
 import { MIN_SENHA, mensagemDoErroDeSenha } from '@/lib/auth/mensagensDeSenha';
+import { Logo } from '@/components/marca/Logo';
+import { TermosDaMarca } from '@/components/marca/TermosDaMarca';
 import { useVerificacaoHumana } from '@/components/auth/useVerificacaoHumana';
 import { CodigoDoCelular, CODIGO_DO_CELULAR_TITULO } from '@/components/auth/CodigoDoCelular';
 import {
@@ -22,8 +24,6 @@ import {
   VERIFICACAO_ESPERANDO,
   VERIFICACAO_RECUSADA,
 } from '@/lib/auth/verificacaoHumana';
-import logoVertical from '@/assets/logos/logo-vertical.svg';
-import logoVerticalDark from '@/assets/logos/logo-vertical-dark.svg';
 
 /** Achado 17: o que aparece quando o envio é barrado por excesso (ou repetido em menos de um minuto). */
 export const TEXTO_MUITAS_TENTATIVAS = 'Muitas tentativas. Espere alguns minutos e tente de novo.';
@@ -112,14 +112,23 @@ export const DefinirSenha = () => {
     if (chegada.tipo !== 'link_novo') return;
     setContinuando(true);
     setErroDoLinkNovo(null);
+    let destino = '/definir-senha';
     try {
       const { error } = await supabase.auth.verifyOtp({
         token_hash: chegada.tokenHash,
         type: chegada.otpType,
       });
       if (error) throw error;
-      // A sessão nova chega pelo AuthContext e o formulário de senha aparece.
-      setLinkAceito(true);
+      if (linkSoEntra(chegada.otpType)) {
+        // Link para entrar ou troca de email: não tem senha a criar.
+        toast({
+          title: chegada.otpType === 'email_change' ? 'Email confirmado.' : 'Pronto, você entrou.',
+        });
+        destino = '/dashboard';
+      } else {
+        // A sessão nova chega pelo AuthContext e o formulário de senha aparece.
+        setLinkAceito(true);
+      }
     } catch (err) {
       const e = err as { message?: string; code?: string };
       logger.warn('[DefinirSenha] link do email recusado', { code: e?.code, message: e?.message });
@@ -127,7 +136,7 @@ export const DefinirSenha = () => {
     } finally {
       setContinuando(false);
       // O token_hash sai da barra: usado ou recusado, ele não serve mais.
-      navigate('/definir-senha', { replace: true });
+      navigate(destino, { replace: true });
     }
   };
 
@@ -299,7 +308,11 @@ export const DefinirSenha = () => {
   let titulo: string;
   let descricao: string;
   const pedeCodigoDoCelular = !esperandoClique && segundoPasso.pendente;
-  if (esperandoClique) {
+  if (esperandoClique && chegada.tipo === 'link_novo' && linkSoEntra(chegada.otpType)) {
+    // Link para entrar ou troca de email (emails da F3): não há senha a criar.
+    titulo = chegada.otpType === 'email_change' ? 'Confirme a troca de email' : 'Entre na sua conta';
+    descricao = 'Clique em Continuar para seguir.';
+  } else if (esperandoClique) {
     titulo = ehConvite ? 'Aceite seu convite' : 'Crie sua nova senha';
     descricao = 'Clique em Continuar para criar sua senha.';
   } else if (pedeCodigoDoCelular) {
@@ -340,8 +353,7 @@ export const DefinirSenha = () => {
         <Card className="border-border/50 shadow-xl backdrop-blur-sm bg-card/95">
           <CardHeader className="text-center space-y-2">
             <div className="flex justify-center">
-              <img src={logoVertical} alt="ConvoFlow" className="h-20 w-auto dark:hidden" />
-              <img src={logoVerticalDark} alt="ConvoFlow" className="h-20 w-auto hidden dark:block" />
+              <Logo variante="vertical" className="h-20 w-auto" />
             </div>
             <CardTitle as="h1" className="text-xl">{titulo}</CardTitle>
             <CardDescription>{descricao}</CardDescription>
@@ -422,6 +434,7 @@ export const DefinirSenha = () => {
                   {salvando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
                   Salvar e entrar
                 </Button>
+                <TermosDaMarca inicio="Ao criar a senha" />
               </form>
             ) : etapa === 'email' ? (
               <form onSubmit={enviarCodigo} className="space-y-4">

@@ -17,8 +17,8 @@
 // =============================================================================
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { buildCorsHeaders, SecureError, createErrorResponse } from '../_shared/validation.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.3';
+import { buildCorsHeaders, SecureError, createErrorResponse, corsDaOrigem } from '../_shared/validation.ts';
 import { trackLogin, type TrackLoginStore } from '../_shared/track-login.ts';
 
 function extractIp(req: Request): string | null {
@@ -41,7 +41,7 @@ const json = (body: unknown, status: number, cors: Record<string, string>) =>
   });
 
 Deno.serve(async (req: Request) => {
-  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const cors = await corsDaOrigem(req.headers.get('origin'));
 
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: cors });

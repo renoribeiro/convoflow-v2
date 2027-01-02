@@ -121,15 +121,25 @@ describe('buildCorsHeaders', () => {
     expect(origem(null)).toBe('https://convoflow.com.br');
   });
 
-  it('CORS_ALLOWED_ORIGIN vale enquanto está no ambiente, sem ficar preso na lista', async () => {
-    const { buildCorsHeaders } = await import(/* @vite-ignore */ caminho);
-    const origem = (o: string) => buildCorsHeaders(o)['Access-Control-Allow-Origin'];
+  it('CORS_ALLOWED_ORIGIN vale, e a lista não cresce a cada chamada', async () => {
+    // Na Revenda a lista mora em _shared/origens-permitidas.ts: o segredo é lido
+    // uma vez por instância da função (trocar o segredo reinicia as funções).
+    // Antes, cada chamada empurrava o segredo para a lista fixa e ela crescia.
+    vi.resetModules();
     ambiente.CORS_ALLOWED_ORIGIN = 'https://extra.example, https://outro.example';
-    expect(origem('https://extra.example')).toBe('https://extra.example');
-    expect(origem('https://outro.example')).toBe('https://outro.example');
-    // Antes, cada chamada empurrava o secret para dentro da lista fixa: ele
-    // continuava valendo depois de sair do ambiente, e a lista crescia.
-    ambiente.CORS_ALLOWED_ORIGIN = undefined;
-    expect(origem('https://extra.example')).toBe('https://convoflow.com.br');
+    try {
+      const { buildCorsHeaders } = await import(/* @vite-ignore */ caminho);
+      const { origensPermitidas, ORIGENS_DO_CONVOFLOW } = await import(
+        /* @vite-ignore */ caminho.replace(/validation$/, 'origens-permitidas')
+      );
+      const origem = (o: string) => buildCorsHeaders(o)['Access-Control-Allow-Origin'];
+      for (let i = 0; i < 50; i++) expect(origem('https://extra.example')).toBe('https://extra.example');
+      expect(origem('https://outro.example')).toBe('https://outro.example');
+      expect(origem('https://intruso.example')).toBe('https://convoflow.com.br');
+      expect(origensPermitidas.origensFixas()).toHaveLength(ORIGENS_DO_CONVOFLOW.length + 2);
+    } finally {
+      ambiente.CORS_ALLOWED_ORIGIN = undefined;
+      vi.resetModules();
+    }
   });
 });

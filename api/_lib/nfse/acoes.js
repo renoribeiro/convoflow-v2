@@ -24,7 +24,7 @@
 // No máximo DOIS POSTs por chamada.
 // =============================================================================
 
-import { AMBIENTES, ERROS_DOS_CAMPOS_DO_SIMPLES, ERRO_DE_ESQUEMA, LEIAUTES, MUNICIPIO_EMISSOR, SERVICO } from './constantes.js';
+import { AMBIENTES, ERROS_DOS_CAMPOS_DO_SIMPLES, ERRO_DE_ESQUEMA, LEIAUTES, MUNICIPIO_EMISSOR, SERVICO, enderecoDaHomologacao } from './constantes.js';
 import { assinar } from './assinatura.js';
 import { ErroPedido, idDaDps, leiauteDoMomento, leiauteValido, montarDps, outroLeiaute, validarPedidoEmissao } from './dps.js';
 import { montarPedidoCancelamento } from './evento.js';
@@ -159,6 +159,21 @@ async function buscarNfse(deps, base, chave) {
  *           http: Function, agora: () => Date, c14n?: 'inclusiva'|'exclusiva', imPrestador?: string, cTribMun?: string }} deps
  */
 export async function executarAcao(pedido, deps) {
+  // Função só de homologação (site de teste): nada de produção, nem leitura.
+  // Toda chamada de rede passa por uma porta que só aceita a homologação.
+  if (deps.soHomologacao) {
+    if (deps.ambiente !== 'restrita' || pedido?.acao === 'parametros_producao') {
+      return { resultado: 'incerta', detalhe: 'recusado: esta função só fala com a homologação da NFS-e' };
+    }
+    const http = deps.http;
+    deps = {
+      ...deps,
+      http: (metodo, url, corpo) => {
+        if (!enderecoDaHomologacao(url)) throw new Error('recusado: endereço fora da homologação da NFS-e');
+        return http(metodo, url, corpo);
+      },
+    };
+  }
   const amb = AMBIENTES[deps.ambiente];
   const base = amb.sefin;
   const acao = pedido?.acao;

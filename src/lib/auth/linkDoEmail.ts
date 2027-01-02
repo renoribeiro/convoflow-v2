@@ -31,8 +31,21 @@ import type { EmailOtpType } from '@supabase/supabase-js';
  */
 export const TIPO_DO_CODIGO: EmailOtpType = 'email';
 
-/** Tipos que o link novo pode trazer em `type`. São os dos nossos templates. */
-const TIPOS_DO_LINK: readonly EmailOtpType[] = ['recovery', 'invite', 'email'];
+/**
+ * Tipos que o link novo pode trazer em `type`. São os dos emails de login
+ * (supabase/functions/_shared/emails-de-acesso.ts, Revenda F3): convite e
+ * nova senha (os que o produto manda), `email` (link para entrar ou
+ * confirmação de cadastro) e `email_change` (troca de email).
+ */
+const TIPOS_DO_LINK: readonly EmailOtpType[] = ['recovery', 'invite', 'email', 'email_change'];
+
+/**
+ * Link que só ENTRA (não cria senha): link para entrar e troca de email.
+ * Depois do "Continuar" a pessoa vai direto ao painel.
+ */
+export function linkSoEntra(tipo: EmailOtpType): boolean {
+  return tipo === 'email' || tipo === 'email_change';
+}
 
 export type ChegadaPorLink =
   /** Link novo: token_hash na busca. Ainda não foi usado. */

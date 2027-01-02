@@ -46,6 +46,10 @@ export const BOLETO_LIGADO_ENV = 'BOLETO_LIGADO';
 export const BOLETO_CONTAS_TESTE_ENV = 'BOLETO_CONTAS_TESTE';
 
 export const MSG_DESLIGADO = 'O pagamento por boleto ainda não está disponível.';
+
+/** Conta de cliente de Revenda não tem assinatura própria: nem cartão (create-checkout-session), nem boleto. */
+export const MSG_CONTA_DE_REVENDA =
+  'Esta Conta não tem assinatura própria: o acesso é da empresa que contratou o sistema para você. Fale com o suporte dela.';
 export const MSG_EM_ATRASO =
   'Há um boleto vencido nesta Conta. Pague o boleto para voltar a mudar Lojas adicionais, atendentes extras, API e Agentes de IA.';
 export const MSG_PRIMEIRO_EM_ABERTO =

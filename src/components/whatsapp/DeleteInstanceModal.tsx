@@ -7,7 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import { mensagemDaEdgeFunction } from '@/lib/edgeFunctionError';
-import { SUPORTE_EMAIL } from '@/lib/billing/checkout';
+import { comMarca, useMarca } from '@/lib/marca/atual';
 import { instagramAccountHandle } from '@/lib/whatsapp/connectionSections';
 import { tipoDeConexao } from '@/lib/whatsapp/tipoDeConexao';
 import { temNomeNoServidor } from '@/lib/whatsapp/nomeNoServidor';
@@ -144,26 +144,26 @@ export function providerEffectLines(provider: ProviderType | null | undefined): 
     // encerrar lá). A RPC apaga a linha, o acesso no cofre (instance_secrets
     // → vault.secrets) e, em cascata, webhook_logs e os alertas de validade.
     return [
-      'No Instagram, nada muda: a conta continua sua, e o ConvoFlow não chama o Instagram para excluir.',
+      comMarca('No Instagram, nada muda: a conta continua sua, e o ConvoFlow não chama o Instagram para excluir.'),
       'O que é apagado é o vínculo aqui: a conta conectada e o acesso guardado no cofre.',
-      'Mensagens novas no direct desta conta deixam de entrar no ConvoFlow.',
+      comMarca('Mensagens novas no direct desta conta deixam de entrar no ConvoFlow.'),
     ];
   }
   if (p === 'official') {
     return [
-      'Na Meta, nada muda: o número continua registrado lá e o app do ConvoFlow continua inscrito na sua conta do WhatsApp Business.',
+      comMarca('Na Meta, nada muda: o número continua registrado lá e o app do [[ConvoFlow]] continua inscrito na sua conta do WhatsApp Business.'),
       'O que é apagado é o vínculo aqui: o número e a chave de acesso guardada no cofre.',
     ];
   }
   if (p === 'waha') {
     return [
       'A sessão é apagada no seu servidor WAHA, com o endereço e a chave deste número. O servidor continua seu.',
-      'O número é apagado do ConvoFlow.',
+      comMarca('O número é apagado do ConvoFlow.'),
     ];
   }
   return [
-    'A sessão é encerrada e o número é apagado do servidor de WhatsApp do ConvoFlow (Evolution).',
-    'O número é apagado do ConvoFlow.',
+    comMarca('A sessão é encerrada e o número é apagado do servidor de WhatsApp do ConvoFlow (Evolution).'),
+    comMarca('O número é apagado do ConvoFlow.'),
   ];
 }
 
@@ -171,6 +171,8 @@ export const DeleteInstanceModal = ({ open, onOpenChange, instance, onSuccess }:
   const [preview, setPreview] = useState<PreviewState>({ kind: 'loading' });
   const [deleting, setDeleting] = useState(false);
   const { toast } = useToast();
+  const { suporte, nome } = useMarca();
+  const emailSuporte = suporte.email;
   const isInstagram = instance.provider === 'instagram';
   const texts = DELETE_TEXTS[isInstagram ? 'instagram' : 'whatsapp'];
 
@@ -218,7 +220,7 @@ export const DeleteInstanceModal = ({ open, onOpenChange, instance, onSuccess }:
 
       if (data.provider_cleanup === 'failed') {
         toast({
-          title: 'Número excluído do ConvoFlow',
+          title: comMarca('Número excluído do ConvoFlow'),
           description:
             'Mas o servidor do provedor não confirmou o encerramento da sessão. Nada precisa ser refeito aqui; avise quem opera a plataforma.',
           variant: 'destructive',
@@ -332,7 +334,7 @@ export const DeleteInstanceModal = ({ open, onOpenChange, instance, onSuccess }:
               <Alert className="border-destructive/30 bg-destructive/10">
                 <AlertTriangle className="h-4 w-4 text-destructive" />
                 <AlertTitle className="text-destructive">{texts.refusedTitle}</AlertTitle>
-                <AlertDescription className="text-destructive">{texts.refusedBody}</AlertDescription>
+                <AlertDescription className="text-destructive">{comMarca(texts.refusedBody)}</AlertDescription>
               </Alert>
               {renderCounts(loaded.counts)}
               <div className="rounded-lg border bg-muted/40 p-3 text-sm space-y-2">
@@ -342,8 +344,15 @@ export const DeleteInstanceModal = ({ open, onOpenChange, instance, onSuccess }:
                     <li>
                       Quer trocar a conta conectada, ou reconectar esta? Isso é <strong>reconectar</strong>, não
                       excluir, e o histórico fica. Feche esta janela e use "Reconectar", no cartão da conta. Se o
-                      botão não aparece, ou para trocar por outra conta, escreva para{' '}
-                      <a className="underline" href={`mailto:${SUPORTE_EMAIL}`}>{SUPORTE_EMAIL}</a> antes de mexer.
+                      botão não aparece, ou para trocar por outra conta,{' '}
+                      {emailSuporte ? (
+                        <>
+                          escreva para{' '}
+                          <a className="underline" href={`mailto:${emailSuporte}`}>{emailSuporte}</a> antes de mexer.
+                        </>
+                      ) : (
+                        'fale com o suporte antes de mexer.'
+                      )}
                     </li>
                   ) : (
                   <li>
@@ -352,17 +361,30 @@ export const DeleteInstanceModal = ({ open, onOpenChange, instance, onSuccess }:
                     {instance.provider === 'official' ? (
                       <>
                         Feche esta janela, clique em "Conectar número" › "API oficial da Meta" › "Conectar
-                        com a Meta" e escolha este mesmo número: o ConvoFlow o reconhece, atualiza a instância
-                        no lugar e o histórico fica. Se a reconexão recusar, escreva para{' '}
-                        <a className="underline" href={`mailto:${SUPORTE_EMAIL}`}>{SUPORTE_EMAIL}</a> antes de
-                        mexer.
+                        com a Meta" e escolha este mesmo número: o {nome} o reconhece, atualiza a instância
+                        no lugar e o histórico fica.{' '}
+                        {emailSuporte ? (
+                          <>
+                            Se a reconexão recusar, escreva para{' '}
+                            <a className="underline" href={`mailto:${emailSuporte}`}>{emailSuporte}</a> antes de
+                            mexer.
+                          </>
+                        ) : (
+                          'Se a reconexão recusar, fale com o suporte antes de mexer.'
+                        )}
                       </>
                     ) : (
                       <>
-                        Use "Conectar pelo QR Code", o ícone de QR Code na linha do número. Se quiser trocar de
-                        provedor, escreva
-                        para <a className="underline" href={`mailto:${SUPORTE_EMAIL}`}>{SUPORTE_EMAIL}</a>{' '}
-                        antes de mexer.
+                        Use "Conectar pelo QR Code", o ícone de QR Code na linha do número.{' '}
+                        {emailSuporte ? (
+                          <>
+                            Se quiser trocar de provedor, escreva para{' '}
+                            <a className="underline" href={`mailto:${emailSuporte}`}>{emailSuporte}</a> antes de
+                            mexer.
+                          </>
+                        ) : (
+                          'Se quiser trocar de provedor, fale com o suporte antes de mexer.'
+                        )}
                       </>
                     )}
                   </li>

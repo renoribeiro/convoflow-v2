@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useRef, useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -137,7 +138,7 @@ export const META_SIGNUP_SUCCESS_TOAST: Record<
   reconnect: {
     title: 'Número reconectado',
     description:
-      'O ConvoFlow reconheceu este número: ele foi atualizado no lugar e o histórico continua onde estava.',
+      comMarca('O ConvoFlow reconheceu este número: ele foi atualizado no lugar e o histórico continua onde estava.'),
   },
 };
 
@@ -148,7 +149,7 @@ export const META_SIGNUP_SUCCESS_TOAST: Record<
 export const META_SIGNUP_TOAST_OUTRA_EMPRESA = {
   title: 'Número conectado',
   description:
-    'Este número já funcionava em outra empresa, então não passa pelo aquecimento. Falta, no Meta Business Suite, escolher o ConvoFlow no roteamento de conversas e colocar seu cartão na conta de mensagens nova. O passo a passo está na ajuda desta tela.',
+    'Este número já funcionava em outra empresa, então não passa pelo aquecimento. Falta, no Meta Business Suite, escolher o [[ConvoFlow]] no roteamento de conversas e colocar seu cartão na conta de mensagens nova. O passo a passo está na ajuda desta tela.',
 } as const;
 
 export const useMetaEmbeddedSignup = (): UseMetaEmbeddedSignupReturn => {

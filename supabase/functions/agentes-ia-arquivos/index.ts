@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { extractText, getDocumentProxy } from 'npm:unpdf@3.0.0';
 import { corpoDaRecusa, decidirAcessoDoChamador } from '../_shared/conta-acesso.ts';
 import { createLogger } from '../_shared/logger.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { corsDaOrigem } from '../_shared/validation.ts';
 import {
   ERRO_MUITAS_PAGINAS,
   MENSAGENS_DA_EXTRACAO,
@@ -223,7 +223,7 @@ async function apagarAgente(
 
 Deno.serve(async (req: Request) => {
   const logger = createLogger(req);
-  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = await corsDaOrigem(req.headers.get('origin'));
   const responder: Responder = (body, status) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 

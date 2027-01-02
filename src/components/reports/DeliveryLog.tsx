@@ -1,4 +1,5 @@
 
+import { comMarca, nomeDaMarca } from '@/lib/marca/atual';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

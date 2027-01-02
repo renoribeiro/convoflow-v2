@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState, useEffect, useRef } from 'react';
@@ -299,7 +300,7 @@ export const AutomationBuilder = ({ flowId, onClose }: AutomationBuilderProps) =
       onClose();
     } catch (error: any) {
       logger.error('Erro ao salvar automação', { error: error?.message });
-      toast({ title: 'Não foi possível salvar a automação', description: 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.', variant: 'destructive' });
+      toast({ title: 'Não foi possível salvar a automação', description: comMarca('Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.'), variant: 'destructive' });
     }
   };
 

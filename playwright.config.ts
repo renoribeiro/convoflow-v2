@@ -17,7 +17,7 @@ const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:8080';
 export default defineConfig({
   testDir: './e2e',
   // As entradas com o 'não sou um robô' têm configuração própria (três navegadores).
-  testIgnore: /entrada\.spec\.ts$/,
+  testIgnore: /(entrada|revendaNoSite)\.spec\.ts$/,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,

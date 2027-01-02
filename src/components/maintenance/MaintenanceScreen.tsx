@@ -1,9 +1,9 @@
+import { nomeDaMarca, useMarca } from '@/lib/marca/atual';
 import { useEffect, useState } from 'react';
 import { Clock, LogOut, Loader2, Mail, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
-import { SUPORTE_EMAIL } from '@/lib/billing/checkout';
 import { formatarFaltando, formatarMomento, seloDaManutencao } from '@/lib/maintenance/maintenanceState';
 import { MaintenanceIllustration } from './MaintenanceIllustration';
 
@@ -43,6 +43,7 @@ interface MaintenanceScreenProps {
  */
 export const MaintenanceScreen = ({ reason, startsAt = null, endsAt, onRecheck }: MaintenanceScreenProps) => {
   const { logout } = useAuth();
+  const emailSuporte = useMarca().suporte.email;
   const [reconferindo, setReconferindo] = useState(false);
 
   // A contagem tem de andar sozinha. Sem isto, quem deixa a aba aberta lê "em
@@ -78,7 +79,7 @@ export const MaintenanceScreen = ({ reason, startsAt = null, endsAt, onRecheck }
                 {seloDaManutencao(startsAt)}
               </p>
               <h1 className="text-2xl font-semibold text-foreground">
-                Já já o ConvoFlow volta
+                Já já o {nomeDaMarca()} volta
               </h1>
               <p className="text-sm text-muted-foreground">
                 Estamos trabalhando no sistema neste momento. Nada do que é seu foi perdido: suas
@@ -130,17 +131,19 @@ export const MaintenanceScreen = ({ reason, startsAt = null, endsAt, onRecheck }
               Verificar se já voltou
             </Button>
 
+            {emailSuporte && (
             <div className="rounded-md border bg-muted/40 p-3 space-y-2">
               <p className="text-xs font-medium">Precisa de alguma coisa agora?</p>
               <a
-                href={`mailto:${SUPORTE_EMAIL}`}
+                href={`mailto:${emailSuporte}`}
                 className="inline-flex items-center gap-2 text-xs text-brand-primary hover:underline"
               >
                 <Mail className="h-3.5 w-3.5" />
                 Falar com o suporte por email
               </a>
-              <p className="text-xs text-muted-foreground">{SUPORTE_EMAIL}</p>
+              <p className="text-xs text-muted-foreground">{emailSuporte}</p>
             </div>
+            )}
           </CardContent>
 
           <CardFooter className="justify-center border-t bg-muted/20 py-3">

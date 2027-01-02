@@ -14,9 +14,9 @@
 // =============================================================================
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 import Stripe from 'npm:stripe@14.14.0';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { buildCorsHeaders, corsDaOrigem } from '../_shared/validation.ts';
 import {
   manageSubscription,
   type Caller,
@@ -32,7 +32,7 @@ function json(status: number, body: unknown, cors: Record<string, string>): Resp
 }
 
 Deno.serve(async (req) => {
-  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const cors = await corsDaOrigem(req.headers.get('origin'));
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (req.method !== 'POST') return json(405, { error: 'Método não permitido.' }, cors);
 

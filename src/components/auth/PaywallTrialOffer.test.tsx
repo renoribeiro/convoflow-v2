@@ -241,7 +241,8 @@ describe('de volta do Stripe → confirmando seu pagamento', () => {
   it('mostra a confirmação e nenhum botão de pagar', async () => {
     comBusca('?checkout=success');
     renderPaywall();
-    expect(screen.getByText('Confirmando seu pagamento')).toBeInTheDocument();
+    // Desde a F5 a tela primeiro confere se a Conta é de Revenda (sem preço na dúvida).
+    expect(await screen.findByText('Confirmando seu pagamento')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Começar teste grátis|Assinar agora/ })).not.toBeInTheDocument();
   });
 

@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, Loader2, RefreshCw, XCircle } from 'lucide-react';
@@ -149,7 +150,7 @@ export function NotaFiscalCelula({ cobranca, ehSuperadmin }: { cobranca: Cobranc
         onClose={() => setConfirmarReemissao(false)}
         onConfirm={async () => { await reemitir.mutateAsync(); }}
         title="Pedir a emissão desta nota de novo?"
-        description="A nota desta cobrança está parada. O ConvoFlow pede de novo a emissão à Prefeitura, com os dados fiscais atuais da Conta. Se der certo, a nota sai e o cliente recebe por email."
+        description={comMarca("A nota desta cobrança está parada. O ConvoFlow pede de novo a emissão à Prefeitura, com os dados fiscais atuais da Conta. Se der certo, a nota sai e o cliente recebe por email.")}
         confirmText="Emitir de novo"
         isLoading={reemitir.isPending}
       />

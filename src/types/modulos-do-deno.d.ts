@@ -4,6 +4,6 @@
  * sozinhos; aqui o TypeScript não sabe baixar, então diz que o módulo é o
  * mesmo pacote do npm. Não entra no JavaScript do site nem nas funções.
  */
-declare module 'https://esm.sh/@supabase/supabase-js@2' {
+declare module 'https://esm.sh/@supabase/supabase-js@*' {
   export * from '@supabase/supabase-js';
 }

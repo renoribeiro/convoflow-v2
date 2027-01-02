@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import Stripe from 'npm:stripe@14.14.0';
 import { precoValido, salvarPrecoNoStripe, type PlataformaStripe } from '../_shared/agentes-ia-addon.ts';
 import { createLogger } from '../_shared/logger.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { corsDaOrigem } from '../_shared/validation.ts';
 import { MSG_SEGUNDO_PASSO, SEGUNDO_PASSO_CODE, superadminSemSegundoPasso } from '../_shared/segundo-passo.ts';
 import { criarGateway } from '../_shared/ia/provedores/gateway.ts';
 
@@ -34,7 +34,7 @@ function explicar(erro: unknown): string {
 
 Deno.serve(async (req: Request) => {
   const logger = createLogger(req);
-  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = await corsDaOrigem(req.headers.get('origin'));
   const responder = (body: Record<string, unknown>, status: number) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 

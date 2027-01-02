@@ -17,8 +17,8 @@
 // =============================================================================
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.2';
+import { buildCorsHeaders, corsDaOrigem } from '../_shared/validation.ts';
 
 type NewRole = 'superadmin' | 'gerente' | 'gestor' | 'atendente';
 
@@ -66,7 +66,7 @@ const json = (body: unknown, status: number, cors: Record<string, string>) =>
   });
 
 Deno.serve(async (req: Request) => {
-  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const cors = await corsDaOrigem(req.headers.get('origin'));
 
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: cors });

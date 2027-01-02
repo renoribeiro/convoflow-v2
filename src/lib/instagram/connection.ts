@@ -10,6 +10,8 @@
  * `docs/teste_renovacao_instagram.sql` cobre o SQL.
  */
 
+import { emailDeSuporte, nomeDaMarca } from '@/lib/marca/atual';
+
 /** Marco do aviso "vai vencer" (o mesmo do sino). */
 export const INSTAGRAM_EXPIRING_SOON_DAYS = 7;
 
@@ -121,12 +123,14 @@ export function instagramConnectionTexts(
   opts: InstagramConnectionTextOptions = {},
 ): { badge: string; detail: string } {
   const when = view.validUntil ? formatInstagramValidity(view.validUntil) : null;
+  const contato = emailDeSuporte();
+  const escrevaPara = contato ? `escreva para ${contato}` : 'fale com o suporte';
   const reconnect = opts.canReconnectHere
     ? 'Para reconectar, clique em Reconectar neste cartão.'
-    : `Para reconectar, escreva para ${INSTAGRAM_RECONNECT_CONTACT}.`;
+    : `Para reconectar, ${escrevaPara}.`;
   const persist = opts.canReconnectHere
     ? 'Se este aviso continuar, clique em Reconectar neste cartão.'
-    : `Se este aviso continuar, escreva para ${INSTAGRAM_RECONNECT_CONTACT}.`;
+    : `Se este aviso continuar, ${escrevaPara}.`;
   const dias = (n: number) => (n === 1 ? '1 dia' : `${n} dias`);
 
   switch (view.state) {
@@ -153,7 +157,7 @@ export function instagramConnectionTexts(
       return {
         badge: 'Conectado',
         detail: view.retrying
-          ? `Válida até ${when}. A última renovação automática falhou; o ConvoFlow tenta de novo amanhã.`
+          ? `Válida até ${when}. A última renovação automática falhou; o ${nomeDaMarca()} tenta de novo amanhã.`
           : `Válida até ${when}. Renova sozinha antes de vencer.`,
       };
   }

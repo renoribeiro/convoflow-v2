@@ -40,6 +40,7 @@ import {
   type ReportDb,
   type SendEmailArgs,
 } from './report-core.ts';
+import type { ContextoDaMarca } from './marca-nas-mensagens.ts';
 
 export interface ReportScheduleRow {
   id: string;
@@ -84,6 +85,8 @@ export interface RunDueSchedulesOptions {
    * enviado, e a agenda não é gasta. Sem esta opção, nada é conferido (teste).
    */
   contaLiberada?: (tenantId: string) => Promise<boolean>;
+  /** Revenda F3: endereços deste ambiente para a marca da Conta (logo e links). */
+  contextoDaMarca?: ContextoDaMarca;
   now?: Date;
   timeZone?: string;
   lookbackMinutes?: number;
@@ -229,6 +232,7 @@ export async function runDueSchedules(
     db,
     sendEmail,
     contaLiberada,
+    contextoDaMarca,
     now = new Date(),
     timeZone = DEFAULT_TIME_ZONE,
     lookbackMinutes = DEFAULT_LOOKBACK_MINUTES,
@@ -320,6 +324,7 @@ export async function runDueSchedules(
           type: reportType,
           dateRange,
           format,
+          contextoDaMarca,
         });
 
         await sendEmail({
@@ -327,6 +332,8 @@ export async function runDueSchedules(
           subject: payload.subject,
           html: payload.html,
           attachments: payload.attachments,
+          // A marca da Conta da agenda: nome no "De:" e resposta para o suporte dela.
+          marca: payload.marca,
         });
 
         await stampNextRun(db, schedule.id, nextRunAfter(schedule.cron_expression, now, timeZone), logger);

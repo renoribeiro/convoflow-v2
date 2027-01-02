@@ -17,6 +17,7 @@
 import { HelpCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { comMarca } from '@/lib/marca/atual';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -56,7 +57,7 @@ export function DicaDoCampo({ texto, rotulo, className, ajuda }: Props) {
         align="start"
         className="w-72 max-w-[calc(100vw-2rem)] p-3 text-xs leading-relaxed"
       >
-        {texto}
+        {comMarca(texto)}
         {ajuda && (
           <Link
             to={`/dashboard/help#${ajuda}`}

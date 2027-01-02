@@ -5,8 +5,7 @@ import { Menu, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { signupEntryPath, startCtaLabel } from '@/lib/signup/release';
-import logoHorizontal from '@/assets/logos/logo-horizontal.svg';
-import logoHorizontalDark from '@/assets/logos/logo-horizontal-dark.svg';
+import { Logo } from '@/components/marca/Logo';
 
 export const LandingNavbar = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -27,8 +26,7 @@ export const LandingNavbar = () => {
         <div className="flex justify-between items-center h-16 sm:h-18 md:h-20">
           <div className="flex items-center">
             <Link to="/" aria-label="ConvoFlow" className="flex items-center">
-              <img src={logoHorizontal} alt="ConvoFlow" className="h-7 sm:h-8 w-auto dark:hidden" />
-              <img src={logoHorizontalDark} alt="ConvoFlow" className="h-7 sm:h-8 w-auto hidden dark:block" />
+              <Logo variante="horizontal" sempreConvoFlow className="h-7 sm:h-8 w-auto" />
             </Link>
           </div>
 

@@ -8,6 +8,7 @@
  * contador sempre à vista. O banco confere de novo (gatilho
  * ab_agentes_ia_conhecimento_confere), então o contador é só aviso.
  */
+import { comMarca } from '@/lib/marca/atual';
 import { useEffect, useRef, useState } from 'react';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
@@ -210,7 +211,7 @@ export function PassoSabe({ agenteId, tenantId, site, podeEditar, onAlterado }: 
 
           <TabsContent value="arquivo" className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              PDF, Word (.docx) ou texto (.txt), até {TAMANHO_MAXIMO_DO_ARQUIVO_TEXTO}. O ConvoFlow lê o texto do arquivo e guarda o
+              PDF, Word (.docx) ou texto (.txt), até {TAMANHO_MAXIMO_DO_ARQUIVO_TEXTO}. {comMarca('O ConvoFlow')} lê o texto do arquivo e guarda o
               original só para a sua Loja. PDF escaneado (foto da página) não tem texto para ler.
             </p>
             <input

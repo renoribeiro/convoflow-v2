@@ -11,12 +11,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { createLogger } from '../_shared/logger.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { buildCorsHeaders, corsDaOrigem } from '../_shared/validation.ts';
 import { atenderMediaLinks, WHATSAPP_MEDIA_BUCKET, type LinhaDaMensagem } from '../_shared/media-links.ts';
 
 Deno.serve(async (req: Request) => {
   const logger = createLogger(req);
-  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = await corsDaOrigem(req.headers.get('origin'));
   const json = (status: number, corpo: unknown) =>
     new Response(JSON.stringify(corpo), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 

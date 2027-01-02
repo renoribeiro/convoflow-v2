@@ -36,6 +36,7 @@ export const INSTAGRAM_AUTHORIZE_URL = 'https://www.instagram.com/oauth/authoriz
 export const INSTAGRAM_CODE_EXCHANGE_URL = 'https://api.instagram.com/oauth/access_token';
 export const INSTAGRAM_LONG_LIVED_URL = 'https://graph.instagram.com/access_token';
 import { META_GRAPH_VERSION } from '../_shared/meta-versoes.ts';
+import { origensPermitidas } from '../_shared/origens-permitidas.ts';
 
 export const INSTAGRAM_GRAPH_HOST = 'https://graph.instagram.com';
 // Versão única do ConvoFlow para a Graph API (src/lib/meta/versoes.ts).
@@ -68,21 +69,23 @@ const IG_ID_RE = /^[0-9]{5,30}$/;
 // -----------------------------------------------------------------------------
 
 /**
- * As origens do ConvoFlow (as mesmas do CORS em _shared/validation.ts) e
- * localhost em qualquer porta, para testar antes do merge. Qualquer outra
- * origem é recusada: o return_to nunca vem de fora desta lista.
+ * A mesma lista do CORS (_shared/origens-permitidas.ts, Revenda F2): as
+ * origens do ConvoFlow, as do segredo CORS_ALLOWED_ORIGIN, localhost e os
+ * domínios de Revenda prontos, lidos do banco. Qualquer outra origem é
+ * recusada: o return_to nunca vem de fora desta lista. O handler chama
+ * `corsDaOrigem` antes, o que garante a lista do banco aqui.
  */
-const APP_ORIGINS = new Set([
-  'https://convoflow.com.br',
-  'https://www.convoflow.com.br',
-  'https://convoflow.vercel.app',
-]);
-const LOCAL_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+type DecideOrigem = { permitida: (origem: string) => boolean };
 
-export function resolveReturnTo(origin: string | null | undefined): string | null {
+export function resolveReturnTo(
+  origin: string | null | undefined,
+  origens: DecideOrigem = origensPermitidas,
+): string | null {
   if (!origin) return null;
   const o = origin.trim().replace(/\/+$/, '');
-  if (APP_ORIGINS.has(o) || LOCAL_ORIGIN_RE.test(o)) return `${o}${RETURN_PATH}`;
+  // Local só por http (como antes): https://localhost não é o site de ninguém.
+  if (/^https:\/\/(localhost|127\.0\.0\.1)(:|$)/i.test(o)) return null;
+  if (origens.permitida(o)) return `${o}${RETURN_PATH}`;
   return null;
 }
 

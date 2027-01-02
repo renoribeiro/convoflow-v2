@@ -178,3 +178,18 @@ export const CANCELAMENTO = Object.freeze({
 export function ambienteValido(valor) {
   return valor === 'restrita' || valor === 'producao';
 }
+
+/** Endereço da homologação (produção restrita): a Sefin ou o ADN dela. */
+export function enderecoDaHomologacao(url) {
+  const u = String(url ?? '');
+  return [AMBIENTES.restrita.sefin, AMBIENTES.restrita.adn].some((base) => u === base || u.startsWith(`${base}/`));
+}
+
+/**
+ * Função publicada SÓ para a homologação (o site de teste da Revenda): a
+ * montagem do teste grava NFSE_SO_HOMOLOGACAO=1 no próprio código (esbuild
+ * --define) e também como variável. Na produção nenhuma das duas existe.
+ */
+export function soHomologacao(env) {
+  return process.env.NFSE_SO_HOMOLOGACAO === '1' || env?.NFSE_SO_HOMOLOGACAO === '1';
+}

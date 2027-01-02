@@ -56,7 +56,8 @@ export function PrimeirosPassosCard() {
   const navigate = useNavigate();
   const [verTodos, setVerTodos] = useState(false);
 
-  if (view === 'oculto' || !summary || !role || role === 'superadmin') return null;
+  // Revenda (F6) não entra no painel das Contas: não tem primeiros passos.
+  if (view === 'oculto' || !summary || !role || role === 'superadmin' || role === 'revenda') return null;
 
   const esconder = () => {
     void onboarding.update((s) => hideChecklist(s, new Date().toISOString()));

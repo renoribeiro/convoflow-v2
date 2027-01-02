@@ -13,6 +13,8 @@
  * (MENSAGEM_PIN_DESCONHECIDO em supabase/functions/_shared/meta-numero-existente.ts).
  */
 
+import { comMarca } from '@/lib/marca/atual';
+
 export const TEXTO_PADRAO_DO_PIN =
   'Este número já tem um PIN de verificação em duas etapas no WhatsApp. Digite os 6 números do PIN para registrar.';
 
@@ -41,7 +43,7 @@ export function lerRespostaDoRegistro(
       tipo: 'erro',
       texto:
         frase(corpo?.error) ??
-        'Não foi possível registrar o número. Tente de novo em instantes; se continuar, fale com o suporte do ConvoFlow.',
+        comMarca('Não foi possível registrar o número. Tente de novo em instantes; se continuar, fale com o suporte do ConvoFlow.'),
     };
   }
   return { tipo: 'ok', pin: frase(corpo.pin), aviso: frase(corpo.warning) };

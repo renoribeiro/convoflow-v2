@@ -134,3 +134,66 @@ export function estiloDoFundoSuave(cor: string | null | undefined): Record<strin
   const seis = paraHex(rgb);
   return { backgroundColor: `${seis}14`, borderColor: `${seis}66` };
 }
+
+/*
+ * Peças da mesma regra, para as cores da marca de uma Revenda
+ * (src/lib/marca/cores.ts). Mesma conta, mesmo mínimo (4,6:1), mesmo passo:
+ * a cor é escurecida ou clareada só até passar.
+ */
+
+/** Mínimo de contraste da regra (texto normal, AA com folga). */
+export const CONTRASTE_MINIMO = MINIMO;
+
+/** Contraste entre dois códigos de cor; `null` se algum não é código de cor. */
+export function contrasteEntre(a: string, b: string): number | null {
+  const ra = hexParaRgb(a);
+  const rb = hexParaRgb(b);
+  return ra && rb ? contraste(ra, rb) : null;
+}
+
+/**
+ * A cor escurecida (passo negativo) ou clareada (positivo) só até passar no
+ * mínimo sobre o fundo. Devolve a própria cor quando já passa.
+ */
+export function ajustarAteContraste(cor: string, fundo: string, passo: number): string | null {
+  const rgb = hexParaRgb(cor);
+  const rf = hexParaRgb(fundo);
+  return rgb && rf ? paraHex(ajustar(rgb, rf, passo)) : null;
+}
+
+/** Mistura `cor` com `fundo` (peso = quanto de `cor`). */
+export function misturarHex(cor: string, fundo: string, peso: number): string | null {
+  const a = hexParaRgb(cor);
+  const b = hexParaRgb(fundo);
+  return a && b ? paraHex(misturar(a, b, peso)) : null;
+}
+
+/** Muda só a luminosidade (HSL) em `delta` (de -1 a 1). */
+export function deslocarLuz(cor: string, delta: number): string | null {
+  const rgb = hexParaRgb(cor);
+  if (!rgb) return null;
+  const [h, s, l] = rgbParaHsl(rgb);
+  return paraHex(hslParaRgb(h, s, Math.min(1, Math.max(0, l + delta))));
+}
+
+/** Código de cor → trio HSL das variáveis do CSS ("65 64% 69%"). */
+export function hexParaTrioHsl(cor: string): string | null {
+  const rgb = hexParaRgb(cor);
+  if (!rgb) return null;
+  const [h, s, l] = rgbParaHsl(rgb);
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return `${r(h)} ${r(s * 100)}% ${r(l * 100)}%`;
+}
+
+/** Trio HSL do CSS ("65 64% 69%") → código de cor. */
+export function trioHslParaHex(trio: string): string | null {
+  const m = /^\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%\s*$/.exec(trio);
+  if (!m) return null;
+  return paraHex(hslParaRgb(Number(m[1]), Number(m[2]) / 100, Number(m[3]) / 100));
+}
+
+/** Normaliza um código de cor para "#rrggbb" minúsculo; `null` se não é cor. */
+export function normalizarHex(cor: string | null | undefined): string | null {
+  const rgb = cor ? hexParaRgb(cor) : null;
+  return rgb ? paraHex(rgb) : null;
+}

@@ -21,7 +21,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 import Stripe from "npm:stripe@14.14.0";
 import { cronSecretLoader, decideBackendCaller, secretKeys } from "../_shared/backend-caller.ts";
 import { handleStripeAdmin, type AdminCaller } from "../_shared/stripe-admin-core.ts";
-import { buildCorsHeaders } from "../_shared/validation.ts";
+import { corsDaOrigem } from "../_shared/validation.ts";
 import { superadminSemSegundoPasso } from "../_shared/segundo-passo.ts";
 
 // CORS pela origem de quem chama (S20, checkup 2026-12). Era "*".
@@ -29,7 +29,7 @@ import { superadminSemSegundoPasso } from "../_shared/segundo-passo.ts";
 const getEnv = (name: string) => Deno.env.get(name);
 
 serve(async (req) => {
-  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = await corsDaOrigem(req.headers.get('origin'));
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }

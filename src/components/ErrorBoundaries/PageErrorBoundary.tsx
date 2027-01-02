@@ -1,3 +1,4 @@
+import { nomeDaMarca } from '@/lib/marca/atual';
 import React, { ReactNode } from 'react';
 import ErrorBoundary from '../ErrorBoundary';
 import { AlertTriangle, RefreshCw, Home, ArrowLeft } from 'lucide-react';
@@ -45,7 +46,7 @@ const PageErrorFallback: React.FC<{
         <CardContent className="space-y-4">
           <p className="text-muted-foreground text-center">
             Algo deu errado ao carregar a tela. Recarregue a página; se continuar,
-            volte e tente de novo ou fale com o suporte do ConvoFlow.
+            volte e tente de novo ou fale com o suporte do {nomeDaMarca()}.
           </p>
           
           <div className="space-y-2">

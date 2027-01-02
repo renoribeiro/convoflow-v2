@@ -10,11 +10,12 @@
 // página de vendas e os Termos (entrega 4 do teste grátis).
 // =============================================================================
 
+import { comMarca, emailDeSuporte } from '@/lib/marca/atual';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 import { subscriptionUnlocks } from '@/lib/access/tenantAccess';
-import { PLAN_NAME, PLAN_PRICE_LABEL, SUPORTE_EMAIL } from '@/lib/billing/checkout';
+import { PLAN_NAME, PLAN_PRICE_LABEL } from '@/lib/billing/checkout';
 
 export interface SubscriptionRow {
   subscription_status?: string | null;
@@ -104,7 +105,7 @@ export function describeSubscription(row: SubscriptionRow): SubscriptionView {
         title: 'Atualize o cartão para não perder o acesso',
         description:
           'Não conseguimos cobrar o seu cartão. O sistema continua liberado enquanto o Stripe tenta cobrar de novo, mas, se todas as tentativas falharem, a Conta inteira é bloqueada. ' +
-          `Clique em "Atualizar cartão" e cadastre um cartão válido para as próximas tentativas de cobrança. Para cancelar a assinatura, regularize o pagamento (o botão "Cancelar assinatura" volta quando a cobrança passar) ou peça o cancelamento pelo email ${SUPORTE_EMAIL}: a partir do pedido, nenhuma mensalidade nova é cobrada, e a que está em atraso continua devida. Não é o Gerente da Conta, ou o botão não abriu? Fale com ${SUPORTE_EMAIL}.`,
+          `Clique em "Atualizar cartão" e cadastre um cartão válido para as próximas tentativas de cobrança. Para cancelar a assinatura, regularize o pagamento (o botão "Cancelar assinatura" volta quando a cobrança passar) ou peça o cancelamento pelo email ${emailDeSuporte() ?? 'do suporte'}: a partir do pedido, nenhuma mensalidade nova é cobrada, e a que está em atraso continua devida. Não é o Gerente da Conta, ou o botão não abriu? Fale com ${emailDeSuporte() ?? 'o suporte'}.`,
       },
     };
   }
@@ -133,8 +134,8 @@ export function describeSubscription(row: SubscriptionRow): SubscriptionView {
     return {
       hasSubscription,
       badge: { tone: 'ativo', label: 'LIBERADO' },
-      title: 'Acesso liberado pelo ConvoFlow',
-      description: 'O ConvoFlow liberou o sistema para a sua Conta. Nada é cobrado enquanto essa liberação valer.',
+      title: comMarca('Acesso liberado pelo ConvoFlow'),
+      description: comMarca('O ConvoFlow liberou o sistema para a sua Conta. Nada é cobrado enquanto essa liberação valer.'),
       alert: null,
     };
   }

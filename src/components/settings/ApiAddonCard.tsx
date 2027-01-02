@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
@@ -121,7 +122,7 @@ export function ApiAddonCard({ contaId, status, temAssinatura, acessoManual, lib
         };
       case 'manual':
         return {
-          texto: 'A API desta Conta é liberada pelo ConvoFlow.',
+          texto: comMarca('A API desta Conta é liberada pelo ConvoFlow.'),
           selo: estado?.ativo ? 'Ligada' : 'Desligada',
           botao: null,
         };
@@ -153,7 +154,7 @@ export function ApiAddonCard({ contaId, status, temAssinatura, acessoManual, lib
         };
       default:
         return {
-          texto: 'Conecte o ConvoFlow a outros sistemas com chaves de API.',
+          texto: comMarca('Conecte o ConvoFlow a outros sistemas com chaves de API.'),
           botao: (
             <Button onClick={() => setConfirmando('ligar')} disabled={ocupado || consulta.isLoading}>
               Ligar a API por {API_ADDON_PRICE_LABEL}/mês

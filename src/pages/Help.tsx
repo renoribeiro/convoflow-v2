@@ -31,6 +31,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { useHelpVisibility } from '@/hooks/useHelpVisibility';
+import { comMarca, objetoComMarca, useMarca } from '@/lib/marca/atual';
 import {
   HELP_CATEGORIES,
   HELP_CATEGORY_LABELS,
@@ -61,6 +62,7 @@ type Topic =
 const Help = () => {
   const location = useLocation();
   const { canSeeHelpEntry, canSeeTutorial } = useHelpVisibility();
+  const marca = useMarca();
 
   const [query, setQuery] = useState('');
   const [openItems, setOpenItems] = useState<string[]>([]);
@@ -90,12 +92,14 @@ const Help = () => {
             ? [
                 {
                   area: null,
+                  // A busca e o título usam o texto com a marca; o tutorial vai
+                  // cru para o <TutorialBody />, que aplica a marca uma vez só.
                   topics: TUTORIALS.filter(canSeeTutorial)
-                    .filter((tutorial) => tutorialMatches(tutorial, query))
+                    .filter((tutorial) => tutorialMatches(objetoComMarca(tutorial, marca), query))
                     .map((tutorial) => ({
                       kind: 'tutorial' as const,
                       key: tutorialKey(tutorial.id),
-                      title: tutorial.title,
+                      title: comMarca(tutorial.title, marca),
                       tutorial,
                     })),
                 },
@@ -105,6 +109,8 @@ const Help = () => {
                   area: group.area,
                   topics: group.entries
                     .filter(canSeeHelpEntry)
+                    // O nome da marca em uso no lugar de "ConvoFlow" (src/lib/marca/atual.ts).
+                    .map((entry) => objetoComMarca(entry, marca))
                     .filter((entry) => helpEntryMatches(entry, query))
                     .map((entry) => ({
                       kind: 'entry' as const,
@@ -122,7 +128,7 @@ const Help = () => {
           count: groups.reduce((sum, group) => sum + group.topics.length, 0),
         };
       }).filter((section) => section.count > 0),
-    [canSeeHelpEntry, canSeeTutorial, query],
+    [canSeeHelpEntry, canSeeTutorial, query, marca],
   );
 
   const resultCount = sections.reduce((sum, section) => sum + section.count, 0);

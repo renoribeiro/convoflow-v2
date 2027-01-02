@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useMutation, useQueryClient, UseMutationOptions } from '@tanstack/react-query';
 import { colunasPadrao } from '@/lib/db/colunasFechadas';
 import { supabase } from '@/integrations/supabase/client';
@@ -127,7 +128,7 @@ function categorizeSupabaseMutationError(error: SupabaseError): {
   return {
     category: 'unknown',
     isRetryable: false,
-    userMessage: 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.',
+    userMessage: comMarca('Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.'),
     severity: 'medium'
   };
 }

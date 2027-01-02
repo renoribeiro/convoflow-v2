@@ -307,8 +307,31 @@ describe('link NOVO do email (token_hash)', () => {
     expect(screen.getByRole('button', { name: 'Enviar código' })).toBeInTheDocument();
   });
 
+  it('troca de email: "Continuar" confirma e vai direto ao painel, sem formulário de senha', async () => {
+    mockVerifyOtp.mockImplementation(async () => {
+      session = { user: { id: 'u1' } };
+      return { data: {}, error: null };
+    });
+    window.history.replaceState(null, '', '/definir-senha?token_hash=hash-falso&type=email_change');
+    render(
+      <MemoryRouter initialEntries={['/definir-senha?token_hash=hash-falso&type=email_change']}>
+        <Routes>
+          <Route path="/definir-senha" element={<DefinirSenha />} />
+          <Route path="/dashboard" element={<p>painel</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Confirme a troca de email')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await waitFor(() =>
+      expect(mockVerifyOtp).toHaveBeenCalledWith({ token_hash: 'hash-falso', type: 'email_change' }),
+    );
+    expect(await screen.findByText('painel')).toBeInTheDocument();
+    expect(mockToast).toHaveBeenCalledWith({ title: 'Email confirmado.' });
+  });
+
   it('type estranho no link não é usado', () => {
-    renderTela('?token_hash=hash-falso&type=email_change');
+    renderTela('?token_hash=hash-falso&type=phone_change');
     expect(alerta()).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument();
     expect(mockVerifyOtp).not.toHaveBeenCalled();

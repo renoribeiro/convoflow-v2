@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useMemo, useState } from 'react';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
@@ -206,7 +207,7 @@ const Automation = () => {
       <PageHeader
         title="Automação"
         helpKey="page:automation"
-        description="Ações que o ConvoFlow faz sozinho quando algo acontece: mandar mensagem, mudar de etapa, agendar follow up"
+        description={comMarca("Ações que o ConvoFlow faz sozinho quando algo acontece: mandar mensagem, mudar de etapa, agendar follow up")}
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Automação' }]}
         actions={<Button size="sm" onClick={() => setShowBuilder(true)}><Plus className="h-4 w-4 mr-2" />Nova automação</Button>}
       />
@@ -321,7 +322,7 @@ const Automation = () => {
             <EmptyState
               icon={<Workflow className="h-10 w-10" />}
               title={searchTerm || filterStatus !== 'all' || filterTrigger !== 'all' ? 'Nenhuma automação encontrada' : 'Nenhuma automação criada ainda'}
-              description={searchTerm || filterStatus !== 'all' || filterTrigger !== 'all' ? 'Tente mudar os filtros' : 'Comece por um gatilho (por exemplo, mudança de etapa) e diga o que o ConvoFlow faz sozinho quando ele acontecer.'}
+              description={searchTerm || filterStatus !== 'all' || filterTrigger !== 'all' ? 'Tente mudar os filtros' : comMarca('Comece por um gatilho (por exemplo, mudança de etapa) e diga o que o ConvoFlow faz sozinho quando ele acontecer.')}
               action={!searchTerm && filterStatus === 'all' && filterTrigger === 'all' ? { label: 'Criar a primeira automação', onClick: () => setShowBuilder(true), icon: <Plus className="h-4 w-4 mr-2" /> } : undefined}
             />
           </CardContent>

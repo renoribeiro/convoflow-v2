@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -199,7 +200,7 @@ export function useCreateTrafficSource() {
     onError: (error) => {
       toast({
         title: 'Não foi possível criar a fonte',
-        description: 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.',
+        description: comMarca('Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.'),
         variant: 'destructive',
       });
     },
@@ -233,7 +234,7 @@ export function useUpdateTrafficSource() {
     onError: () => {
       toast({
         title: 'Não foi possível salvar a fonte',
-        description: 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.',
+        description: comMarca('Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.'),
         variant: 'destructive',
       });
     },
@@ -279,7 +280,7 @@ export function useDeleteTrafficSource() {
             ? 'Esta fonte já tem contatos. Desligue a fonte em vez de excluir.'
             : error?.code === 'SEM_LINHA'
             ? 'Nada foi excluído: esta fonte já não está nesta Loja. Atualize a página para ver a lista de agora.'
-            : 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.',
+            : comMarca('Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.'),
         variant: 'destructive',
       });
     },
@@ -372,7 +373,7 @@ export function useUpdateConversion() {
     onError: (error) => {
       toast({
         title: 'Não foi possível registrar a conversão',
-        description: 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.',
+        description: comMarca('Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.'),
         variant: 'destructive',
       });
     },

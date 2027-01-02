@@ -7,6 +7,8 @@
  * (docs/GLOSSARIO_UX.md). O detalhe técnico fica só no log de quem chamou.
  */
 
+import { comMarca } from '@/lib/marca/atual';
+
 export type AcaoDoAviso = 'salvar' | 'excluir' | 'carregar';
 
 /** Título do aviso, pela ação que falhou. */
@@ -82,7 +84,7 @@ export function motivoDoErro(error: unknown): string {
   if (/failed to fetch|networkerror|network request failed|load failed/i.test(message)) {
     return 'Não foi possível falar com o servidor. Confira a internet e tente de novo.';
   }
-  return 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.';
+  return comMarca('Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.');
 }
 
 /**

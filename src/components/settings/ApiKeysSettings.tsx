@@ -37,7 +37,7 @@ import { useToast } from '@/hooks/use-toast';
 import { API_ADDON_RELEASED, API_BASE_URL, API_DOCS_PATH } from '@/lib/api/release';
 import { API_QUERY_KEYS, chamarRpcApi, useApiAddonEstado } from '@/lib/api/addon';
 import {
-  ACEITE_TEXTO,
+  aceiteTexto,
   ESCOPOS,
   ESCOPOS_PADRAO,
   ESCOPO_INFO,
@@ -450,7 +450,7 @@ export function ApiKeysSettings({ liberado = API_ADDON_RELEASED }: { liberado?: 
             <div className="flex items-start gap-2 rounded-md border bg-muted/40 p-3">
               <Checkbox id="api-aceite" checked={aceite} onCheckedChange={(v) => setAceite(v === true)} />
               <Label htmlFor="api-aceite" className="text-sm font-normal leading-snug">
-                {ACEITE_TEXTO}
+                {aceiteTexto()}
               </Label>
             </div>
 

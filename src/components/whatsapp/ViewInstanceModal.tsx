@@ -1,3 +1,4 @@
+import { comMarca, nomeDaMarca } from '@/lib/marca/atual';
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { isWhatsAppConnectedStatus } from '@/lib/whatsapp/connectionSections';
@@ -80,7 +81,7 @@ export const ViewInstanceModal = ({ open, onOpenChange, instance, onKeyReplaced 
     setNewKey('');
     setReplacing(false);
     setConfigured(true);
-    toast({ title: 'Chave trocada', description: 'O ConvoFlow conferiu a chave nova neste número e guardou no cofre.' });
+    toast({ title: 'Chave trocada', description: comMarca('O ConvoFlow conferiu a chave nova neste número e guardou no cofre.') });
     onKeyReplaced?.();
   };
 
@@ -95,7 +96,7 @@ export const ViewInstanceModal = ({ open, onOpenChange, instance, onKeyReplaced 
             {instance.name}
           </DialogTitle>
           <DialogDescription>
-            {isWaha ? 'Seu servidor (WAHA)' : 'QR Code (Evolution), no servidor do ConvoFlow'}
+            {isWaha ? 'Seu servidor (WAHA)' : comMarca('QR Code (Evolution), no servidor do ConvoFlow')}
           </DialogDescription>
         </DialogHeader>
 
@@ -158,7 +159,7 @@ export const ViewInstanceModal = ({ open, onOpenChange, instance, onKeyReplaced 
                 {checkError && <span className="text-destructive">{checkError}</span>}
               </p>
               <p className="text-xs text-muted-foreground">
-                A chave fica guardada no cofre do ConvoFlow e nenhuma tela a mostra, nem em parte.
+                A chave fica guardada no cofre do {nomeDaMarca()} e nenhuma tela a mostra, nem em parte.
                 {isWaha
                   ? ' É a API Key (X-Api-Key) do seu servidor WAHA.'
                   : ' É a chave deste número no servidor Evolution, não a chave do servidor inteiro.'}
@@ -180,7 +181,7 @@ export const ViewInstanceModal = ({ open, onOpenChange, instance, onKeyReplaced 
                     disabled={saving}
                   />
                   <p className="text-xs text-muted-foreground">
-                    O ConvoFlow testa a chave neste número antes de guardar. Se o servidor recusar, nada muda.
+                    O {nomeDaMarca()} testa a chave neste número antes de guardar. Se o servidor recusar, nada muda.
                   </p>
                   <div className="flex gap-2">
                     <Button size="sm" onClick={salvar} disabled={saving || newKey.trim().length < 8}>

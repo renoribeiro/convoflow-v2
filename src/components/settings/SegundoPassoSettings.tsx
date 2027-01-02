@@ -17,6 +17,7 @@
  * pronta e desligada até todos cadastrarem
  * (docs/RUNBOOK_segundo_passo_superadmin.md).
  */
+import { comMarca, nomeDaMarca } from '@/lib/marca/atual';
 import { useCallback, useEffect, useState } from 'react';
 import type { Factor } from '@supabase/supabase-js';
 import { AlertTriangle, Check, Copy, Loader2, Plus, Smartphone, Trash2 } from 'lucide-react';
@@ -97,7 +98,7 @@ export function SegundoPassoSettings() {
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
         friendlyName: nomeEscolhido,
-        issuer: 'ConvoFlow',
+        issuer: nomeDaMarca(),
       });
       if (error) {
         logger.warn('[SegundoPasso] enroll falhou', { code: error.code });
@@ -126,7 +127,7 @@ export function SegundoPassoSettings() {
       }
       setNovo(null);
       setNome('');
-      setSucesso(CELULAR_CADASTRADO);
+      setSucesso(comMarca(CELULAR_CADASTRADO));
       await carregar();
     } finally {
       setOcupado(false);

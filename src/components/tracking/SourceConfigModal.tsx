@@ -1,4 +1,5 @@
 
+import { comMarca } from '@/lib/marca/atual';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -164,7 +165,7 @@ export const SourceConfigModal = ({ open, onOpenChange, source, onSave }: Source
                 <div className="space-y-2">
                   <div className="flex items-center gap-1.5">
                     <Label htmlFor="utmSource">Origem (utm_source)</Label>
-                    <DicaDoCampo rotulo="Códigos de campanha" texto="Códigos que vão no fim do link para a ferramenta de visitas do seu site. O ConvoFlow não lê esses códigos nem soma contatos a esta fonte por eles." />
+                    <DicaDoCampo rotulo="Códigos de campanha" texto={comMarca("Códigos que vão no fim do link para a ferramenta de visitas do seu site. O ConvoFlow não lê esses códigos nem soma contatos a esta fonte por eles.")} />
                   </div>
                   <Input
                     id="utmSource"

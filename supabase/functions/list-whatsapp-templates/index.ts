@@ -1,8 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
 import { createLogger } from '../_shared/logger.ts';
 import { decideInstanceAccess } from '../_shared/instance-access.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { buildCorsHeaders, corsDaOrigem } from '../_shared/validation.ts';
 import { ProviderFactory } from '../_shared/provider-factory.ts';
 import { MetaProvider } from '../_shared/whatsapp-providers/meta.ts';
 
@@ -23,7 +23,7 @@ interface ListRequest {
 
 Deno.serve(async (req: Request) => {
   const logger = createLogger(req);
-  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = await corsDaOrigem(req.headers.get('origin'));
 
   const jsonResponse = (body: Record<string, any>, status: number): Response =>
     new Response(JSON.stringify(body), {

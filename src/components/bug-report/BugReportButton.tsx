@@ -1,3 +1,4 @@
+import { nomeDaMarca } from '@/lib/marca/atual';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, Bug, CheckCircle2, Film, Loader2, Upload, X } from 'lucide-react';
@@ -341,7 +342,7 @@ export const BugReportButton: React.FC<BugReportButtonProps> = ({
               <DialogTitle className="text-xl">Obrigado pelo seu relato!</DialogTitle>
               <DialogDescription className="text-sm leading-relaxed">
                 Seu feedback é muito importante para nós. Cada problema que você aponta ajuda a
-                deixar o ConvoFlow melhor para você e para todo mundo que usa a plataforma.
+                deixar o {nomeDaMarca()} melhor para você e para todo mundo que usa a plataforma.
               </DialogDescription>
             </DialogHeader>
 

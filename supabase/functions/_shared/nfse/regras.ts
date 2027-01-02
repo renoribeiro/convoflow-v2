@@ -20,10 +20,14 @@ export type StatusNota =
   | 'aguardando_prefeitura'
   | 'certificado_vencido';
 
-export type StatusCobranca = StatusNota | 'sem_nota';
+/** 'aguardando_dados' só existe na fatura da Revenda (faltam dados fiscais; nenhum número reservado). */
+export type StatusCobranca = StatusNota | 'sem_nota' | 'aguardando_dados';
 
 /** Estados em que a cobrança ainda espera nota (o worker pega). */
 export const STATUS_NA_FILA: readonly StatusCobranca[] = ['aguardando_emissao', 'emitindo', 'erro'];
+
+/** A fila da Revenda pega também a fatura que espera os dados fiscais (confere de novo a cada ciclo). */
+export const STATUS_NA_FILA_DA_REVENDA: readonly StatusCobranca[] = [...STATUS_NA_FILA, 'aguardando_dados'];
 
 /** Estados finais: nada mais acontece sem uma pessoa. */
 export const STATUS_FINAIS: readonly StatusCobranca[] = ['emitida', 'cancelada', 'cancelar_manual', 'sem_nota'];

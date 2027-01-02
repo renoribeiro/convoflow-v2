@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home, Bug } from 'lucide-react';
 import { Button } from './ui/button';
@@ -111,7 +112,7 @@ class ErrorBoundary extends Component<Props, State> {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-muted-foreground text-center">
-                  Encontramos um erro inesperado. Recarregue a página. Se o erro continuar, fale com o suporte do ConvoFlow.
+                  {comMarca('Encontramos um erro inesperado. Recarregue a página. Se o erro continuar, fale com o suporte do ConvoFlow.')}
                 </p>
 
                 {showDetails && error && (

@@ -1,4 +1,4 @@
-import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 import { IWhatsAppProvider, ProviderConfig } from './whatsapp-providers/base.ts';
 import { EvolutionProvider } from './whatsapp-providers/evolution.ts';
 import { WahaProvider } from './whatsapp-providers/waha.ts';

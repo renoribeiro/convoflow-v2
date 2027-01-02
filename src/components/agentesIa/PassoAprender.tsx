@@ -7,6 +7,7 @@
  * As regras (períodos, mínimo, limites) moram em src/lib/agentesIa/aprender.ts;
  * quem decide o que cada um pode é o banco.
  */
+import { comMarca } from '@/lib/marca/atual';
 import { useState } from 'react';
 import { Bot, GraduationCap, Info, Loader2, Pencil, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 import {
@@ -131,7 +132,7 @@ function Formulario({ agente, onEstudado, onVoltar }: { agente: AgenteIa; onEstu
         <Alert data-testid="ia-nao-configurada">
           <Bot className="h-4 w-4" aria-hidden="true" />
           <AlertTitle>{IA_NAO_CONFIGURADA}</AlertTitle>
-          <AlertDescription>O estudo funciona quando o ConvoFlow ligar a IA. Você já pode ver quanta conversa existe.</AlertDescription>
+          <AlertDescription>{comMarca('O estudo funciona quando o ConvoFlow ligar a IA. Você já pode ver quanta conversa existe.')}</AlertDescription>
         </Alert>
       )}
       {situacao.isError && (
@@ -209,7 +210,7 @@ function Formulario({ agente, onEstudado, onVoltar }: { agente: AgenteIa; onEstu
             </p>
           )}
           <p className="text-muted-foreground">
-            O ConvoFlow registra quem escreveu cada mensagem desde {AUTORIA_DESDE}. O que veio antes, e o que saiu pelo celular, não entra
+            {comMarca('O ConvoFlow')} registra quem escreveu cada mensagem desde {AUTORIA_DESDE}. O que veio antes, e o que saiu pelo celular, não entra
             na conta.
           </p>
         </div>

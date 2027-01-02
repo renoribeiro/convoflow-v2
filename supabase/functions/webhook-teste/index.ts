@@ -1,8 +1,8 @@
 import { corpoDaRecusa, decidirAcessoDoChamador } from '../_shared/conta-acesso.ts';
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
 import { createLogger } from '../_shared/logger.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { buildCorsHeaders, corsDaOrigem } from '../_shared/validation.ts';
 import { enviarAvisoDeTeste, LEAD_DE_TESTE } from '../_shared/aviso-de-teste.ts';
 import { entregarAviso } from '../_shared/webhook-entrega.ts';
 
@@ -21,7 +21,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 Deno.serve(async (req: Request) => {
   const logger = createLogger(req);
-  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = await corsDaOrigem(req.headers.get('origin'));
   const jsonResponse = (body: Record<string, unknown>, status: number): Response =>
     new Response(JSON.stringify(body), {
       status,

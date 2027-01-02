@@ -1,4 +1,5 @@
 
+import { comMarca } from '@/lib/marca/atual';
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from 'react';
 import { User, Session, Factor } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
@@ -241,7 +242,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
-    toast({ title: "Você saiu do ConvoFlow" });
+    toast({ title: comMarca("Você saiu do ConvoFlow") });
     setIsLoading(false);
   };
 

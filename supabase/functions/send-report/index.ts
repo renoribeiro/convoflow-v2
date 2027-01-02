@@ -19,7 +19,7 @@
 
 import { decidirAcessoDoChamador } from '../_shared/conta-acesso.ts';
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 import {
   EMAIL,
   EMAIL_RE,
@@ -32,28 +32,14 @@ import { checkReportLimits } from '../_shared/report-limits.ts';
 import { loadProviderCredentials } from '../_shared/instance-credentials.ts';
 import { safeFetch } from '../_shared/safe-outbound-url.ts';
 import { META_GRAPH_ROOT } from '../_shared/meta-versoes.ts';
+import { corsDaOrigem } from '../_shared/validation.ts';
+import { BALDE_DE_ENSAIO, transporteDeEmail } from '../_shared/envio-de-email.ts';
+import { contextoDoAmbiente, remetenteComMarca, responderParaDaMarca } from '../_shared/marca-nas-mensagens.ts';
 
-const ALLOWED_ORIGINS = [
-  'https://convoflow.com.br',
-  'https://www.convoflow.com.br',
-  'https://convoflow.vercel.app',
-  'https://www.convoflow.vercel.app',
-];
-const LOCALHOST_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-
-function buildCorsHeaders(requestOrigin?: string | null): Record<string, string> {
-  const env = Deno.env.get('ENVIRONMENT') || Deno.env.get('DENO_ENV') || 'production';
-  let origin = ALLOWED_ORIGINS[0];
-  if (env === 'development' || env === 'local') {
-    origin = requestOrigin || '*';
-  } else if (requestOrigin && (ALLOWED_ORIGINS.includes(requestOrigin) || LOCALHOST_PATTERN.test(requestOrigin))) {
-    origin = requestOrigin;
-  }
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  };
+// CORS da lista única (_shared/origens-permitidas.ts, Revenda F2): antes esta
+// função tinha a própria cópia fixa das origens do ConvoFlow.
+async function buildCorsHeaders(requestOrigin?: string | null): Promise<Record<string, string>> {
+  return { ...(await corsDaOrigem(requestOrigin)), 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 }
 
 interface ReportRequest {
@@ -421,7 +407,7 @@ async function handleBugReport(
 }
 
 Deno.serve(async (req) => {
-  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const cors = await buildCorsHeaders(req.headers.get('origin'));
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: { message: 'Método não permitido', code: 'METHOD_NOT_ALLOWED' } }, 405, cors);
 
@@ -513,8 +499,11 @@ Deno.serve(async (req) => {
       type: body.type,
       dateRange: body.filters?.dateRange,
       format: body.format,
+      contextoDaMarca: contextoDoAmbiente((k) => Deno.env.get(k)),
     });
-    const { name, typeLabel, periodLabel, metrics: m } = payload;
+    // A marca da Conta do relatório (Revenda F3): nome, logo, cores e links no
+    // email, assinatura no WhatsApp. Sem Revenda, ConvoFlow como antes.
+    const { name, typeLabel, periodLabel, metrics: m, marca } = payload;
 
     const delivered: Array<{ channel: string; to: string[] }> = [];
     const warnings: string[] = [];
@@ -522,18 +511,23 @@ Deno.serve(async (req) => {
     // --- Canal e-mail ---
     if (wantsEmail) {
       try {
-        const apiKey = Deno.env.get('RESEND_API_KEY');
+        const enviar = transporteDeEmail((k) => Deno.env.get(k), async (nome, conteudo) => {
+          const { error } = await admin.storage
+            .from(BALDE_DE_ENSAIO)
+            .upload(nome, new Blob([conteudo], { type: 'application/json' }), { contentType: 'application/json' });
+          if (error) throw new Error(`ensaio: ${error.message}`);
+        });
         const from = Deno.env.get('REPORT_FROM_EMAIL');
-        if (!apiKey) throw new Error('RESEND_API_KEY não configurada no servidor.');
+        if (!enviar) throw new Error('RESEND_API_KEY não configurada no servidor.');
         if (!from) throw new Error('REPORT_FROM_EMAIL não configurada no servidor.');
 
-        await sendViaResend({
-          apiKey,
-          from,
-          to: emails,
-          subject: payload.subject,
+        await enviar({
+          de: remetenteComMarca(from, marca),
+          para: emails,
+          assunto: payload.subject,
           html: payload.html,
-          attachments: payload.attachments,
+          anexos: payload.attachments,
+          responderPara: responderParaDaMarca(marca),
         });
         delivered.push({ channel: 'email', to: emails });
       } catch (e) {
@@ -545,7 +539,7 @@ Deno.serve(async (req) => {
     if (wantsWhatsapp) {
       try {
         const instance = await loadSystemWhatsAppInstance(admin);
-        const text = renderWhatsAppText(name, typeLabel, periodLabel, m);
+        const text = renderWhatsAppText(name, typeLabel, periodLabel, m, marca);
         const okPhones: string[] = [];
         for (const phone of phones) {
           try {

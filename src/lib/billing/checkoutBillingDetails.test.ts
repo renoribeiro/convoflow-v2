@@ -63,6 +63,10 @@ describe('billingDetailsMissing (servidor)', () => {
     expect(billingDetailsMissing({ ...LINHA, ...troca })).toContain(campo);
   });
 
+  it('Conta de cliente de Revenda (revenda-painel): CPF sem a confirmação da cidade passa', () => {
+    expect(billingDetailsMissing({ ...LINHA, cpf_cidade_confirmada_em: null }, { exigirCidadeDoCpf: false })).toEqual([]);
+  });
+
   it('servidor e navegador concordam sobre linhas que o banco aceitaria', () => {
     const casos: BillingDetailsRow[] = [
       LINHA,

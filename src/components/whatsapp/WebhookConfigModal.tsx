@@ -1,3 +1,4 @@
+import { nomeDaMarca, useMarca } from '@/lib/marca/atual';
 import React from 'react';
 import {
   Dialog,
@@ -44,6 +45,7 @@ interface WebhookConfigModalProps {
  */
 export const WebhookConfigModal: React.FC<WebhookConfigModalProps> = ({ open, onOpenChange, instance }) => {
   const { toast } = useToast();
+  const emailSuporte = useMarca().suporte.email;
   const endereco = instance.webhook_url?.trim() || '';
 
   const copiar = async () => {
@@ -68,7 +70,7 @@ export const WebhookConfigModal: React.FC<WebhookConfigModalProps> = ({ open, on
 
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            É por este endereço que o servidor do WhatsApp entrega ao ConvoFlow as mensagens que chegam neste número.
+            É por este endereço que o servidor do WhatsApp entrega ao {nomeDaMarca()} as mensagens que chegam neste número.
             Ele é configurado sozinho quando o número é conectado, e não é alterado por esta tela.
           </p>
 
@@ -88,7 +90,7 @@ export const WebhookConfigModal: React.FC<WebhookConfigModalProps> = ({ open, on
 
           <p className="text-xs text-muted-foreground">
             Mensagens não estão chegando? Confira se o número está "Conectado" e use o botão de atualizar status. Se continuar,
-            escreva para contato@convoflow.com.br.
+            {emailSuporte ? `escreva para ${emailSuporte}` : 'fale com o suporte'}.
           </p>
         </div>
       </DialogContent>

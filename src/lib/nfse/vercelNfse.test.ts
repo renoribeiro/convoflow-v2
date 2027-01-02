@@ -339,3 +339,63 @@ describe('atendimento (api/nfse.js)', () => {
     });
   });
 });
+
+describe('site de teste: só a homologação (NFSE_SO_HOMOLOGACAO)', () => {
+  const segredo = 'd'.repeat(48);
+  const env = (extra: Record<string, string> = {}) => ({
+    NFSE_HMAC_SECRET: segredo, NFSE_AMBIENTE: 'restrita', NFSE_CNPJ: CNPJ, NFSE_CERT_PFX_B64: PFX_B64, NFSE_CERT_SENHA: 'senha-ficticia',
+    NFSE_SO_HOMOLOGACAO: '1', ...extra,
+  });
+  async function pedir(corpoObj: object, e: Record<string, string>) {
+    const corpo = JSON.stringify(corpoObj);
+    const h = await cabecalhosAssinados(segredo, corpo, AGORA);
+    const res = await atender(new Request('https://local/api/nfse', { method: 'POST', body: corpo, headers: h }), e, () => AGORA);
+    return { status: res.status, body: await res.json() };
+  }
+
+  it('com o ambiente de produção configurado, recusa tudo (503) antes do certificado', async () => {
+    expect(await pedir({ acao: 'certificado', ambiente: 'producao' }, env({ NFSE_AMBIENTE: 'producao' }))).toEqual({ status: 503, body: { erro: 'so_homologacao' } });
+    expect(await pedir({ acao: 'emitir', ambiente: 'producao', ...PEDIDO }, env({ NFSE_AMBIENTE: 'producao', NFSE_CERT_PFX_B64: '' }))).toEqual({ status: 503, body: { erro: 'so_homologacao' } });
+  });
+
+  it('pedido de produção ou leitura do ADN de produção: 403, sem rede', async () => {
+    expect(await pedir({ acao: 'certificado', ambiente: 'producao' }, env())).toEqual({ status: 403, body: { erro: 'so_homologacao' } });
+    expect(await pedir({ acao: 'parametros_producao', ambiente: 'restrita' }, env())).toEqual({ status: 403, body: { erro: 'so_homologacao' } });
+  });
+
+  it('a homologação segue funcionando (certificado na restrita)', async () => {
+    expect((await pedir({ acao: 'certificado', ambiente: 'restrita' }, env())).body.resultado).toBe('ok');
+  });
+
+  it('sem a marca, a função da produção atende como sempre', async () => {
+    const r = await pedir({ acao: 'certificado', ambiente: 'restrita' }, { ...env(), NFSE_SO_HOMOLOGACAO: '' });
+    expect(r.status).toBe(200);
+  });
+
+  it('nas ações, toda chamada de rede só vai para a homologação; produção e ADN de produção são recusados', async () => {
+    const urls: string[] = [];
+    const http = async (metodo: string, url: string) => {
+      urls.push(url);
+      return String(url).endsWith('/convenio')
+        ? { status: 200, json: { parametrosConvenio: { aderenteEmissorNacional: 1, aderenteAmbienteNacional: 1 } } }
+        : { status: 404, json: null };
+    };
+    const base = { cert, agora: () => AGORA, http, soHomologacao: true };
+    expect((await executarAcao({ acao: 'parametros_producao' }, { ...base, ambiente: 'restrita' })).detalhe).toMatch(/só fala com a homologação/);
+    expect((await executarAcao({ acao: 'emitir', ...PEDIDO }, { ...base, ambiente: 'producao' })).detalhe).toMatch(/só fala com a homologação/);
+    await executarAcao({ acao: 'parametros' }, { ...base, ambiente: 'restrita' });
+    await executarAcao({ acao: 'consultar_dps', numero: 900001 }, { ...base, ambiente: 'restrita' });
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.every((u) => u.startsWith('https://sefin.producaorestrita.nfse.gov.br/') || u.startsWith('https://adn.producaorestrita.nfse.gov.br/'))).toBe(true);
+  });
+
+  it('o cliente do Supabase num projeto de teste recusa sem rede a produção e o ADN de produção', async () => {
+    let chamadas = 0;
+    const f = (async () => { chamadas++; return new Response('{}', { status: 200 }); }) as unknown as typeof fetch;
+    const teste = criarClienteNfse({ url: 'https://teste.example/api/nfse', segredo: 'x'.repeat(32), ambiente: 'restrita', fetch: f, soHomologacao: true });
+    expect((await teste.chamar('parametros_producao')).detalhe).toMatch(/só fala com a homologação/);
+    const prod = criarClienteNfse({ url: 'https://teste.example/api/nfse', segredo: 'x'.repeat(32), ambiente: 'producao', fetch: f, soHomologacao: true });
+    expect((await prod.chamar('emitir', PEDIDO)).detalhe).toMatch(/só fala com a homologação/);
+    expect(chamadas).toBe(0);
+  });
+});

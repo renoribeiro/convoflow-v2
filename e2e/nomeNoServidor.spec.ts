@@ -155,7 +155,8 @@ test('conectar pelo QR Code: o nome no servidor nasce do nome digitado; Cancelar
 for (const [role, ve] of [['gestor', true], ['atendente', false]] as const) {
   test(`busca rápida: ${role} ${ve ? 'vê' : 'não vê'} o nome no servidor`, async ({ browser }) => {
     const { page } = await abrir(browser, role, '/dashboard');
-    await page.locator('[data-testid="carregando-pagina"]').first().waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {});
+    // O atalho só existe depois que a barra de cima monta: espera o título da tela.
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 45_000 });
     await page.keyboard.press('Control+k');
     const busca = page.getByRole('dialog');
     await expect(busca.getByText('WhatsApp Vendas', { exact: true })).toBeVisible();

@@ -28,6 +28,8 @@ import { MaintenanceSettings } from '@/components/admin/MaintenanceSettings';
 import { RoleDescriptionCard } from '@/components/admin/RoleDescriptionCard';
 import { SystemSettings } from '@/components/settings/SystemSettings';
 import { SignupLeadsTab } from '@/components/admin/SignupLeadsTab';
+import { MarcasTab } from '@/components/admin/marcas/MarcasTab';
+import { useRevendasPagamento } from '@/components/admin/marcas/PagamentoDaRevenda';
 import { ResponsiveTable, type ResponsiveColumn } from '@/components/shared/ResponsiveTable';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -214,13 +216,15 @@ const AdminDashboard = () => {
   const leituraContas = useSupabaseQuery({
     table: 'tenants',
     queryKey: ['admin-tenants-access'],
-    select: 'id, name, kind, parent_tenant_id, subscription_status, trial_ends_at, subscription_will_cancel, subscription_cancel_at, manual_access_granted, manual_access_granted_at, api_addon_manual',
+    select: 'id, name, kind, parent_tenant_id, subscription_status, trial_ends_at, subscription_will_cancel, subscription_cancel_at, manual_access_granted, manual_access_granted_at, api_addon_manual, revenda_id',
     orderBy: [{ column: 'name', ascending: true }],
     enabled: !!user && !authLoading && isSuperAdmin,
   });
   const { data: tenantsRows = [], isLoading: tenantsLoading, refetch: refetchTenants } = leituraContas;
   const contasFalharam = falhouSemDado(leituraContas);
   const estrutura = contarEstrutura(tenantsRows as Array<{ kind?: string | null }>);
+  // Revenda (F5): Conta de cliente de Revenda travada pelo atraso da Revenda.
+  const pagamentosDasRevendas = useRevendasPagamento(!!user && !authLoading && isSuperAdmin);
   const tenantById: Record<string, any> = {};
   for (const t of tenantsRows as any[]) tenantById[t.id] = t;
 
@@ -529,7 +533,12 @@ const AdminDashboard = () => {
 
     // Teste grátis e pagamento pendente também liberam o sistema (a trava é
     // tenant_access_state). Ver adminAccessLabel.
-    const acesso = adminAccessLabel(t);
+    const acessoDaConta = adminAccessLabel(t);
+    // Liberada pela regra de hoje, mas a Revenda dela está travando (F5).
+    const acesso =
+      acessoDaConta.tone !== 'bloqueado' && t?.revenda_id && pagamentosDasRevendas.data?.[t.revenda_id]?.bloqueando
+        ? { tone: 'bloqueado' as const, label: 'Bloqueado pela Revenda', note: null }
+        : acessoDaConta;
     const selo =
       acesso.tone === 'bloqueado' ? (
         <Badge variant="destructive">{acesso.label}</Badge>
@@ -803,14 +812,19 @@ const AdminDashboard = () => {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start md:grid md:grid-cols-6">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start md:grid md:grid-cols-7">
           <TabsTrigger value="overview">Visão Geral</TabsTrigger>
           <TabsTrigger value="users">Usuários</TabsTrigger>
           <TabsTrigger value="signups">Cadastros</TabsTrigger>
           <TabsTrigger value="billing">Faturamento</TabsTrigger>
+          <TabsTrigger value="marcas">Marcas</TabsTrigger>
           <TabsTrigger value="reports">Relatórios</TabsTrigger>
           <TabsTrigger value="settings">Configurações</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="marcas" className="space-y-4">
+          <MarcasTab />
+        </TabsContent>
 
         <TabsContent value="settings" className="space-y-4">
           <div className="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">

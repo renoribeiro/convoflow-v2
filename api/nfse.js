@@ -16,10 +16,13 @@
 //   NFSE_IM            (opcional) inscrição municipal, só se a Sefin exigir
 //   NFSE_C14N          (opcional) exclusiva, se a Sefin recusar a inclusiva
 //   NFSE_CTRIBMUN      (opcional) desdobramento de Fortaleza para o item 01.05
+//   NFSE_SO_HOMOLOGACAO (só no site de teste da Revenda, também gravada no
+//                      código pela montagem) "1": recusa tudo que não for a
+//                      homologação. Na produção não existe.
 // Nunca devolve nem loga certificado, senha, segredo ou dado do cliente.
 // =============================================================================
 
-import { ambienteValido } from './_lib/nfse/constantes.js';
+import { ambienteValido, soHomologacao } from './_lib/nfse/constantes.js';
 import { criarMemoriaDeNonces, verificarPedido } from './_lib/nfse/hmac.js';
 import { carregarCertificado } from './_lib/nfse/certificado.js';
 import { criarClienteHttp } from './_lib/nfse/sefin.js';
@@ -68,6 +71,13 @@ export async function atender(request, env = process.env, agora = () => new Date
     return json(400, { erro: 'json' });
   }
   if (!ambienteValido(env.NFSE_AMBIENTE)) return json(503, { erro: 'ambiente_nao_configurado' });
+  // Site de teste: só a homologação. Produção configurada ou pedida = recusa,
+  // antes do certificado e de qualquer rede.
+  const homologacao = soHomologacao(env);
+  if (homologacao) {
+    if (env.NFSE_AMBIENTE !== 'restrita') return json(503, { erro: 'so_homologacao' });
+    if (pedido?.ambiente !== 'restrita' || pedido?.acao === 'parametros_producao') return json(403, { erro: 'so_homologacao' });
+  }
   if (pedido?.ambiente !== env.NFSE_AMBIENTE) return json(409, { erro: 'ambiente_diferente', ambiente: env.NFSE_AMBIENTE });
 
   let c;
@@ -91,6 +101,7 @@ export async function atender(request, env = process.env, agora = () => new Date
       c14n: env.NFSE_C14N === 'exclusiva' ? 'exclusiva' : 'inclusiva',
       imPrestador: env.NFSE_IM,
       cTribMun: env.NFSE_CTRIBMUN,
+      soHomologacao: homologacao,
     });
     console.log(
       JSON.stringify({

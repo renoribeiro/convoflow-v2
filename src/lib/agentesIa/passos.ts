@@ -9,6 +9,7 @@
  * Fase 3: "Aprender com a equipe" (as regras moram em aprender.ts).
  * Fase 4: "Follow up" vale, e "O que ele sabe" lê o site da Loja.
  */
+import { comMarca } from '@/lib/marca/atual';
 import { z } from 'zod';
 
 export type ChaveDoPasso = 'quem' | 'sabe' | 'aprender' | 'onde' | 'followup' | 'testar';
@@ -396,7 +397,7 @@ export const BLOQUEIOS = {
 } as const;
 export type Bloqueio = keyof typeof BLOQUEIOS;
 
-export const fraseDoBloqueio = (codigo: string): string => BLOQUEIOS[codigo as Bloqueio] ?? 'Este agente ainda não pode ser ligado.';
+export const fraseDoBloqueio = (codigo: string): string => (codigo in BLOQUEIOS ? comMarca(BLOQUEIOS[codigo as Bloqueio]) : undefined) ?? 'Este agente ainda não pode ser ligado.';
 
 /** Para testar não precisa de número escolhido. */
 export const impedeOTeste = (bloqueios: readonly string[]): boolean => bloqueios.some((b) => b !== 'sem_numero');

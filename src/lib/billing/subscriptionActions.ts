@@ -1,3 +1,5 @@
+
+import { nomeDaMarca } from '@/lib/marca/atual';
 // =============================================================================
 // Cancelar / desfazer / trocar o cartão — o que a tela mostra e o que ela diz
 // =============================================================================
@@ -89,7 +91,7 @@ export function cancelConfirmation(
     return {
       title: 'Cancelar o teste grátis?',
       paragraphs: [
-        `Você continua usando o ConvoFlow ${quando}.`,
+        `Você continua usando o ${nomeDaMarca()} ${quando}.`,
         'Nessa data a assinatura é encerrada e nada é cobrado no seu cartão. O cartão fica guardado, mas sem uso.',
         `${depois}, o sistema fica bloqueado para você e para todas as Lojas da Conta.`,
         `${ate}, dá para desfazer o cancelamento aqui mesmo.`,
@@ -99,6 +101,7 @@ export function cancelConfirmation(
     };
   }
 
+  const nome = nomeDaMarca();
   const depois = data ? `Depois de ${data}` : 'Depois do fim do período já pago';
   const ate = data ? `Até ${data}` : 'Até o fim do período já pago';
 
@@ -115,8 +118,8 @@ export function cancelConfirmation(
           ? `Se ele não for pago, o acesso da Conta é bloqueado à 0h de ${bloqueia}.`
           : 'Se ele não for pago, o acesso da Conta é bloqueado 4 dias depois do vencimento.',
         data
-          ? `Pago o boleto, você continua usando o ConvoFlow até ${data}. Depois disso, nenhuma mensalidade nova é cobrada.`
-          : 'Pago o boleto, você continua usando o ConvoFlow até o fim deste período. Depois disso, nenhuma mensalidade nova é cobrada.',
+          ? `Pago o boleto, você continua usando o ${nome} até ${data}. Depois disso, nenhuma mensalidade nova é cobrada.`
+          : `Pago o boleto, você continua usando o ${nome} até o fim deste período. Depois disso, nenhuma mensalidade nova é cobrada.`,
         `${depois}, o sistema fica bloqueado para você e para todas as Lojas da Conta.`,
         `${ate}, dá para desfazer o cancelamento aqui mesmo.`,
       ],
@@ -125,7 +128,7 @@ export function cancelConfirmation(
     };
   }
 
-  const pagoAte = data ? `Você já pagou até ${data} e continua usando o ConvoFlow até essa data.` : 'Você continua usando o ConvoFlow até o fim do período já pago.';
+  const pagoAte = data ? `Você já pagou até ${data} e continua usando o ${nome} até essa data.` : `Você continua usando o ${nome} até o fim do período já pago.`;
   return {
     title: 'Cancelar a assinatura?',
     paragraphs: [

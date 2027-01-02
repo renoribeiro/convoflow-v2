@@ -3,6 +3,7 @@
  * ConvoFlow lê o site uma vez, só aquele endereço, até 50 páginas. Ler de novo
  * é outro clique: nada roda sozinho. O contador anda enquanto lê.
  */
+import { comMarca } from '@/lib/marca/atual';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -90,7 +91,7 @@ export function SiteDoAgente({ agenteId, site }: Props) {
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          O ConvoFlow lê o texto de até {PAGINAS_DO_SITE} páginas do site, começando pela inicial. Cada leitura nova troca a anterior.
+          {comMarca('O ConvoFlow')} lê o texto de até {PAGINAS_DO_SITE} páginas do site, começando pela inicial. Cada leitura nova troca a anterior.
         </p>
       )}
     </div>

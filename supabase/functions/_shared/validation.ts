@@ -1,4 +1,5 @@
 // Shared validation utilities for Supabase Edge Functions
+import { ORIGENS_DO_CONVOFLOW, origensPermitidas } from './origens-permitidas.ts';
 
 export interface ValidationResult<T = any> {
   success: boolean;
@@ -160,49 +161,32 @@ export function createErrorResponse(
   });
 }
 
-// CORS headers — restrito a origens específicas em produção
-const ALLOWED_ORIGINS: readonly string[] = [
-  'https://convoflow.com.br',
-  'https://www.convoflow.com.br',
-  'https://convoflow.vercel.app',
-  'https://www.convoflow.vercel.app',
-];
-
-const LOCALHOST_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-
-/**
- * A lista fixa mais as origens do secret CORS_ALLOWED_ORIGIN (separadas por
- * vírgula), montada de novo a cada pedido. Antes o secret era empurrado para
- * dentro da lista fixa a cada chamada, e ela crescia enquanto a função
- * estivesse no ar (corrigido em 2026-12-17).
- */
-function origensPermitidas(): string[] {
-  const extras = (Deno.env.get('CORS_ALLOWED_ORIGIN') ?? '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-  return [...ALLOWED_ORIGINS, ...extras];
-}
-
+// CORS — a lista mora em _shared/origens-permitidas.ts (Revenda F2): as
+// origens do ConvoFlow, as do segredo CORS_ALLOWED_ORIGIN, localhost e os
+// domínios de Revenda prontos, lidos do banco. Antes as origens do segredo
+// eram empurradas para a lista a cada chamada (a lista crescia sem fim).
 function getCorsOrigin(requestOrigin?: string | null): string {
   // Em desenvolvimento, permitir qualquer origem
   const env = Deno.env.get('ENVIRONMENT') || Deno.env.get('DENO_ENV') || 'production';
   if (env === 'development' || env === 'local') {
     return requestOrigin || '*';
   }
-
-  // Sempre permitir localhost / 127.0.0.1 (qualquer porta) — dev local
-  if (requestOrigin && LOCALHOST_PATTERN.test(requestOrigin)) {
+  if (requestOrigin && origensPermitidas.permitida(requestOrigin)) {
     return requestOrigin;
   }
-
-  // Em produção, verificar se a origem está permitida
-  if (requestOrigin && origensPermitidas().includes(requestOrigin)) {
-    return requestOrigin;
-  }
-
   // Fallback para a origem principal
-  return ALLOWED_ORIGINS[0];
+  return ORIGENS_DO_CONVOFLOW[0];
+}
+
+/**
+ * Cabeçalhos de CORS para a origem do pedido, depois de garantir a lista dos
+ * domínios de Revenda (só lê o banco quando a origem não é do ConvoFlow).
+ * Use na primeira linha do handler; `src/lib/marca/origensPermitidas.test.ts`
+ * confere que toda função do navegador faz isso.
+ */
+export async function corsDaOrigem(requestOrigin?: string | null): Promise<Record<string, string>> {
+  await origensPermitidas.preparar(requestOrigin);
+  return buildCorsHeaders(requestOrigin);
 }
 
 /**

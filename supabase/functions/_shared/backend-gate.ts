@@ -4,7 +4,7 @@
 //   const denied = await guardBackendCaller(req, logger);
 //   if (denied) return denied;
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 import { corsHeaders } from './validation.ts';
 import { rejectUnlessBackendCaller } from './backend-caller.ts';
 

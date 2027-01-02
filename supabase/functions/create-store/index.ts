@@ -19,12 +19,13 @@
 import { conferirLimiteDoTeste } from '../_shared/limites-do-teste.ts';
 import { decidirAcessoDoChamador } from '../_shared/conta-acesso.ts';
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 import {
   buildCorsHeaders,
   SecureError,
   createErrorResponse,
   DataSanitizer,
+  corsDaOrigem,
 } from '../_shared/validation.ts';
 import { statusDenialMessage } from '../_shared/capabilities.ts';
 import {
@@ -194,7 +195,7 @@ async function inserirLoja(
 // ---------------------------------------------------------------------------
 
 Deno.serve(async (req: Request) => {
-  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const cors = await corsDaOrigem(req.headers.get('origin'));
 
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: cors });

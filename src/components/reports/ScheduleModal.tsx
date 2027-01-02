@@ -1,4 +1,5 @@
 
+import { comMarca } from '@/lib/marca/atual';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -321,7 +322,7 @@ export const ScheduleModal = ({ open, onOpenChange, schedule, onSave }: Schedule
       console.error('Erro ao salvar agendamento:', error);
       toast({
         title: 'Não foi possível salvar o agendamento',
-        description: 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.',
+        description: comMarca('Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.'),
         variant: 'destructive',
       });
     }

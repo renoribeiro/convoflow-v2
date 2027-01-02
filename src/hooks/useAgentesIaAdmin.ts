@@ -35,6 +35,8 @@ export interface LojaDaIa {
 export interface ContaDaIa {
   id: string;
   nome: string;
+  /** A Revenda que paga por esta Conta, ou null. */
+  revenda?: string | null;
   /** Liberado sem cobrança (só Conta que não paga assinatura). */
   complemento_ligado: boolean;
   /** public.agentes_ia_complemento_estado */

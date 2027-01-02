@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { corpoDaRecusa, decidirAcessoDoChamador } from '../_shared/conta-acesso.ts';
 import { createLogger } from '../_shared/logger.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { corsDaOrigem } from '../_shared/validation.ts';
 import { AVISO_AO_ATENDENTE, MINIMO_DE_CONVERSAS, MINIMO_DE_MENSAGENS, ehPeriodo, temMaterial, type PessoaDaEquipe } from '../_shared/agentes-ia.ts';
 import { criarGateway } from '../_shared/ia/provedores/gateway.ts';
 import { juntarConhecimento, type ItemDoConhecimento } from '../_shared/ia/conhecimento.ts';
@@ -38,7 +38,7 @@ const POUCO = `Ainda há pouca conversa desta pessoa neste período. São precis
 
 Deno.serve(async (req: Request) => {
   const logger = createLogger(req);
-  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = await corsDaOrigem(req.headers.get('origin'));
   const responder = (body: Record<string, unknown>, status: number) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 

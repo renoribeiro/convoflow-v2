@@ -11,15 +11,17 @@ import { Link } from 'react-router-dom';
 import { MaintenanceLoginNotice } from '@/components/maintenance/MaintenanceLoginNotice';
 import { SUPORTE_EMAIL } from '@/lib/billing/checkout';
 import { PUBLIC_SIGNUP_ENABLED, SIGNUP_PATH } from '@/lib/signup/release';
+import { Logo } from '@/components/marca/Logo';
+import { TermosDaMarca } from '@/components/marca/TermosDaMarca';
+import { useMarca } from '@/lib/marca/atual';
 import { AVISO_SAIDA_SEM_REDE, SAIDA_SEM_REDE } from '@/lib/auth/sairDesteNavegador';
 import { useVerificacaoHumana } from '@/components/auth/useVerificacaoHumana';
 import { CodigoDoCelular, CODIGO_DO_CELULAR_TITULO } from '@/components/auth/CodigoDoCelular';
 import { AvisoDeSessaoTerminada } from '@/components/auth/AvisoDeSessaoTerminada';
 import { ACAO_ENTRAR, VERIFICACAO_ESPERANDO } from '@/lib/auth/verificacaoHumana';
-import logoVertical from '@/assets/logos/logo-vertical.svg';
-import logoVerticalDark from '@/assets/logos/logo-vertical-dark.svg';
 
 export const Auth = () => {
+  const marca = useMarca();
   const { login, session, segundoPasso } = useAuth();
   // "Não sou um robô" (S04): a resposta vai junto com a senha.
   const verificacao = useVerificacaoHumana(ACAO_ENTRAR);
@@ -66,12 +68,28 @@ export const Auth = () => {
         transition={{ duration: 0.5 }}
         className="w-full max-w-md"
       >
-        <div className="mb-6">
-          <Link to="/" className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Voltar ao início
-          </Link>
-        </div>
+        {/* No domínio de uma Revenda (F2), "Voltar ao início" leva ao site da
+            própria Revenda; sem site cadastrado, o link some. Nunca à página
+            de vendas do ConvoFlow. */}
+        {marca.padrao ? (
+          <div className="mb-6">
+            <Link to="/" className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Voltar ao início
+            </Link>
+          </div>
+        ) : marca.site ? (
+          <div className="mb-6">
+            <a
+              href={marca.site}
+              rel="noopener noreferrer"
+              className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Voltar ao início
+            </a>
+          </div>
+        ) : null}
 
         {/* Avisa, nao bloqueia -- o superadmin precisa passar por aqui. */}
         <MaintenanceLoginNotice />
@@ -79,8 +97,7 @@ export const Auth = () => {
         <Card className="border-border/50 shadow-xl backdrop-blur-sm bg-card/95">
           <CardHeader className="text-center space-y-2">
             <div className="flex justify-center">
-              <img src={logoVertical} alt="ConvoFlow" className="h-20 w-auto dark:hidden" />
-              <img src={logoVerticalDark} alt="ConvoFlow" className="h-20 w-auto hidden dark:block" />
+              <Logo variante="vertical" className="h-20 w-auto" />
             </div>
             {/* Título principal da página (T30), com a cara da descrição de antes. */}
             <h1 className="text-sm font-normal text-muted-foreground">
@@ -173,6 +190,7 @@ export const Auth = () => {
                 com o cadastro pelo site desligado, todo "Começar Agora" da
                 página de vendas cai aqui, e a tela não tinha saída. O email
                 é o único canal público de contato. */}
+            {marca.padrao && (
             <p className="mt-6 text-center text-sm text-muted-foreground" data-testid="login-nao-cliente">
               Ainda não é cliente?{' '}
               {PUBLIC_SIGNUP_ENABLED ? (
@@ -192,11 +210,13 @@ export const Auth = () => {
                 </a>
               )}
             </p>
+            )}
           </CardContent>
         </Card>
 
         {/* Cada link inteiro numa linha, e linha mais alta: no celular "de Uso"
             descia e ficava a 3 px de "Política de Privacidade" (item 7). */}
+        {marca.padrao ? (
         <p className="text-center text-sm leading-7 text-muted-foreground mt-6">
           Ao continuar, você concorda com nossos{' '}
           <Link to="/terms-of-service" className="whitespace-nowrap underline hover:text-foreground">
@@ -207,6 +227,9 @@ export const Auth = () => {
             Política de Privacidade
           </Link>
         </p>
+        ) : (
+          <TermosDaMarca inicio="Ao continuar" />
+        )}
       </motion.div>
     </div>
   );

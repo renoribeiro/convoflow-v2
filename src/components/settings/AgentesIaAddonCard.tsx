@@ -3,6 +3,7 @@
  * e desligar o complemento. Escondido enquanto AGENTES_IA_ADDON_RELEASED for
  * false, e enquanto o preço não estiver salvo em Admin › Ajustes de IA.
  */
+import { comMarca } from '@/lib/marca/atual';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import { useState } from 'react';
@@ -102,7 +103,7 @@ export function AgentesIaAddonCard({ status, liberado = AGENTES_IA_ADDON_RELEASE
     data.motivo === 'teste_gratis'
       ? 'Disponível depois do teste grátis.'
       : data.motivo === 'manual'
-        ? 'Os Agentes de IA desta Conta são liberados pelo ConvoFlow.'
+        ? comMarca('Os Agentes de IA desta Conta são liberados pelo ConvoFlow.')
         : data.motivo === 'ate_fim_do_ciclo'
           ? `Desligado. Funciona até ${dataCurta(data.ate) ?? 'o fim do mês já pago'}.`
           : status === 'past_due'

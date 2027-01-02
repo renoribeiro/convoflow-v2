@@ -12,7 +12,13 @@
 //
 // Corpo opcional (só quem passa pelo backend-gate):
 //   {charge_id}                  processa só essa cobrança
+//   {fatura_revenda}             processa só essa fatura paga de Revenda (in_...)
 //   {acao:'status_email', nota_id} situação do e-mail da nota no Resend (só a situação)
+//
+// Revenda (F4): com o segredo REVENDA_NFSE_LIGADA=1, depois do ciclo das
+// Contas roda o ciclo das faturas pagas das Revendas (mesma numeração, mesma
+// liberação da produção; tomador = os dados fiscais da Revenda).
+// Fora do Supabase da produção, só a homologação (lerConfiguracao recusa).
 //
 // verify_jwt = false (supabase/config.toml): quem confere é o backend-gate.
 // =============================================================================
@@ -22,7 +28,8 @@ import { createLogger } from '../_shared/logger.ts';
 import { guardBackendCaller } from '../_shared/backend-gate.ts';
 import { corsHeaders } from '../_shared/validation.ts';
 import { clienteDeServico, lerConfiguracao, montarPortas, statusDoEmailNoResend } from '../_shared/nfse/adaptadores.ts';
-import { processarCobranca, rodarCiclo } from '../_shared/nfse/worker-core.ts';
+import { processarCobranca, rodarCiclo, rodarCicloDaRevenda } from '../_shared/nfse/worker-core.ts';
+import { ENV_NOTA_LIGADA } from '../_shared/revenda-cobranca.ts';
 
 const json = (status: number, corpo: unknown) =>
   new Response(JSON.stringify(corpo), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -39,7 +46,7 @@ serve(async (req) => {
     return json(503, { error: cfg.motivo });
   }
 
-  let corpo: { charge_id?: unknown; acao?: unknown; nota_id?: unknown } = {};
+  let corpo: { charge_id?: unknown; acao?: unknown; nota_id?: unknown; fatura_revenda?: unknown } = {};
   try {
     corpo = await req.json();
   } catch {
@@ -55,7 +62,22 @@ serve(async (req) => {
     if (typeof corpo.charge_id === 'string' && /^[0-9a-f-]{36}$/i.test(corpo.charge_id)) {
       return json(200, { ambiente: cfg.ambiente, resultado: await processarCobranca(portas, corpo.charge_id) });
     }
+    const revendaLigada = Deno.env.get(ENV_NOTA_LIGADA) === '1';
+    const portasDaRevenda = () => montarPortas(clienteDeServico(), cfg, (m, c) => logger.info(m, c), { origem: 'revenda' });
+    if (typeof corpo.fatura_revenda === 'string' && /^in_[A-Za-z0-9]+$/.test(corpo.fatura_revenda)) {
+      if (!revendaLigada) return json(409, { error: 'nota da Revenda desligada' });
+      return json(200, { ambiente: cfg.ambiente, resultado: await processarCobranca(portasDaRevenda(), corpo.fatura_revenda) });
+    }
     const resumo = await rodarCiclo(portas);
+    if (revendaLigada) {
+      try {
+        resumo.revendas = await rodarCicloDaRevenda(portasDaRevenda());
+      } catch (e) {
+        // A fila das Revendas nunca derruba a das Contas.
+        logger.error('nfse-worker: ciclo das Revendas falhou', { erro: (e as Error).message });
+        resumo.revendas = { erro: 'falha no ciclo das Revendas' };
+      }
+    }
     logger.info('nfse-worker: ciclo', resumo);
     return json(200, resumo);
   } catch (e) {

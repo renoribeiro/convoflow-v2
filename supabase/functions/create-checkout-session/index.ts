@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
 import Stripe from "npm:stripe@14.14.0";
 import { can, CAPABILITY_DENIAL_MESSAGES, statusDenialMessage } from "../_shared/capabilities.ts";
 import { checkoutBlockReason, trialDaysForCheckout } from "../_shared/subscription-state.ts";
@@ -18,7 +18,7 @@ import {
 import { clienteDaConta, naoExiste } from "../_shared/stripe-cliente.ts";
 import { MSG_PRIMEIRO_EM_ABERTO } from "../_shared/boleto.ts";
 import { conferirAntesDeAssinarDeNovo, portaDoStripe } from "../_shared/assinatura-viva.ts";
-import { buildCorsHeaders } from "../_shared/validation.ts";
+import { corsDaOrigem } from "../_shared/validation.ts";
 import { enderecoDeRetorno } from "../_shared/endereco-de-retorno.ts";
 
 // =============================================================================
@@ -63,7 +63,7 @@ import { enderecoDeRetorno } from "../_shared/endereco-de-retorno.ts";
 
 // CORS pela origem de quem chama (S20, checkup 2026-12). Era "*".
 serve(async (req) => {
-  const corsHeaders = buildCorsHeaders(req.headers.get("origin"));
+  const corsHeaders = await corsDaOrigem(req.headers.get("origin"));
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -175,7 +175,7 @@ serve(async (req) => {
     // Já assinante? Evita checkout duplicado.
     const { data: tenant } = await admin
       .from("tenants")
-      .select("name, kind, subscription_id, subscription_status, stripe_customer_id, atendente_extra_price_id")
+      .select("name, kind, subscription_id, subscription_status, stripe_customer_id, atendente_extra_price_id, revenda_id")
       .eq("id", tenantId)
       .maybeSingle();
 
@@ -200,6 +200,19 @@ serve(async (req) => {
             "O plano é contratado pela Conta, não pela Loja. Fale com o Gerente responsável pela sua Conta para assinar.",
         }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // Conta de cliente de Revenda (F6): não tem assinatura própria. Ela
+    // funciona enquanto a Revenda paga; cobrar aqui seria cobrar duas vezes.
+    if (tenant.revenda_id) {
+      return new Response(
+        JSON.stringify({
+          error:
+            "Esta Conta não tem assinatura própria: o acesso é da empresa que contratou o sistema para você. Fale com o suporte dela.",
+          code: "conta_de_revenda",
+        }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 

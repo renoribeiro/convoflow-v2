@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { FileText, X } from 'lucide-react';
 import { useAvisoLegal } from '@/hooks/useAvisoLegal';
+import { useMarca } from '@/lib/marca/atual';
 import {
   avisoPelaChave,
   caminhoDaPolitica,
@@ -30,16 +31,21 @@ import { cn } from '@/lib/utils';
  * O nome que o leitor de tela lê é o mesmo nos dois tamanhos e diz a data.
  *
  * Os links abrem em outra aba: a pessoa lê sem perder o que estava fazendo.
+ *
+ * No endereço de uma Revenda não aparece: estes são os Termos do ConvoFlow, e o
+ * cliente da Revenda aceita os Termos da própria Revenda. O banco também não
+ * manda o aviso às Contas de Revenda; aqui é a segunda trava.
  */
 export const AvisoDosTermos = () => {
   const { avisos, fechar } = useAvisoLegal();
+  const marca = useMarca();
   const conhecidos = avisos
     .flatMap((a) => {
       const texto = avisoPelaChave(a.chave);
       return texto && texto.valeDesde === a.valeDesde ? [texto] : [];
     })
     .sort((a, b) => a.dataDoAviso.localeCompare(b.dataDoAviso));
-  if (conhecidos.length === 0) return null;
+  if (!marca.padrao || conhecidos.length === 0) return null;
 
   const maisNovo = conhecidos.length - 1;
   return (

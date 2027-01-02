@@ -1,3 +1,4 @@
+import { comMarca, nomeDaMarca } from '@/lib/marca/atual';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -102,7 +103,7 @@ export const EvolutionApiForm = ({
       <Alert className="border-border bg-muted/60">
         <Info className="h-4 w-4 text-foreground" />
         <AlertDescription className="text-xs">
-          Você não precisa configurar nada: o ConvoFlow já tem o servidor. Dê um nome ao número,
+          Você não precisa configurar nada: o {nomeDaMarca()} já tem o servidor. Dê um nome ao número,
           clique em Criar e abrir QR Code e leia o QR Code com o celular dele.
         </AlertDescription>
       </Alert>
@@ -172,7 +173,7 @@ export const EvolutionApiForm = ({
             <div className="flex items-center gap-2">
               <Webhook className="h-4 w-4 text-info" />
               <CardTitle className="text-sm">Receber as mensagens automaticamente</CardTitle>
-              <DicaDoCampo rotulo="Receber as mensagens automaticamente" texto="Ligado, o ConvoFlow registra no servidor o endereço de entrega deste número, e as mensagens entram assim que ele conectar. Deixe ligado." />
+              <DicaDoCampo rotulo="Receber as mensagens automaticamente" texto={comMarca("Ligado, o ConvoFlow registra no servidor o endereço de entrega deste número, e as mensagens entram assim que ele conectar. Deixe ligado.")} />
             </div>
             <Switch
               checked={values.enableWebhookAutomation}
@@ -182,7 +183,7 @@ export const EvolutionApiForm = ({
             />
           </div>
           <CardDescription className="text-xs">
-            Deixe ligado: assim as mensagens deste número entram no ConvoFlow assim que ele conectar.
+            Deixe ligado: assim as mensagens deste número entram no {nomeDaMarca()} assim que ele conectar.
           </CardDescription>
         </CardHeader>
 
@@ -213,7 +214,7 @@ export const EvolutionApiForm = ({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Endereço de entrega no ConvoFlow:</Label>
+              <Label className="text-xs font-medium">Endereço de entrega no {nomeDaMarca()}:</Label>
               <div className="bg-card border rounded px-2 py-1">
                 <code className="text-xs text-muted-foreground break-all">{webhookUrl}</code>
               </div>

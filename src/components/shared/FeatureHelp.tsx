@@ -7,7 +7,7 @@
  * em desenvolvimento sai um aviso no console — chave sem conteúdo é quase sempre
  * typo, e o silêncio esconderia o erro.
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { HelpCircle } from 'lucide-react';
 import {
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/sheet';
 import { FeatureHelpBody } from '@/components/shared/FeatureHelpBody';
 import { getFeatureHelp } from '@/lib/help/featureHelp';
+import { objetoComMarca, useMarca } from '@/lib/marca/atual';
 import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
@@ -40,7 +41,10 @@ interface Props {
 const warnedKeys = new Set<string>();
 
 export const FeatureHelp: React.FC<Props> = ({ helpKey, className, docsLink = true }) => {
-  const entry = getFeatureHelp(helpKey);
+  const marca = useMarca();
+  const bruta = getFeatureHelp(helpKey);
+  // O nome da marca em uso no lugar de "ConvoFlow" (src/lib/marca/atual.ts).
+  const entry = useMemo(() => (bruta ? objetoComMarca(bruta, marca) : bruta), [bruta, marca]);
 
   // Aviso só em desenvolvimento. A chave vai na própria mensagem porque o
   // logger censura qualquer campo de contexto cujo nome contenha "key".

@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useState } from 'react';
 import {
   Dialog,
@@ -257,7 +258,7 @@ export const CreateInstanceModal = ({ open, onOpenChange, onSuccess }: CreateIns
               {!lojaEmFoco
                 ? 'Primeiro, a Loja em que o número vai ficar.'
                 : step === 'select-provider'
-                  ? 'Escolha como o ConvoFlow vai se conectar a este número.'
+                  ? comMarca('Escolha como o ConvoFlow vai se conectar a este número.')
                   : 'Preencha os dados abaixo. Chaves e senhas ficam guardadas com proteção e não aparecem mais.'}
             </DialogDescription>
             {lojaEmFoco && (

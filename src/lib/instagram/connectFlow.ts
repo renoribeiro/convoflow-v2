@@ -11,6 +11,7 @@
  * lê os parâmetros, tira-os da barra de endereço e pede à edge function para
  * concluir, com a sessão de quem está logado.
  */
+import { comMarca } from '@/lib/marca/atual';
 import { formatInstagramValidity } from '@/lib/instagram/connection';
 
 /** Os mesmos nomes de CALLBACK_PARAMS em supabase/functions/instagram-connect/logic.ts. */
@@ -108,7 +109,7 @@ export function toggleConfirmText(p: { handle: string; turnOn: boolean }): {
     return {
       title: `Religar ${p.handle}?`,
       body: [
-        'O ConvoFlow volta a receber as mensagens que chegarem a partir de agora e você volta a poder responder.',
+        comMarca('O ConvoFlow volta a receber as mensagens que chegarem a partir de agora e você volta a poder responder.'),
         'As mensagens que chegaram enquanto a conta estava desligada não voltam.',
       ],
       action: 'Religar',
@@ -118,7 +119,7 @@ export function toggleConfirmText(p: { handle: string; turnOn: boolean }): {
     title: `Desligar ${p.handle}?`,
     body: [
       'O histórico fica: conversas, mensagens e contatos continuam aqui.',
-      'Enquanto estiver desligada, as mensagens que chegarem pelo Instagram NÃO entram no ConvoFlow e se perdem: não voltam quando você religar.',
+      comMarca('Enquanto estiver desligada, as mensagens que chegarem pelo Instagram NÃO entram no ConvoFlow e se perdem: não voltam quando você religar.'),
       'Também não dá para responder por aqui, e a renovação automática do acesso para. Se ficar desligada até a validade, vai ser preciso reconectar.',
     ],
     action: 'Desligar',

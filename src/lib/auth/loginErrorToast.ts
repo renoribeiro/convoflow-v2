@@ -14,6 +14,7 @@
  * Desde 2026-12-30 (S04) a recusa da verificação "não sou um robô" também tem
  * frase própria (src/lib/auth/verificacaoHumana.ts).
  */
+import { nomeDaMarca } from '@/lib/marca/atual';
 import { ehRecusaDaVerificacao, VERIFICACAO_RECUSADA } from './verificacaoHumana';
 
 export interface LoginErrorToast {
@@ -23,8 +24,9 @@ export interface LoginErrorToast {
 
 export const LOGIN_SUSPENDED_TOAST: LoginErrorToast = {
   title: 'Acesso suspenso',
-  description:
-    'Quem administra a sua equipe no ConvoFlow suspendeu ou removeu este usuário, por isso ele não consegue entrar. Se você acha que é um engano, fale com essa pessoa.',
+  get description() {
+    return `Quem administra a sua equipe no ${nomeDaMarca()} suspendeu ou removeu este usuário, por isso ele não consegue entrar. Se você acha que é um engano, fale com essa pessoa.`;
+  },
 };
 
 /** `code` só existe nas versões novas do auth-js; a frase cobre as antigas. */

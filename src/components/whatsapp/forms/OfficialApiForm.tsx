@@ -1,3 +1,4 @@
+import { nomeDaMarca } from '@/lib/marca/atual';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -68,7 +69,7 @@ export const OfficialApiForm = ({ values, onChange, loading, onSignupSuccess, av
           ) : (
             <>
               A conexão automática com a Meta ainda não está ligada. Por enquanto, conecte pelos campos
-              em Avançado, se a empresa já tem um app próprio na Meta, ou fale com o suporte do ConvoFlow.
+              em Avançado, se a empresa já tem um app próprio na Meta, ou fale com o suporte do {nomeDaMarca()}.
             </>
           )}
         </AlertDescription>
@@ -101,7 +102,7 @@ export const OfficialApiForm = ({ values, onChange, loading, onSignupSuccess, av
             Conectar com a Meta
           </Button>
           <p className="text-xs text-muted-foreground">
-            O número já está aqui? O mesmo botão <strong>reconecta</strong>: o ConvoFlow reconhece o
+            O número já está aqui? O mesmo botão <strong>reconecta</strong>: o {nomeDaMarca()} reconhece o
             número, atualiza no lugar e o histórico fica onde está. Não exclua o número para reconectar.
           </p>
         </div>
@@ -119,7 +120,7 @@ export const OfficialApiForm = ({ values, onChange, loading, onSignupSuccess, av
             Meta for Developers
           </a>{' '}
           com o WhatsApp Business ligado e uma chave de acesso permanente de um usuário do sistema. As
-          mensagens chegam pelo endereço de entrega que o ConvoFlow já configurou na Meta.
+          mensagens chegam pelo endereço de entrega que o {nomeDaMarca()} já configurou na Meta.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -157,7 +158,7 @@ export const OfficialApiForm = ({ values, onChange, loading, onSignupSuccess, av
             autoComplete="off"
           />
           <p className="text-xs text-muted-foreground">
-            Use a chave de longa duração de um usuário do sistema da Meta (System User). O ConvoFlow guarda
+            Use a chave de longa duração de um usuário do sistema da Meta (System User). O {nomeDaMarca()} guarda
             a chave cifrada, no cofre, e ela não aparece mais. Preenchidos os campos, clique em Validar e
             conectar.
           </p>

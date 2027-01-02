@@ -1,3 +1,4 @@
+import { nomeDaMarca, useMarca } from '@/lib/marca/atual';
 import { useEffect, useRef, useState } from 'react';
 import { Lock, Check, LogOut, Loader2, RefreshCw, AlertTriangle, Mail, Gift, Info, Barcode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -47,8 +48,9 @@ import {
   PLAN_FEATURES,
   PLAN_NAME,
   PLAN_PRICE_LABEL,
-  SUPORTE_EMAIL,
 } from '@/lib/billing/checkout';
+import { useMarcaDaMinhaRevenda } from '@/lib/revenda/marcaDaMinhaRevenda';
+import { BloqueioDaRevenda } from './BloqueioDaRevenda';
 
 /**
  * Tela de bloqueio de uma Conta sem acesso liberado (nem pago, nem manual).
@@ -107,6 +109,13 @@ import {
  * outro tenant. Nomeá-lo exigiria uma RPC nova em SECURITY DEFINER expondo
  * nome/e-mail de outra Conta a quem hoje não os alcança. Não vale o furo — a
  * saída é o contato de suporte abaixo.
+ *
+ * CONTA DE CLIENTE DE REVENDA (F5). Quando a Conta é de uma Revenda, TODO cargo
+ * vê o BloqueioDaRevenda: a marca e o suporte da Revenda, sem plano, preço,
+ * Stripe nem nota fiscal (o cliente da Revenda não paga o ConvoFlow). A
+ * pergunta vai a marca_da_minha_revenda; para o Gerente, a linha da própria
+ * Conta (revenda_id) também decide, caso a pergunta falhe. Enquanto as duas
+ * respostas não chegam, a tela mostra o carregando: o preço nunca pisca.
  */
 export const PaywallScreen = () => {
   const role = useRole();
@@ -124,13 +133,38 @@ export const PaywallScreen = () => {
   const [forma, setForma] = useState<FormaDePagamento>('cartao');
   const [boletoGerado, setBoletoGerado] = useState<BoletoNaTela | null>(null);
 
-  const podeAssinar = role === 'gerente' && CHECKOUT_ENABLED;
+  const ehGerente = role === 'gerente';
+  const contaId = ehGerente ? ((profile?.tenant_id as string | null | undefined) ?? null) : null;
+
+  // O motivo do bloqueio, para o Gerente (achado 118): ele lê a linha da
+  // própria Conta. Gestor e Atendente não leem a Conta (RLS de tenants) e
+  // continuam com a frase geral. A mesma linha diz se a Conta é de Revenda (F5).
+  const statusDaConta = useQuery({
+    queryKey: [QUERY_KEYS.TENANT, 'paywall-status', contaId],
+    enabled: ehGerente && !!contaId,
+    retry: false,
+    queryFn: async (): Promise<{ status: string | null; revendaId: string | null }> => {
+      const { data, error } = await supabase
+        .from('tenants')
+        .select('subscription_status, revenda_id' as 'subscription_status')
+        .eq('id', contaId as string)
+        .maybeSingle();
+      if (error) throw error;
+      const linha = (data ?? null) as { subscription_status?: string | null; revenda_id?: string | null } | null;
+      return { status: linha?.subscription_status ?? null, revendaId: linha?.revenda_id ?? null };
+    },
+  });
+
+  // Conta de cliente de Revenda (F5): a tela é a da Revenda, sem preço.
+  const marcaDaRevenda = useMarcaDaMinhaRevenda(true);
+  const daRevenda = marcaDaRevenda.data?.daRevenda === true || !!statusDaConta.data?.revendaId;
+  const decidindoRevenda = marcaDaRevenda.isLoading || (ehGerente && !!contaId && statusDaConta.isLoading);
+
+  const podeAssinar = ehGerente && CHECKOUT_ENABLED && !daRevenda && !decidindoRevenda;
 
   // A Conta de cobrança do gerente pode ter o teste grátis? Mesma regra do
   // servidor (trialDaysForCheckout): a Conta nunca assinou E o CNPJ ou CPF dela
   // nunca teve teste em outra Conta (um teste por documento, sessão 2).
-  const contaId =
-    role === 'gerente' ? ((profile?.tenant_id as string | null | undefined) ?? null) : null;
   const perguntarConta = TRIAL_OFFER_ENABLED && podeAssinar && !!contaId;
 
   // Dados para a nota fiscal da Conta do gerente: obrigatórios para assinar.
@@ -162,25 +196,7 @@ export const PaywallScreen = () => {
   const escolherForma = !!estadoDoBoleto?.liberado && !estadoDoBoleto.boleto;
   const porBoleto = escolherForma && forma === 'boleto';
 
-  // O motivo do bloqueio, para o Gerente (achado 118): ele lê a linha da
-  // própria Conta. Gestor e Atendente não leem a Conta (RLS de tenants) e
-  // continuam com a frase geral.
-  const statusDaConta = useQuery({
-    queryKey: [QUERY_KEYS.TENANT, 'paywall-status', contaId],
-    enabled: podeAssinar && !!contaId,
-    retry: false,
-    queryFn: async (): Promise<string | null> => {
-      const { data, error } = await supabase
-        .from('tenants')
-        .select('subscription_status')
-        .eq('id', contaId as string)
-        .maybeSingle();
-      if (error) throw error;
-      return (data?.subscription_status as string | null | undefined) ?? null;
-    },
-  });
-
-  const caminho = caminhoDoBloqueio({ status: statusDaConta.data, erroDoBoleto: boleto.erro });
+  const caminho = caminhoDoBloqueio({ status: statusDaConta.data?.status, erroDoBoleto: boleto.erro });
 
   const variante = paywallVariant({
     role,
@@ -292,7 +308,21 @@ export const PaywallScreen = () => {
           faltamDadosFiscais && variante !== 'confirmando' ? 'max-w-xl' : 'max-w-md'
         }`}
       >
-        {carregandoConta ? (
+        {decidindoRevenda ? (
+          // Ainda não se sabe se a Conta é de Revenda: nada de preço na tela.
+          <CardContent className="flex justify-center py-16">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          </CardContent>
+        ) : daRevenda ? (
+          <BloqueioDaRevenda
+            marca={marcaDaRevenda.data?.daRevenda ? marcaDaRevenda.data : { daRevenda: true, nome: null, logoPath: null, logoEscuroPath: null, email: null, whatsapp: null, contaSuspensa: false }}
+            cargo={role}
+            nome={nome}
+            ehConta={ehConta}
+            reconferindo={reconferindo}
+            aoReconferir={handleReconferir}
+          />
+        ) : carregandoConta ? (
           // Não pisca "Acesso bloqueado" na cara de quem acabou de se cadastrar.
           <CardContent className="flex justify-center py-16">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -551,9 +581,9 @@ export const PaywallScreen = () => {
                   ? `${
                       // Assinatura viva com mensalidade em aberto: "não tem assinatura"
                       // contradizia o aviso logo abaixo ("continua de pé").
-                      caminho === 'pagar_em_aberto' && (statusDaConta.data === 'past_due' || statusDaConta.data === 'active')
+                      caminho === 'pagar_em_aberto' && (statusDaConta.data.status === 'past_due' || statusDaConta.data.status === 'active')
                         ? 'A mensalidade da sua assinatura está em aberto.'
-                        : motivoSemAssinatura(statusDaConta.data)
+                        : motivoSemAssinatura(statusDaConta.data.status)
                     } `
                   : null}
                 {caminho === 'pagar_em_aberto'
@@ -605,12 +635,12 @@ export const PaywallScreen = () => {
               </Alert>
             ) : null}
 
-            {caminho === 'pagar_em_aberto' ? <AssinaturaAindaAberta status={statusDaConta.data} /> : null}
+            {caminho === 'pagar_em_aberto' ? <AssinaturaAindaAberta status={statusDaConta.data?.status} /> : null}
             {caminho === 'erro_do_boleto' ? <ErroAoLerOBoleto onTentar={() => boleto.recarregar()} /> : null}
 
             {caminho === 'assinar' ? (
             <>
-            {statusDaConta.data === 'canceled' ? (
+            {statusDaConta.data?.status === 'canceled' ? (
               <Alert data-testid="assinatura-antiga-cancelada">
                 <Info className="h-4 w-4" />
                 <AlertTitle>A assinatura nova é separada da antiga</AlertTitle>
@@ -631,7 +661,7 @@ export const PaywallScreen = () => {
               <Alert data-testid="documento-ja-teve-teste">
                 <AlertTitle>Este CNPJ ou CPF já teve um teste grátis</AlertTitle>
                 <AlertDescription>
-                  O teste grátis vale uma vez por CNPJ ou CPF, e este documento já teve o dele no ConvoFlow.
+                  O teste grátis vale uma vez por CNPJ ou CPF, e este documento já teve o dele no {nomeDaMarca()}.
                   A assinatura começa hoje, com a primeira cobrança no dia do pagamento.
                 </AlertDescription>
               </Alert>
@@ -742,16 +772,20 @@ const SaiuDoPagamento = () => (
  * pode estar fora do ar e o Gerente pode não estar por perto — em nenhum dos
  * dois casos a tela pode virar um beco sem saída.
  */
-const ContatoDeSuporte = ({ titulo }: { titulo: string }) => (
+const ContatoDeSuporte = ({ titulo }: { titulo: string }) => {
+  const email = useMarca().suporte.email;
+  if (!email) return null;
+  return (
   <div className="rounded-md border bg-muted/40 p-3 space-y-2">
     <p className="text-xs font-medium">{titulo}</p>
     <a
-      href={`mailto:${SUPORTE_EMAIL}`}
+      href={`mailto:${email}`}
       className="inline-flex items-center gap-2 text-xs text-brand-primary hover:underline"
     >
       <Mail className="h-3.5 w-3.5" />
       Falar com o suporte por email
     </a>
-    <p className="text-xs text-muted-foreground">{SUPORTE_EMAIL}</p>
+    <p className="text-xs text-muted-foreground">{email}</p>
   </div>
-);
+  );
+};

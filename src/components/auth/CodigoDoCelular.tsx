@@ -4,6 +4,7 @@
  * email) já passou e a pessoa tem celular cadastrado em Configurações ›
  * Segurança. Ver src/lib/auth/segundoPasso.ts.
  */
+import { comMarca } from '@/lib/marca/atual';
 import { useState } from 'react';
 import { AlertTriangle, Loader2, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -47,7 +48,7 @@ export function CodigoDoCelular() {
     <form onSubmit={enviar} className="space-y-4" data-testid="codigo-do-celular">
       <div className="flex items-start gap-3 rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
         <Smartphone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <p>{CODIGO_DO_CELULAR_EXPLICA}</p>
+        <p>{comMarca(CODIGO_DO_CELULAR_EXPLICA)}</p>
       </div>
       <div className="space-y-2">
         <Label htmlFor="codigo-do-celular">Código do aplicativo</Label>
@@ -78,7 +79,7 @@ export function CodigoDoCelular() {
       <Button type="button" variant="ghost" className="w-full" onClick={() => void logout()}>
         Entrar com outra conta
       </Button>
-      <p className="text-xs text-muted-foreground">{CODIGO_DO_CELULAR_PERDIDO}</p>
+      <p className="text-xs text-muted-foreground">{comMarca(CODIGO_DO_CELULAR_PERDIDO)}</p>
     </form>
   );
 }

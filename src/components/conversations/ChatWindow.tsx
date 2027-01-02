@@ -1,3 +1,4 @@
+import { nomeDaMarca } from '@/lib/marca/atual';
 import { ErroAoCarregar } from '@/components/shared/ErroAoCarregar';
 import { falhouSemDado } from '@/lib/query/estadoDaLista';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, Suspense, lazy } from 'react';
@@ -1646,7 +1647,7 @@ export const ChatWindow = ({
           )}
         {!capabilities?.fetchHistory && !isInstagram && (
           <p className="text-[11px] text-muted-foreground bg-muted/40 px-4 py-1 border-b border-border">
-            Aqui aparecem as mensagens que chegaram ao ConvoFlow por este número. O histórico antigo do celular não é trazido.
+            Aqui aparecem as mensagens que chegaram ao {nomeDaMarca()} por este número. O histórico antigo do celular não é trazido.
           </p>
         )}
 

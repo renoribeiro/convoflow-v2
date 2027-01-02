@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -68,7 +69,7 @@ export const useEvolutionApi = (): UseEvolutionApiReturn => {
         title: 'Número criado',
         description: data?.webhook_configured
           ? 'Agora leia o QR Code com o celular do número.'
-          : 'Agora leia o QR Code com o celular do número. Se as mensagens não entrarem, fale com o suporte do ConvoFlow.',
+          : comMarca('Agora leia o QR Code com o celular do número. Se as mensagens não entrarem, fale com o suporte do ConvoFlow.'),
       });
 
       return data;

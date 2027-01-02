@@ -1,3 +1,4 @@
+import { comMarca, nomeDaMarca } from '@/lib/marca/atual';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -169,7 +170,7 @@ export const IntegrationSettings = () => {
       <CardContent>
         <div className="space-y-6">
           <div className="text-sm text-muted-foreground">
-            O ConvoFlow avisa um sistema seu (uma planilha pelo Make ou pelo n8n, um CRM) no instante em que algo
+            O {nomeDaMarca()} avisa um sistema seu (uma planilha pelo Make ou pelo n8n, um CRM) no instante em que algo
             acontece aqui, como um lead novo. Esse aviso automático se chama webhook: você informa o endereço do
             outro sistema e escolhe quais acontecimentos ele recebe.
           </div>
@@ -237,7 +238,7 @@ export const IntegrationSettings = () => {
                   <div>
                     <div className="flex items-center gap-1.5">
                       <Label htmlFor="webhook-url">Endereço do outro sistema *</Label>
-                      <DicaDoCampo rotulo="Endereço do outro sistema" texto="O ConvoFlow manda os dados para este endereço em até 5 minutos, sempre que acontecer o que você marcou em Avisar quando. Se der erro, ele tenta de novo, até 5 vezes." />
+                      <DicaDoCampo rotulo="Endereço do outro sistema" texto={comMarca("O ConvoFlow manda os dados para este endereço em até 5 minutos, sempre que acontecer o que você marcou em Avisar quando. Se der erro, ele tenta de novo, até 5 vezes.")} />
                     </div>
                     <Input
                       id="webhook-url"
@@ -280,13 +281,13 @@ export const IntegrationSettings = () => {
                 <div>
                   <div className="flex items-center gap-1.5">
                     <Label htmlFor="webhook-secret">Senha de conferência (opcional)</Label>
-                    <DicaDoCampo rotulo="Senha de conferência" texto="Com ela, cada aviso vai assinado. O outro sistema refaz a assinatura com a mesma senha e confere que veio do ConvoFlow. O Make e o n8n funcionam sem ela." />
+                    <DicaDoCampo rotulo="Senha de conferência" texto={comMarca("Com ela, cada aviso vai assinado. O outro sistema refaz a assinatura com a mesma senha e confere que veio do ConvoFlow. O Make e o n8n funcionam sem ela.")} />
                   </div>
                   <Input
                     id="webhook-secret"
                     value={form.secret}
                     onChange={(e) => setForm((f) => ({ ...f, secret: e.target.value }))}
-                    placeholder="O outro sistema usa para conferir que o aviso veio do ConvoFlow"
+                    placeholder={comMarca("O outro sistema usa para conferir que o aviso veio do ConvoFlow")}
                     type="password"
                   />
                 </div>
@@ -451,7 +452,7 @@ export const IntegrationSettings = () => {
           }
         }}
         title={`Remover o aviso "${removerAlvo?.name ?? ''}"?`}
-        description={`O endereço ${removerAlvo?.url ?? ''} para de receber os avisos do ConvoFlow agora. Se outro sistema depende deles (um CRM, uma automação), ele deixa de ser avisado.`}
+        description={comMarca(`O endereço ${removerAlvo?.url ?? ''} para de receber os avisos do ConvoFlow agora. Se outro sistema depende deles (um CRM, uma automação), ele deixa de ser avisado.`)}
         reversivel={false}
         confirmText="Remover aviso"
         variant="destructive"

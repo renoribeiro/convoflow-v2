@@ -18,7 +18,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { createLogger } from '../_shared/logger.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { corsDaOrigem } from '../_shared/validation.ts';
 import { MSG_SEGUNDO_PASSO, superadminSemSegundoPasso } from '../_shared/segundo-passo.ts';
 import { BUCKET, clienteDeServico, lerConfiguracao, montarPortas } from '../_shared/nfse/adaptadores.ts';
 import { cancelarNota, processarCobranca, type Cobranca, type Nota } from '../_shared/nfse/worker-core.ts';
@@ -37,7 +37,7 @@ const REEMITIVEIS = ['erro', 'aguardando_prefeitura', 'certificado_vencido', 'ag
 const UUID = /^[0-9a-f-]{36}$/i;
 
 serve(async (req) => {
-  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = await corsDaOrigem(req.headers.get('origin'));
   const { json, erro } = respostas(corsHeaders);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return erro(405, 'Método não permitido.');

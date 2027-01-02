@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -206,7 +207,7 @@ export const NewReportModal = ({ isOpen, onClose, initialData }: NewReportModalP
           avisos.some((w) => /^whatsapp/i.test(w)) ? 'WhatsApp' : null,
         ].filter(Boolean);
         toast.warning(
-          `O relatório não chegou por ${falhou.length ? falhou.join(' e ') : 'um dos canais'}. Confira os destinatários e tente de novo. Se continuar, fale com o suporte do ConvoFlow.`,
+          comMarca(`O relatório não chegou por ${falhou.length ? falhou.join(' e ') : 'um dos canais'}. Confira os destinatários e tente de novo. Se continuar, fale com o suporte do ConvoFlow.`),
         );
       }
       resetForm();

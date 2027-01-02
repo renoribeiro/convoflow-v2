@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -119,7 +120,7 @@ export function HistoricoDoAviso({ avisoId }: { avisoId: string }) {
         onClose={() => setReenviarAlvo(null)}
         onConfirm={confirmarReenvio}
         title="Reenviar este envio?"
-        description={`O ConvoFlow manda de novo o mesmo aviso (${reenviarAlvo ? rotuloDoEvento(reenviarAlvo.event_type) : ''}) para o endereço cadastrado agora, com até 5 tentativas. Confira antes se o endereço está certo: se o outro sistema já recebeu este envio, ele recebe de novo.`}
+        description={comMarca(`O ConvoFlow manda de novo o mesmo aviso (${reenviarAlvo ? rotuloDoEvento(reenviarAlvo.event_type) : ''}) para o endereço cadastrado agora, com até 5 tentativas. Confira antes se o endereço está certo: se o outro sistema já recebeu este envio, ele recebe de novo.`)}
         confirmText="Reenviar"
         isLoading={reenviar.isPending}
       />

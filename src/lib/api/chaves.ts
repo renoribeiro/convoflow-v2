@@ -1,3 +1,4 @@
+import { nomeDaMarca } from '@/lib/marca/atual';
 import { z } from 'zod';
 
 // =============================================================================
@@ -8,11 +9,11 @@ import { z } from 'zod';
  * Texto da caixa de confirmação do diálogo "Nova chave".
  *
  * ACEITE_VERSAO guarda QUAL texto a pessoa aceitou (vai para o servidor em
- * `p_aceite_versao`). Mudou uma palavra de ACEITE_TEXTO? Suba a data de
+ * `p_aceite_versao`). Mudou uma palavra de aceiteTexto? Suba a data de
  * ACEITE_VERSAO no mesmo commit: a versão é a prova de o que foi aceito.
  */
-export const ACEITE_TEXTO =
-  'Entendo que os dados escolhidos sairão do ConvoFlow para o serviço onde eu usar esta chave, e que sou responsável pelo uso dela.';
+export const aceiteTexto = (): string =>
+  `Entendo que os dados escolhidos sairão do ${nomeDaMarca()} para o serviço onde eu usar esta chave, e que sou responsável pelo uso dela.`;
 export const ACEITE_VERSAO = 'api-chave-2026-10-24';
 
 export const MAX_CHAVES_ATIVAS = 10;

@@ -35,7 +35,18 @@ const ligada = (n: string) => (n === CHAVE_SEGUNDO_PASSO ? 'true' : undefined);
 const desligada = () => undefined;
 
 /** As funções que decidem "é Superadmin?" sozinhas, e conferem o código ali. */
-const SO_DO_SUPERADMIN = ['agentes-ia-admin', 'nfse-admin', 'stripe-admin', 'usage-limits', 'dados-fiscais-receita'];
+const SO_DO_SUPERADMIN = [
+  'agentes-ia-admin',
+  'nfse-admin',
+  'stripe-admin',
+  'usage-limits',
+  'dados-fiscais-receita',
+  // Revenda: o Superadmin age sem Conta, então não passa por decidirAcessoDoChamador.
+  'agentes-ia-complemento',
+  'dominio-da-marca',
+  'revenda-cobranca',
+  'revenda-painel',
+];
 
 /**
  * As que também olham o cargo Superadmin, mas o poder dele passa por
@@ -116,7 +127,8 @@ describe('as funções', () => {
   });
 
   it('toda função que decide "é Superadmin?" sozinha confere o código, ou está coberta em outro lugar', () => {
-    const decide = funcoes().filter((nome) => /[!=]==\s*'superadmin'/.test(fonte(nome)));
+    // `superadmin === true`: o jeito da Revenda, que pergunta ao banco (revenda_quem_chama).
+    const decide = funcoes().filter((nome) => /[!=]==\s*'superadmin'|superadmin\s*===\s*true/.test(fonte(nome)));
     const faltando = decide.filter(
       (nome) => !SO_DO_SUPERADMIN.includes(nome) && !(nome in COBERTAS_EM_OUTRO_LUGAR),
     );

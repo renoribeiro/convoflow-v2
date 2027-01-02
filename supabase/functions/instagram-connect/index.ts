@@ -1,8 +1,8 @@
 import { corpoDaRecusa, decidirAcessoDoChamador } from '../_shared/conta-acesso.ts';
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 import { createLogger } from '../_shared/logger.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { buildCorsHeaders, corsDaOrigem } from '../_shared/validation.ts';
 import {
   BOUNCE_INVALID_MESSAGE,
   bounceErrorPage,
@@ -76,7 +76,7 @@ const META_TIMEOUT_MS = 20_000;
 
 Deno.serve(async (req: Request) => {
   const logger = createLogger(req);
-  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const cors = await corsDaOrigem(req.headers.get('origin'));
   const json = (body: Record<string, unknown>, status = 200): Response =>
     new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 

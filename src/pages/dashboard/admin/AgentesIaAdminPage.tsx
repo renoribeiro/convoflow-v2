@@ -375,7 +375,7 @@ function CartaoDaConta({ conta, preco }: { conta: ContaDaIa; preco: number | nul
           titulo={confirmando ? `Ligar o complemento na Conta ${conta.nome}?` : `Desligar o complemento na Conta ${conta.nome}?`}
           texto={
             confirmando
-              ? `São ${formatCents(preco ?? 0)} por mês na assinatura da Conta. Na próxima fatura entra o valor proporcional aos dias que faltam deste mês.`
+              ? `São ${formatCents(preco ?? 0)} por mês na assinatura ${conta.revenda ? `da Revenda ${conta.revenda}` : 'da Conta'}. Na próxima fatura entra o valor proporcional aos dias que faltam deste mês.`
               : 'O valor sai da próxima fatura, sem crédito. Os agentes funcionam até o fim do mês já pago.'
           }
           botao={confirmando ? 'Ligar e cobrar' : 'Desligar'}

@@ -182,7 +182,8 @@ export const SUPERFICIES: readonly SuperficieDeAjuda[] = [
  * cargo não conta, mesmo sem `minRole`.
  */
 export function toursDoCargo(papel: UserRole): Tour[] {
-  if (papel === 'superadmin') return [];
+  // Superadmin e Revenda (F6, fora das Contas) não recebem tour do painel.
+  if (papel === 'superadmin' || papel === 'revenda') return [];
   const ctx = contextoDoCargo(papel);
   const ids = new Set<string>([papel === 'atendente' ? 'conversas' : 'primeiros-passos']);
   for (const passo of CHECKLISTS[papel]) {

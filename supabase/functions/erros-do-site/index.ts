@@ -6,7 +6,7 @@
 // src/integrations/supabase/client.ts), com ou sem login: a tela de entrar,
 // o cadastro e o definir senha também quebram. Por isso verify_jwt = false.
 //
-// - Só POST, só da origem do site (buildCorsHeaders); outra origem: 403.
+// - Só POST, só da origem do site, a das marcas incluída (corsDaOrigem); outra origem: 403.
 // - Corpo até 16 KB e até 10 registros; só error e warn; lista fechada de
 //   campos; caminho limpo e texto livre sem dado pessoal (_shared/erros-do-site.ts).
 // - A pessoa e a Conta vêm da sessão (auth.getUser), nunca do corpo. Sem
@@ -26,7 +26,7 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { corsDaOrigem } from '../_shared/validation.ts';
 import {
   TAMANHO_MAXIMO_DO_CORPO,
   errosDoSiteLigado,
@@ -41,7 +41,7 @@ import {
 
 Deno.serve(async (req: Request) => {
   const origem = req.headers.get('origin');
-  const cors = buildCorsHeaders(origem);
+  const cors = await corsDaOrigem(origem);
   const permitida = origemPermitida(origem, cors['Access-Control-Allow-Origin'] ?? '');
 
   if (new URL(req.url).searchParams.get('csp') === '1') {

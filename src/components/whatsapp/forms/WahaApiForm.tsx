@@ -1,3 +1,4 @@
+import { comMarca, nomeDaMarca } from '@/lib/marca/atual';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -32,9 +33,9 @@ export const WahaApiForm = ({ values, onChange, loading }: Props) => {
         <ServerCog className="h-4 w-4 text-info" />
         <AlertTitle>QR Code no seu servidor WAHA</AlertTitle>
         <AlertDescription className="text-xs">
-          Ao salvar, o servidor do ConvoFlow confere o endereço, cria (ou atualiza) a sessão no seu
+          Ao salvar, o servidor do {nomeDaMarca()} confere o endereço, cria (ou atualiza) a sessão no seu
           servidor WAHA e registra lá o endereço de entrega, com uma senha só deste número. O
-          endereço e a chave ficam guardados no cofre do ConvoFlow e não aparecem mais em nenhuma
+          endereço e a chave ficam guardados no cofre do {nomeDaMarca()} e não aparecem mais em nenhuma
           tela. Depois é só clicar no QR Code do número na lista e ler com o celular.
         </AlertDescription>
       </Alert>
@@ -53,7 +54,7 @@ export const WahaApiForm = ({ values, onChange, loading }: Props) => {
       <div className="space-y-2">
         <div className="flex items-center gap-1.5">
           <Label htmlFor="waha-url">Endereço do seu servidor WAHA *</Label>
-          <DicaDoCampo rotulo="Endereço do servidor WAHA" texto="Escreva o endereço do seu servidor WAHA. Antes de salvar, o ConvoFlow testa se ele responde. Endereço de rede interna é recusado." />
+          <DicaDoCampo rotulo="Endereço do servidor WAHA" texto={comMarca("Escreva o endereço do seu servidor WAHA. Antes de salvar, o ConvoFlow testa se ele responde. Endereço de rede interna é recusado.")} />
         </div>
         <Input
           id="waha-url"
@@ -71,7 +72,7 @@ export const WahaApiForm = ({ values, onChange, loading }: Props) => {
       <div className="space-y-2">
         <div className="flex items-center gap-1.5">
           <Label htmlFor="waha-key">Chave do servidor WAHA (X-Api-Key)</Label>
-          <DicaDoCampo rotulo="Chave do servidor WAHA" texto="Fica guardada no cofre do ConvoFlow e não aparece mais em nenhuma tela. Se o servidor recusar a chave, nada é salvo." />
+          <DicaDoCampo rotulo="Chave do servidor WAHA" texto={comMarca("Fica guardada no cofre do ConvoFlow e não aparece mais em nenhuma tela. Se o servidor recusar a chave, nada é salvo.")} />
         </div>
         <Input
           id="waha-key"
@@ -87,7 +88,7 @@ export const WahaApiForm = ({ values, onChange, loading }: Props) => {
       <div className="space-y-2">
         <div className="flex items-center gap-1.5">
           <Label htmlFor="waha-session">Nome da sessão *</Label>
-          <DicaDoCampo rotulo="Nome da sessão" texto="Use um nome que só este número tem em todo o ConvoFlow. Se outro número já usa esse nome, o cadastro é recusado. Evite deixar default." />
+          <DicaDoCampo rotulo="Nome da sessão" texto={comMarca("Use um nome que só este número tem em todo o ConvoFlow. Se outro número já usa esse nome, o cadastro é recusado. Evite deixar default.")} />
         </div>
         <Input
           id="waha-session"
@@ -107,7 +108,7 @@ export const WahaApiForm = ({ values, onChange, loading }: Props) => {
         <AlertTitle className="text-sm">Como as mensagens chegam</AlertTitle>
         <AlertDescription className="text-xs space-y-1">
           <p>
-            O ConvoFlow registra no seu servidor WAHA um endereço de entrega só deste número,
+            O {nomeDaMarca()} registra no seu servidor WAHA um endereço de entrega só deste número,
             protegido por senha. É por ele que as mensagens e as confirmações de leitura chegam.
           </p>
         </AlertDescription>

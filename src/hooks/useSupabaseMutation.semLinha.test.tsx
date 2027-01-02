@@ -180,7 +180,7 @@ describe('frase por código do banco', () => {
 
   it('a tela de Contatos usa a frase do 23503 e avisa na confirmação', () => {
     const tela = readFileSync(resolve(__dirname, '..', 'components/contacts/ContactsTable.tsx'), 'utf8');
-    expect(tela).toContain(`'23503': '${FRASE_23503}'`);
+    expect(tela).toContain(`'23503': comMarca('${FRASE_23503}')`);
     expect(tela).toContain('Contato que já trocou mensagens não pode ser excluído por aqui.');
   });
 });

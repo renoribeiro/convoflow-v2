@@ -22,8 +22,8 @@
 // =============================================================================
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
+import { buildCorsHeaders, corsDaOrigem } from '../_shared/validation.ts';
 import { checkRateLimitDb } from '../_shared/rateLimit.ts';
 import { recordAuthEmailFailure } from '../_shared/auth-email-failures.ts';
 import { sufixoAleatorio } from '../_shared/conta-slug.ts';
@@ -49,7 +49,7 @@ function ipDoCliente(req: Request): string | null {
 
 Deno.serve(async (req) => {
   const origem = req.headers.get('origin');
-  const cors = buildCorsHeaders(origem);
+  const cors = await corsDaOrigem(origem);
   // A origem liberada pelo CORS (a do site, ou a principal) é a base do link do
   // convite. O Supabase ainda confere o link contra a lista de Redirect URLs.
   const baseDoSite = cors['Access-Control-Allow-Origin'];

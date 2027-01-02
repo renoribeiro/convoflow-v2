@@ -55,17 +55,31 @@ export function criarClienteNfse(opts: {
   fetch?: typeof fetch;
   timeoutMs?: number;
   agora?: () => Date;
+  /** Cabeçalhos a mais (o site de teste é protegido: chave de passagem do Vercel). */
+  cabecalhos?: Record<string, string>;
+  /**
+   * Projeto que só pode usar a homologação: recusa aqui, sem rede, o ambiente
+   * de produção e a leitura do ADN de produção (parametros_producao).
+   */
+  soHomologacao?: boolean;
 }): ClienteNfse {
   const f = opts.fetch ?? fetch;
   const timeoutMs = opts.timeoutMs ?? 55_000;
   return {
     async chamar(acao, dados = {}) {
+      if (opts.soHomologacao && (opts.ambiente !== 'restrita' || acao === 'parametros_producao')) {
+        return { resultado: 'incerta', detalhe: 'recusado: este projeto só fala com a homologação da NFS-e' };
+      }
       const corpo = JSON.stringify({ ...dados, acao, ambiente: opts.ambiente });
       let res: Response;
       try {
         res = await f(opts.url, {
           method: 'POST',
-          headers: { 'content-type': 'application/json', ...(await cabecalhosAssinados(opts.segredo, corpo, opts.agora?.())) },
+          headers: {
+            'content-type': 'application/json',
+            ...(opts.cabecalhos ?? {}),
+            ...(await cabecalhosAssinados(opts.segredo, corpo, opts.agora?.())),
+          },
           body: corpo,
           signal: AbortSignal.timeout(timeoutMs),
         });

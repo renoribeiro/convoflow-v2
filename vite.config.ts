@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { VitePWA } from 'vite-plugin-pwa';
+import { MANIFESTO_CONVOFLOW } from './src/lib/marca/manifesto.ts';
 
 // `import.meta.env` lido INTEIRO (sem `.CHAVE`), em qualquer arquivo, inclusive
 // de dependência, faz o Vite colar no bundle o objeto com TODAS as variáveis
@@ -92,35 +93,10 @@ export default defineConfig(({ mode }) => {
         // todas as abas no meio do que a pessoa digita.
         injectRegister: false,
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'robots.txt'],
-        manifest: {
-          name: 'ConvoFlow: atendimento e vendas pelo WhatsApp',
-          short_name: 'ConvoFlow',
-          description: 'Atendimento, funil de vendas, chatbots e campanhas pelo WhatsApp, num lugar só.',
-          theme_color: '#DAE27C',
-          background_color: '#F9F9ED',
-          display: 'standalone',
-          orientation: 'portrait',
-          scope: '/',
-          start_url: '/',
-          icons: [
-            {
-              src: 'pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-            },
-            {
-              src: 'pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-            },
-            {
-              src: 'pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable',
-            },
-          ],
-        },
+        // O manifesto do ConvoFlow mora em src/lib/marca/manifesto.ts: a função
+        // do site api/manifesto serve o mesmo objeto (e o da marca de cada
+        // Revenda, pelo domínio). Mudou lá, muda o do build também.
+        manifest: { ...MANIFESTO_CONVOFLOW, icons: MANIFESTO_CONVOFLOW.icons.map((i) => ({ ...i })) },
         workbox: {
           // Cache strategies
           runtimeCaching: [

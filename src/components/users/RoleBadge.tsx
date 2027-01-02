@@ -6,6 +6,7 @@ const VARIANTS: Record<UserRole, 'default' | 'secondary' | 'destructive' | 'outl
   gerente: 'default',
   gestor: 'secondary',
   atendente: 'outline',
+  revenda: 'outline',
 };
 
 export function RoleBadge({ role }: { role: AnyUserRole }) {

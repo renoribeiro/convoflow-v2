@@ -19,12 +19,13 @@
 
 import { decidirAcessoDoChamador } from '../_shared/conta-acesso.ts';
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
 import {
   buildCorsHeaders,
   SecureError,
   createErrorResponse,
   DataSanitizer,
+  corsDaOrigem,
 } from '../_shared/validation.ts';
 import { can, CAPABILITY_DENIAL_MESSAGES, normalizeRole } from '../_shared/capabilities.ts';
 import { contaSlug, sufixoAleatorio } from '../_shared/conta-slug.ts';
@@ -837,7 +838,7 @@ async function actionTransfer(
 // ---------------------------------------------------------------------------
 
 Deno.serve(async (req: Request) => {
-  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const cors = await corsDaOrigem(req.headers.get('origin'));
 
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: cors });

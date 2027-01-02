@@ -84,7 +84,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
     nextTutorialId: 'configurar-equipe',
     steps: [
       {
-        title: 'Cadastre-se pela página do ConvoFlow',
+        title: 'Cadastre-se pela página do [[ConvoFlow]]',
         body:
           'Na página de vendas, clique em "Começar teste grátis" e preencha nome, sobrenome, email, o nome da empresa e um telefone com DDD. Marque o aceite dos Termos de Uso e da Política de Privacidade, espere a verificação "não sou um robô" e clique em "Criar minha conta".',
         helpKey: 'page:cadastro',
@@ -94,7 +94,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Crie sua senha pelo link do email',
         body:
-          'Abra o email do ConvoFlow, clique no botão e depois em "Continuar". Na tela de definir senha, escolha a senha e confirme. Você entra no sistema como Gerente da sua Conta.',
+          'Abra o email do [[ConvoFlow]], clique no botão e depois em "Continuar". Na tela de definir senha, escolha a senha e confirme. Você entra no sistema como Gerente da sua Conta.',
         note:
           'O botão e o código de 6 dígitos do email valem por 1 hora e por um acesso. Se o botão não abrir, clique no link do fim do email, logo depois de Onde digitar, e digite o seu email e o código. Ou peça um código novo na mesma tela, em "Esqueci minha senha".',
       },
@@ -234,7 +234,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
         body:
           'Entre com o login do Facebook, escolha (ou crie) o portfólio empresarial e a conta do WhatsApp Business, digite o número, receba o código por SMS ou ligação e confirme. As telas são da Meta e mudam de tempos em tempos; o que não muda é a ordem: empresa, conta, número, código.',
         note:
-          'Fechar a janela no meio cancela tudo: o ConvoFlow avisa "Cadastro cancelado" e nada é gravado. É só clicar de novo em "Conectar com a Meta". Meu número já está com outra empresa? Na janela, escolha o número e a conta do WhatsApp que você já usa: a Meta compartilha a conta com o ConvoFlow, sem trocar o número. Depois siga o tutorial "Trazer um número que já está com outra empresa", que tem o que falta fazer na Meta (roteamento de conversas, cartão e templates).',
+          'Fechar a janela no meio cancela tudo: o ConvoFlow avisa "Cadastro cancelado" e nada é gravado. É só clicar de novo em "Conectar com a Meta". Meu número já está com outra empresa? Na janela, escolha o número e a conta do WhatsApp que você já usa: a Meta compartilha a conta com o [[ConvoFlow]], sem trocar o número. Depois siga o tutorial "Trazer um número que já está com outra empresa", que tem o que falta fazer na Meta (roteamento de conversas, cartão e templates).',
       },
       {
         title: 'Confira o que volta para o ConvoFlow',
@@ -295,29 +295,29 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'Clique em "Conectar com a Meta" e escolha o número que você já usa',
         body:
-          'Em Números de WhatsApp, clique em "Conectar número", escolha "API oficial da Meta" e clique em "Conectar com a Meta". Na janela da Meta, entre com o login do Facebook de quem administra a empresa e escolha o número e a conta do WhatsApp que você já usa. A Meta não muda mais o número de lugar: ela compartilha a sua conta do WhatsApp com o ConvoFlow e cria uma conta de mensagens só para o ConvoFlow.',
+          'Em Números de WhatsApp, clique em "Conectar número", escolha "API oficial da Meta" e clique em "Conectar com a Meta". Na janela da Meta, entre com o login do Facebook de quem administra a empresa e escolha o número e a conta do WhatsApp que você já usa. A Meta não muda mais o número de lugar: ela compartilha a sua conta do WhatsApp com o [[ConvoFlow]] e cria uma conta de mensagens só para o [[ConvoFlow]].',
         screen: '/dashboard/whatsapp-numbers',
         helpKey: 'page:whatsapp-numbers',
         note:
           'Ao terminar aparece "Número conectado". O ConvoFlow percebe que o número já funcionava: ele não passa pelo aquecimento da primeira semana (vale o limite diário que a Meta informa) e o ConvoFlow não inventa PIN. Página da Meta: developers.facebook.com/documentation/business-messaging/whatsapp/account-model-evolution',
       },
       {
-        title: 'Escolha o ConvoFlow no roteamento de conversas da Meta',
+        title: 'Escolha o [[ConvoFlow]] no roteamento de conversas da Meta',
         body:
-          'No Meta Business Suite, abra o roteamento de conversas (Conversation Routing) e escolha o ConvoFlow nas cinco opções: cliente manda mensagem, resposta a anúncio que leva ao WhatsApp, resposta a mensagem de utilidade, resposta a mensagem de marketing e ligações. Isso só se faz na tela da Meta, e só a sua empresa pode fazer.',
+          'No Meta Business Suite, abra o roteamento de conversas (Conversation Routing) e escolha o [[ConvoFlow]] nas cinco opções: cliente manda mensagem, resposta a anúncio que leva ao WhatsApp, resposta a mensagem de utilidade, resposta a mensagem de marketing e ligações. Isso só se faz na tela da Meta, e só a sua empresa pode fazer.',
         note:
-          'A Meta não deixa a empresa nova tomar o lugar da antiga sozinha: sem esta escolha, as mensagens dos clientes podem continuar indo só para a empresa antiga. Quando só o ConvoFlow ficar no número, a Meta desliga o roteamento e tudo vem para cá. Página da Meta: developers.facebook.com/documentation/business-messaging/whatsapp/conversation-routing/get-started',
+          'A Meta não deixa a empresa nova tomar o lugar da antiga sozinha: sem esta escolha, as mensagens dos clientes podem continuar indo só para a empresa antiga. Quando só o [[ConvoFlow]] ficar no número, a Meta desliga o roteamento e tudo vem para cá. Página da Meta: developers.facebook.com/documentation/business-messaging/whatsapp/conversation-routing/get-started',
       },
       {
         title: 'Coloque o seu cartão na conta de mensagens nova',
         body:
-          'No Meta Business Suite, em Configurações, Contas, Contas de mensagens (Messaging accounts), abra a conta que a Meta criou para o ConvoFlow e cadastre a sua forma de pagamento. Quem cobra as mensagens é a Meta, pelas regras e pelos preços dela, e ela cobra você, no seu cartão, não o ConvoFlow. Sem forma de pagamento nessa conta, as mensagens pagas não saem.',
+          'No Meta Business Suite, em Configurações, Contas, Contas de mensagens (Messaging accounts), abra a conta que a Meta criou para o [[ConvoFlow]] e cadastre a sua forma de pagamento. Quem cobra as mensagens é a Meta, pelas regras e pelos preços dela, e ela cobra você, no seu cartão, não o ConvoFlow. Sem forma de pagamento nessa conta, as mensagens pagas não saem.',
         note: 'Página da Meta: developers.facebook.com/documentation/business-messaging/whatsapp/whatsapp-business-accounts',
       },
       {
         title: 'Crie de novo os seus templates aprovados',
         body:
-          'Template aprovado é a mensagem pronta que a Meta aprovou, e ele pertence à conta de mensagens em que foi criado: os da empresa antiga não vêm junto. No WhatsApp Manager, escolha a conta de mensagens do ConvoFlow no seletor do canto de cima, crie os templates de novo e espere a Meta aprovar. Sem template aprovado, você não fala com quem está há mais de 24 horas sem escrever.',
+          'Template aprovado é a mensagem pronta que a Meta aprovou, e ele pertence à conta de mensagens em que foi criado: os da empresa antiga não vêm junto. No WhatsApp Manager, escolha a conta de mensagens do [[ConvoFlow]] no seletor do canto de cima, crie os templates de novo e espere a Meta aprovar. Sem template aprovado, você não fala com quem está há mais de 24 horas sem escrever.',
         screen: '/dashboard/templates',
         helpKey: 'page:templates',
       },
@@ -501,7 +501,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
           'Se a seção ou o botão não aparecem, confira o seletor do topo: o Instagram só se conecta numa Loja, nunca na Conta. O Atendente também não vê o botão: quem conecta é o Gestor ou o Gerente.',
       },
       {
-        title: 'Entre com a conta da Loja e autorize o ConvoFlow',
+        title: 'Entre com a conta da Loja e autorize o [[ConvoFlow]]',
         body:
           'O Instagram pede usuário e senha mesmo que você já esteja logado no navegador. É de propósito: assim você escolhe a conta, em vez de o ConvoFlow pegar a que estiver aberta. Entre com a conta profissional da Loja e confirme as permissões de mensagens. Em seguida o Instagram devolve você para Números de WhatsApp.',
         note:
@@ -1014,7 +1014,7 @@ export const ALL_TUTORIALS: Tutorial[] = [
       {
         title: 'No Make, clique em Run once. No ConvoFlow, clique em "Enviar aviso de teste"',
         body:
-          'O ConvoFlow manda um Lead novo de mentira (Contato de teste do ConvoFlow) e mostra "Aceito" no aviso. No Make aparecem os campos. Se aparecer "Não aceito", a frase diz o que corrigir, por exemplo o endereço que não existe.',
+          'O ConvoFlow manda um Lead novo de mentira (Contato de teste do [[ConvoFlow]]) e mostra "Aceito" no aviso. No Make aparecem os campos. Se aparecer "Não aceito", a frase diz o que corrigir, por exemplo o endereço que não existe.',
         helpKey: 'page:settings-integrations',
       },
       {

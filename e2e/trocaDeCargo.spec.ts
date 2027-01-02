@@ -60,7 +60,10 @@ async function abrirAdmin(context: BrowserContext) {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     const objeto = (req.headers()['accept'] ?? '').includes('pgrst.object');
-    return json(route, objeto ? lugares[0] : lugares);
+    // Pergunta por uma Conta só (id=eq.…) devolve uma: com duas, o maybeSingle() do site dá erro.
+    const id = new URL(req.url()).searchParams.get('id');
+    const achados = id?.startsWith('eq.') ? [{ ...lugares[0], id: id.slice(3) }] : lugares;
+    return json(route, objeto ? achados[0] : achados);
   });
   const page = await context.newPage();
   await page.goto('/dashboard/admin');

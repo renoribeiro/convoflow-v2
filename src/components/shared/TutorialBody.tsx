@@ -10,16 +10,21 @@ import { AlertTriangle, ArrowRight, BookOpen, Target, Users } from 'lucide-react
 import { getTutorial, tutorialKey, type Tutorial } from '@/lib/help/tutorials';
 import { getFeatureHelp } from '@/lib/help/featureHelp';
 import { cn } from '@/lib/utils';
+import { comMarca, objetoComMarca, useMarca } from '@/lib/marca/atual';
 
 interface Props {
   tutorial: Tutorial;
   className?: string;
 }
 
-export const TutorialBody: React.FC<Props> = ({ tutorial, className }) => {
+export const TutorialBody: React.FC<Props> = ({ tutorial: bruto, className }) => {
+  // O nome da marca em uso no lugar de "ConvoFlow" (src/lib/marca/atual.ts).
+  const marca = useMarca();
+  const tutorial = React.useMemo(() => objetoComMarca(bruto, marca), [bruto, marca]);
   // Tutorial seguinte, quando este declara um: vira o link "Próximo" no fim
   // dos passos, para quem terminou não ter que procurar na lista.
-  const next = getTutorial(tutorial.nextTutorialId);
+  const proximo = getTutorial(tutorial.nextTutorialId);
+  const next = proximo ? objetoComMarca(proximo, marca) : proximo;
 
   return (
   <div className={cn('space-y-5 text-sm break-words', className)}>
@@ -36,7 +41,8 @@ export const TutorialBody: React.FC<Props> = ({ tutorial, className }) => {
 
     <ol className="space-y-4">
       {tutorial.steps.map((step, index) => {
-        const docTitle = step.helpKey ? getFeatureHelp(step.helpKey)?.title : null;
+        const tituloDaDoc = step.helpKey ? getFeatureHelp(step.helpKey)?.title : null;
+        const docTitle = tituloDaDoc ? comMarca(tituloDaDoc, marca) : null;
 
         return (
           <li key={index} className="flex gap-3">

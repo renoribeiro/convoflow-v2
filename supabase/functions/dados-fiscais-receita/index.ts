@@ -3,6 +3,8 @@
 // =============================================================================
 // POST com a sessão do usuário (Authorization: Bearer <jwt>):
 //   {conta_id} → {situacao, receita?}
+//   {revenda: true, revenda_id?} → o mesmo, para os dados fiscais da Revenda
+//     (login da Revenda: a dela, sem revenda_id; superadmin: a do revenda_id)
 //     situacao: 'mesma_cidade' | 'cidade_diferente' | 'sem_resposta' | 'cpf' | 'sem_dados'
 //     receita (quando houve consulta): {cidade, uf}
 //
@@ -25,7 +27,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { createLogger } from '../_shared/logger.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { corsDaOrigem } from '../_shared/validation.ts';
 import { MSG_SEGUNDO_PASSO, superadminSemSegundoPasso } from '../_shared/segundo-passo.ts';
 import { consultarCnpjNaReceita } from '../_shared/nfse/cidade-da-receita.ts';
 
@@ -44,7 +46,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REAPROVEITA_MS = 60_000;
 
 serve(async (req) => {
-  const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = await corsDaOrigem(req.headers.get('origin'));
   const { json, erro } = respostas(corsHeaders);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return erro(405, 'Método não permitido.');
@@ -64,23 +66,38 @@ serve(async (req) => {
   } catch {
     return erro(400, 'Pedido inválido.');
   }
-  const contaId = typeof corpo.conta_id === 'string' && UUID.test(corpo.conta_id) ? corpo.conta_id : null;
-  if (!contaId) return erro(400, 'Pedido inválido.');
+  const daRevenda = corpo.revenda === true;
+  const idPedido = (v: unknown) => (typeof v === 'string' && UUID.test(v) ? v : null);
 
   const servico = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
 
-  // Alcance primeiro: Gerente ativo desta Conta, ou superadmin ativo.
-  const { data: perfil } = await servico.from('profiles').select('role, status, tenant_id').eq('user_id', u.user.id).maybeSingle();
+  // Alcance primeiro. Conta: Gerente ativo dela, ou superadmin. Revenda: login
+  // ativo dela (a própria), ou superadmin (a do revenda_id).
+  const { data: perfil } = await servico.from('profiles').select('role, status, tenant_id, revenda_id').eq('user_id', u.user.id).maybeSingle();
   const ativo = perfil?.status === 'active';
-  const alcanca = ativo && (perfil?.role === 'superadmin' || (perfil?.role === 'gerente' && perfil?.tenant_id === contaId));
-  if (!alcanca) return erro(403, 'Só o Gerente da Conta faz isso.');
+  let alvo: string | null = null;
+  if (daRevenda) {
+    const pedido = idPedido(corpo.revenda_id);
+    if (ativo && perfil?.role === 'superadmin') alvo = pedido;
+    else if (ativo && perfil?.role === 'revenda' && perfil?.revenda_id && (!pedido || pedido === perfil.revenda_id)) alvo = perfil.revenda_id;
+    if (!alvo) return erro(403, 'Só a própria Revenda faz isso.');
+  } else {
+    const contaId = idPedido(corpo.conta_id);
+    if (!contaId) return erro(400, 'Pedido inválido.');
+    if (!(ativo && (perfil?.role === 'superadmin' || (perfil?.role === 'gerente' && perfil?.tenant_id === contaId)))) {
+      return erro(403, 'Só o Gerente da Conta faz isso.');
+    }
+    alvo = contaId;
+  }
+  const tabela = daRevenda ? 'revenda_dados_fiscais' : 'tenant_billing_details';
+  const chave = daRevenda ? 'revenda_id' : 'tenant_id';
   // Código do celular do Superadmin (desligado até SUPERADMIN_EXIGE_AAL2=true).
   if (superadminSemSegundoPasso(perfil?.role, req.headers.get('Authorization'))) return erro(403, MSG_SEGUNDO_PASSO);
 
   const { data: linha, error } = await servico
-    .from('tenant_billing_details')
+    .from(tabela)
     .select('person_type, tax_id, city_ibge_code, receita_city_ibge_code, receita_consultada_em, receita_endereco')
-    .eq('tenant_id', contaId)
+    .eq(chave, alvo)
     .maybeSingle();
   if (error) {
     logger.error('dados-fiscais-receita: leitura falhou', { erro: error.message });
@@ -104,14 +121,14 @@ serve(async (req) => {
     return json(200, { situacao: 'sem_resposta' });
   }
   const { error: e2 } = await servico
-    .from('tenant_billing_details')
+    .from(tabela)
     .update({
       receita_city_ibge_code: r.cidadeIbge,
       receita_endereco: r.endereco,
       receita_consultada_em: new Date().toISOString(),
       receita_fonte: r.fonte,
     })
-    .eq('tenant_id', contaId)
+    .eq(chave, alvo)
     .eq('tax_id', linha.tax_id);
   if (e2) logger.error('dados-fiscais-receita: gravação falhou', { erro: e2.message });
   logger.info('dados-fiscais-receita: consultado', { fonte: r.fonte, mesma: r.cidadeIbge === linha.city_ibge_code });

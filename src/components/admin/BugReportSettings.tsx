@@ -1,3 +1,4 @@
+import { nomeDaMarca } from '@/lib/marca/atual';
 import { plural } from '@/lib/plural';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -159,7 +160,7 @@ export const BugReportSettings = () => {
               <AlertDescription className="text-xs">
                 Quem <strong>envia</strong> é o mesmo endereço dos relatórios por email; aqui você
                 escolhe só quem recebe. Com a lista vazia, os relatos vão para o próprio endereço dos
-                relatórios. Todo relato fica guardado no ConvoFlow, mesmo que o email não chegue.
+                relatórios. Todo relato fica guardado no {nomeDaMarca()}, mesmo que o email não chegue.
               </AlertDescription>
             </Alert>
 

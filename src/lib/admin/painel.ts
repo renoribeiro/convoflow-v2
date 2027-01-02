@@ -4,7 +4,7 @@
  */
 
 /** As abas do painel, na ordem da tela. O endereço escolhe com ?tab=. */
-export const ABAS_DO_ADMIN = ['overview', 'users', 'signups', 'billing', 'reports', 'settings'] as const;
+export const ABAS_DO_ADMIN = ['overview', 'users', 'signups', 'billing', 'marcas', 'reports', 'settings'] as const;
 export type AbaDoAdmin = (typeof ABAS_DO_ADMIN)[number];
 
 /**

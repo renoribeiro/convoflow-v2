@@ -2,6 +2,7 @@
  * Texto da boas-vindas, por cargo. pt-BR, curto, segunda pessoa, sem hífen
  * nem travessão (o teste tours.test.ts confere todo texto de onboarding).
  */
+import { nomeDaMarca } from '@/lib/marca/atual';
 import type { OnboardingRole } from './state';
 
 export interface WelcomeCopy {
@@ -27,7 +28,9 @@ export const WELCOME_COPY: Record<OnboardingRole, WelcomeCopy> = {
     ],
   },
   atendente: {
-    intro: 'Você atende as conversas da Loja pelo ConvoFlow.',
+    get intro() {
+      return `Você atende as conversas da Loja pelo ${nomeDaMarca()}.`;
+    },
     bullets: [
       'Vamos mostrar a tela de Conversas em 4 passos rápidos.',
       'Depois, uma lista curta ajuda você a começar: sua foto e a primeira conversa.',

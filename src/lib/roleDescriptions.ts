@@ -33,6 +33,7 @@
 //   'platform.ops'          → painel administrativo da plataforma
 // =============================================================================
 
+import { nomeDaMarca } from '@/lib/marca/atual';
 import type { UserRole } from '@/types/userHierarchy';
 
 export interface RoleDescription {
@@ -52,7 +53,7 @@ export interface RoleDescription {
  * ela — se o texto mudar num lugar, muda nos dois, e o filtro de duplicata não
  * para de funcionar em silêncio.
  */
-const GESTOR_CRIA_ATENDENTES = 'Convidar os atendentes da Loja (2 por Loja; mais com o ConvoFlow)';
+const gestorCriaAtendentes = () => `Convidar os atendentes da Loja (2 por Loja; mais com o ${nomeDaMarca()})`;
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, RoleDescription> = {
   atendente: {
@@ -76,13 +77,15 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, RoleDescription> = {
   gestor: {
     label: 'Gestor',
     summary: 'Administra uma Loja e a equipe de atendimento dela.',
-    can: [
-      'Tudo que o atendente faz',
-      GESTOR_CRIA_ATENDENTES,
-      'Disparar campanhas',
-      'Definir o orçamento das campanhas',
-      'Configurar o WhatsApp da Loja',
-    ],
+    get can() {
+      return [
+        'Tudo que o atendente faz',
+        gestorCriaAtendentes(),
+        'Disparar campanhas',
+        'Definir o orçamento das campanhas',
+        'Configurar o WhatsApp da Loja',
+      ];
+    },
     cannot: [
       'Ver faturamento',
       'Alternar entre Lojas',
@@ -116,6 +119,26 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, RoleDescription> = {
     ],
     cannot: [],
   },
+
+  // Revenda (F6): fora das Contas. Ninguém convida Revenda pelas telas de
+  // equipe; quem cria o primeiro login é o Superadmin (Administração › Marcas).
+  revenda: {
+    label: 'Revenda',
+    summary:
+      'Login da empresa que revende o sistema com a própria marca. Cuida das Contas dos clientes dela de fora, sem entrar nelas.',
+    can: [
+      'Criar, editar, suspender e reativar as Contas dos clientes dela',
+      'Convidar o primeiro Gerente de cada Conta',
+      'Editar a própria marca e ver os próprios domínios',
+      'Ver o próprio pagamento e quantas Contas estão ativas',
+      'Convidar e suspender outros logins da mesma Revenda',
+    ],
+    cannot: [
+      'Ver conversas, contatos, mensagens, campanhas, automações, chatbots ou relatórios das Contas',
+      'Entrar como um cliente',
+      'Ver outra Revenda',
+    ],
+  },
 };
 
 /**
@@ -128,7 +151,9 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, RoleDescription> = {
  * onde não existe esse texto, a linha aparece normalmente.
  */
 export const STORE_CAP_ITEMS: Partial<Record<UserRole, readonly string[]>> = {
-  gestor: [GESTOR_CRIA_ATENDENTES],
+  get gestor() {
+    return [gestorCriaAtendentes()];
+  },
 };
 
 /**

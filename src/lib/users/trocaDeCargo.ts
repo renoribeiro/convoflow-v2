@@ -13,6 +13,8 @@
  * todas as combinações.
  */
 
+import { comMarca } from '@/lib/marca/atual';
+
 export const TROCA_DE_CARGO_EM_ESPERA =
   'Essa troca de cargo ainda não está disponível. Fale com o suporte do ConvoFlow.';
 
@@ -41,5 +43,5 @@ export function avaliarTrocaDeCargo(cargoAtual: string, cargoNovo: string, lugar
   if (lugar === 'store' && lugarDoCargo(cargoAtual) === 'store' && lugarDoCargo(cargoNovo) === 'store') {
     return { permitida: true };
   }
-  return { permitida: false, mensagem: TROCA_DE_CARGO_EM_ESPERA };
+  return { permitida: false, mensagem: comMarca(TROCA_DE_CARGO_EM_ESPERA) };
 }

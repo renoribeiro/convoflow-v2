@@ -13,6 +13,8 @@
  *   - o gestor não ocupa vaga de atendente.
  */
 
+import { emailDeSuporte, marcaAtual, nomeDaMarca } from '@/lib/marca/atual';
+
 export const CONTATO_CONVOFLOW = 'contato@convoflow.com.br';
 
 /** Uma linha de `store_attendant_seats`. */
@@ -52,7 +54,10 @@ export function freeSeatsLabel(seats: Pick<StoreSeats, 'livres'>): string {
 
 /** A mesma frase do banco e do manage-user. */
 export function fullStoreMessage(seats: Pick<StoreSeats, 'usados' | 'limite'>): string {
-  return `Esta Loja já tem ${seats.usados} de ${seats.limite} atendentes. Para ter mais, fale com o ConvoFlow: ${CONTATO_CONVOFLOW}`;
+  const base = `Esta Loja já tem ${seats.usados} de ${seats.limite} atendentes. Para ter mais, `;
+  if (marcaAtual().padrao) return `${base}fale com o ConvoFlow: ${CONTATO_CONVOFLOW}`;
+  const email = emailDeSuporte();
+  return email ? `${base}fale com o ${nomeDaMarca()}: ${email}` : `${base}fale com o suporte do ${nomeDaMarca()}.`;
 }
 
 /** Mapa store_id → vagas, para as telas que já têm a lista de Lojas. */

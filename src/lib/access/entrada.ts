@@ -12,6 +12,8 @@
  *   1. Sem sessão → login.
  *   2. Perfil suspenso ou excluído → sai (o componente derruba a sessão).
  *      Perfil pendente (convite não concluído) → tela de cadastro incompleto.
+ *   2b. Revenda (F6) → painel próprio (/revenda). Ela não tem Conta e não
+ *      abre nenhuma tela das Contas.
  *   3. Superadmin → entra. Não espera a manutenção nem o pagamento: quem liga
  *      a manutenção precisa conferir o conserto, e quem conserta o bloqueio não
  *      pode ficar trancado por ele.
@@ -33,6 +35,7 @@ export type DecisaoDaEntrada =
   | 'login'
   | 'sair'
   | 'pendente'
+  | 'revenda'
   | 'manutencao'
   | 'bloqueio'
   | 'liberado';
@@ -75,6 +78,7 @@ export function decidirEntrada(e: EstadoDaEntrada): DecisaoDaEntrada {
   if (e.statusDoPerfil === 'suspended' || e.statusDoPerfil === 'deleted') return 'sair';
   if (e.statusDoPerfil === 'pending') return 'pendente';
 
+  if (e.papel === 'revenda') return 'revenda';
   if (e.papel === 'superadmin') return 'liberado';
 
   if (e.manutencao.carregando && !e.manutencao.esperaExpirou) return 'carregando';

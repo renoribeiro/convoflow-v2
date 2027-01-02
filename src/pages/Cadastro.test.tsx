@@ -43,6 +43,8 @@ vi.mock('@/components/signup/TurnstileWidget', async () => {
 
 import Cadastro, { CADASTRO_ENVIADO_TITULO } from './Cadastro';
 import { env } from '@/lib/env';
+import { definirMarca } from '@/lib/marca/atual';
+import { MARCA_PADRAO } from '@/lib/marca/padrao';
 import { VERSOES_DA_POLITICA, VERSOES_DOS_TERMOS, diaEmBrasilia, versaoEmVigor } from '@/lib/legal/versions';
 
 // O site manda a versão em vigor no dia (achado C09 do checkup 2026-12).
@@ -213,5 +215,17 @@ describe('/cadastro', () => {
     renderizar();
     expect(screen.getByText(/indisponível no momento/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Criar minha conta/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('no endereço de uma Revenda', () => {
+  it('não existe cadastro do ConvoFlow: volta para o login', () => {
+    definirMarca({ ...MARCA_PADRAO, padrao: false, nome: 'Alfa Atende' });
+    try {
+      renderizar();
+      expect(screen.queryByLabelText('Nome da empresa')).toBeNull();
+    } finally {
+      definirMarca(MARCA_PADRAO);
+    }
   });
 });

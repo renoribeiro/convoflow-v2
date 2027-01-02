@@ -1,3 +1,4 @@
+import { nomeDaMarca } from '@/lib/marca/atual';
 import { useMemo, useState } from 'react';
 import { Megaphone } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -67,7 +68,7 @@ export const AnunciosConversas = ({ resumo, isLoading }: Props) => {
         {total && (
           <p className="text-sm text-muted-foreground">
             {total.conversas_anuncio} conversas no período: {total.novos} de contatos novos e{' '}
-            {total.voltaram} de quem já era contato e voltou. Só WhatsApp, nos números conectados ao ConvoFlow.
+            {total.voltaram} de quem já era contato e voltou. Só WhatsApp, nos números conectados ao {nomeDaMarca()}.
           </p>
         )}
         <Tabs value={visao} onValueChange={(v) => setVisao(v as 'anuncio' | 'dia')}>

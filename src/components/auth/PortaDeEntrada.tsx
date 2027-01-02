@@ -1,3 +1,4 @@
+import { comMarca } from '@/lib/marca/atual';
 import { ReactNode, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -18,7 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
  * no lugar dos carregandos que vinham um depois do outro.
  */
 export const EsqueletoDaEntrada = () => (
-  <div className="min-h-screen bg-muted/30" data-testid="carregando-entrada" role="status" aria-label="Carregando o ConvoFlow">
+  <div className="min-h-screen bg-muted/30" data-testid="carregando-entrada" role="status" aria-label={comMarca("Carregando o ConvoFlow")}>
     <div className="fixed left-0 top-0 hidden h-screen w-16 flex-col gap-3 border-r bg-card p-3 md:flex lg:w-60">
       <Skeleton className="h-8 w-full rounded" />
       {Array.from({ length: 7 }).map((_, i) => (
@@ -109,6 +110,9 @@ export const PortaDeEntrada = ({ children }: { children: ReactNode }) => {
       return <EsqueletoDaEntrada />;
     case 'pendente':
       return <AccountStatusScreen status="pending" />;
+    case 'revenda':
+      // Login de Revenda (F6): o painel dela fica fora das Contas.
+      return <Navigate to="/revenda" replace />;
     case 'manutencao':
       return (
         <MaintenanceScreen

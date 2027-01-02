@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { corpoDaRecusa, decidirAcessoDoChamador } from '../_shared/conta-acesso.ts';
 import { createLogger } from '../_shared/logger.ts';
-import { buildCorsHeaders } from '../_shared/validation.ts';
+import { corsDaOrigem } from '../_shared/validation.ts';
 import { dominioDe, LIMITE_DE_LETRAS } from '../_shared/agentes-ia.ts';
 import { dominioValido, FRASES, lerOSite, type ResultadoDaLeitura } from '../_shared/ia/site.ts';
 
@@ -27,7 +27,7 @@ const TENTE_DE_NOVO = 'Não foi possível ler o site agora. Tente de novo em ins
 
 Deno.serve(async (req: Request) => {
   const logger = createLogger(req);
-  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const cors = await corsDaOrigem(req.headers.get('origin'));
   const responder = (corpo: unknown, status: number) =>
     new Response(JSON.stringify(corpo), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 

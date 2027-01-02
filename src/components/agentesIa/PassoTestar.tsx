@@ -3,6 +3,7 @@
  * mesmo motor da conversa de verdade, sem cliente nenhum), o que falta para
  * ligar e o botão Ligar. Quem decide se liga é o banco (agente_ia_ligar).
  */
+import { comMarca } from '@/lib/marca/atual';
 import { useState } from 'react';
 import { Bot, Loader2, Power, RotateCcw, Send, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -70,7 +71,7 @@ export function PassoTestar({ agente, podeEditar }: Props) {
         <Alert data-testid="ia-nao-configurada">
           <Bot className="h-4 w-4" aria-hidden="true" />
           <AlertTitle>{IA_NAO_CONFIGURADA}</AlertTitle>
-          <AlertDescription>{IA_NAO_CONFIGURADA_DETALHE}</AlertDescription>
+          <AlertDescription>{comMarca(IA_NAO_CONFIGURADA_DETALHE)}</AlertDescription>
         </Alert>
       )}
 

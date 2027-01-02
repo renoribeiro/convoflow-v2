@@ -21,7 +21,7 @@
 // src/lib/access/travaNoServidor.test.ts). As regras moram em _shared/boleto.ts.
 // =============================================================================
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
 import Stripe from "npm:stripe@14.14.0";
 import { can, CAPABILITY_DENIAL_MESSAGES, statusDenialMessage } from "../_shared/capabilities.ts";
 import { checkoutBlockReason } from "../_shared/subscription-state.ts";
@@ -40,6 +40,7 @@ import {
   BOLETO_LIGADO_ENV,
   BoletoError,
   MSG_CUPOM_INVALIDO,
+  MSG_CONTA_DE_REVENDA,
   MSG_DESLIGADO,
   MSG_SEM_BOLETO,
   assinarPorBoleto,
@@ -54,7 +55,7 @@ import {
   type LinhaDoBoleto,
 } from "../_shared/boleto.ts";
 import type { LinhaDaRecusa } from "../_shared/boleto-recusa.ts";
-import { buildCorsHeaders } from "../_shared/validation.ts";
+import { corsDaOrigem } from "../_shared/validation.ts";
 
 // CORS pela origem de quem chama (S20, checkup 2026-12): o site fica no www, e
 // outro site não lê a resposta. Era "*".
@@ -63,7 +64,7 @@ const COLUNAS_DA_NOTA =
   "person_type, tax_id, legal_name, cep, street, number, complement, district, city, city_ibge_code, state, invoice_email, cpf_cidade_confirmada_em";
 
 Deno.serve(async (req) => {
-  const corsHeaders = buildCorsHeaders(req.headers.get("origin"));
+  const corsHeaders = await corsDaOrigem(req.headers.get("origin"));
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -97,17 +98,18 @@ Deno.serve(async (req) => {
     }
     const contaId = perfil.tenant_id as string;
 
-    // ---- Liberação (sessão 4) ----
-    const liberado = apiLiberada(Deno.env.get(BOLETO_LIGADO_ENV), Deno.env.get(BOLETO_CONTAS_TESTE_ENV), contaId);
-
     const { data: conta } = await admin
       .from("tenants")
-      .select("name, kind, subscription_id, subscription_status, stripe_customer_id, atendente_extra_price_id")
+      .select("name, kind, subscription_id, subscription_status, stripe_customer_id, atendente_extra_price_id, revenda_id")
       .eq("id", contaId)
       .maybeSingle();
     if (conta?.kind !== "account") {
       return json({ error: "O plano é contratado pela Conta, não pela Loja. Fale com o Gerente responsável pela sua Conta." }, 403);
     }
+
+    // ---- Liberação (sessão 4). Conta de Revenda: nunca, quem paga é a Revenda. ----
+    const liberado = !conta.revenda_id &&
+      apiLiberada(Deno.env.get(BOLETO_LIGADO_ENV), Deno.env.get(BOLETO_CONTAS_TESTE_ENV), contaId);
 
     const corpo = (await req.json().catch(() => null)) as { acao?: unknown; extraSlots?: unknown; cupom?: unknown } | null;
     const acao = corpo?.acao;
@@ -128,6 +130,8 @@ Deno.serve(async (req) => {
     if (acao === "estado") {
       return json({ ok: true, ...estadoParaTela(daConta, atual, liberado, new Date(), status) });
     }
+
+    if (conta.revenda_id) return json({ error: MSG_CONTA_DE_REVENDA, code: "conta_de_revenda" }, 409);
 
     // Ver e trocar o boleto: liberada, ou já com boleto. Assinar: só liberada.
     if (!liberado && (acao === "assinar" || daConta.length === 0)) {

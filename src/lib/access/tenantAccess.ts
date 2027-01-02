@@ -25,7 +25,22 @@
 // docs/teste_regra_de_acesso_espelho.sql rodam a mesma tabela de casos nos dois
 // lados. Os dois textos são curtos de
 // propósito para que a divergência salte aos olhos numa revisão.
+//
+// REVENDA (F5, migração 20261127000004). Conta de cliente de Revenda: a regra
+// de cima E a Revenda não pode estar travando (atraso de mais de 7 dias,
+// contado em Fortaleza; src/lib/revenda/tolerancia.ts). Ela só tranca o que
+// estava liberado, nunca libera. O navegador não lê a linha da Revenda (só o
+// Superadmin), então o hook não passa `revenda`: a degradação continua sendo a
+// de antes. Quem passa é a tela do Superadmin e o Vitest.
+//
+// REVENDA (F6, migração 20261128000002). Conta de cliente de Revenda NÃO tem
+// assinatura nem teste próprios: ela funciona enquanto a Revenda paga (a regra
+// de cima) e não suspendeu a Conta (`revenda_suspensa_em`). O banco responde
+// source 'revenda'; a tela trata como liberação manual ('manual'). Linha sem
+// `revenda_id`: exatamente a regra de antes.
 // =============================================================================
+
+import { revendaBloqueia } from '../revenda/tolerancia';
 
 /**
  * Status de assinatura do Stripe que LIBERAM a Conta.
@@ -60,6 +75,16 @@ export interface AccessRow {
   parent_tenant_id?: string | null;
   subscription_status?: string | null;
   manual_access_granted?: boolean | null;
+  /** F6: a Conta é cliente de uma Revenda (só na linha da Conta). */
+  revenda_id?: string | null;
+  /** F6: quando a Revenda suspendeu a Conta (nulo = não suspensa). */
+  revenda_suspensa_em?: string | null;
+}
+
+/** O pagamento da Revenda da Conta (só as duas colunas que decidem). */
+export interface PagamentoDaRevenda {
+  pagamento_situacao?: string | null;
+  em_atraso_desde?: string | null;
 }
 
 /**
@@ -138,9 +163,32 @@ export function resolveTenantAccess(
   /** Os boletos da Conta de cobrança. Sem a lista, o boleto não tranca (degradação). */
   boletos: readonly BoletoDaTrava[] = [],
   agora: Date = new Date(),
+  /** O pagamento da Revenda da Conta, quando ela é cliente de uma. */
+  revenda: PagamentoDaRevenda | null = null,
 ): AccessDecision {
   const cobranca = billingRowFor(row, parent);
+  if (cobranca?.revenda_id) {
+    // Conta de cliente de Revenda (F6): a Revenda decide, não a assinatura.
+    if (cobranca.revenda_suspensa_em) return { unlocked: false, source: 'locked' };
+    if (revenda && revendaBloqueia(revenda.pagamento_situacao, revenda.em_atraso_desde, agora)) {
+      return { unlocked: false, source: 'locked' };
+    }
+    return { unlocked: true, source: 'manual' };
+  }
+  const propria = acessoProprio(cobranca, boletos, agora);
+  if (!propria.unlocked) return propria;
+  if (revenda && revendaBloqueia(revenda.pagamento_situacao, revenda.em_atraso_desde, agora)) {
+    return { unlocked: false, source: 'locked' };
+  }
+  return propria;
+}
 
+/** A regra de antes da F5, só a linha de cobrança (conta_acesso_propria). */
+function acessoProprio(
+  cobranca: AccessRow | null,
+  boletos: readonly BoletoDaTrava[],
+  agora: Date,
+): AccessDecision {
   if (!cobranca) return { unlocked: false, source: 'locked' };
   // Mesma ordem do SQL: assinatura que libera E nenhum boleto vencido além do
   // prazo; senão a liberação manual ainda vale (ela ganha do boleto).

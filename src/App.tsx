@@ -15,7 +15,8 @@ import { TelaGuard } from '@/components/auth/TelaGuard';
 import { DashboardCardSkeleton } from "@/components/shared/Skeleton";
 
 // Landing Page (carregamento imediato)
-import LandingPage from "./pages/LandingPage";
+// No domínio de uma Revenda, "/" vai direto para o login (PaginaInicial).
+import PaginaInicial from "./pages/PaginaInicial";
 import Login from "./pages/Login";
 import { Auth } from "./pages/Auth";
 import { DefinirSenha } from "./pages/DefinirSenha";
@@ -84,6 +85,9 @@ if (typeof window !== 'undefined') {
 
 // Cadastro pelo site: pública, e só carrega com a chave ligada (release.ts).
 const Cadastro = React.lazy(() => import("./pages/Cadastro"));
+// Painel da Revenda (F6): fora do /dashboard, a Revenda não tem Conta.
+const PainelDaRevenda = React.lazy(() => import("./pages/PainelDaRevenda"));
+const ConfirmarEmail = React.lazy(() => import("./pages/ConfirmarEmail"));
 // Documentação pública da API: só existe com a chave API_ADDON_RELEASED ligada.
 const ApiDocs = React.lazy(() => import("./pages/ApiDocs"));
 
@@ -129,13 +133,28 @@ const App = () => (
             <TrocaDeVersao />
             <Routes>
               {/* Public Routes */}
-              <Route path="/" element={<LandingPage />} />
+              <Route path="/" element={<PaginaInicial />} />
               <Route path="/auth" element={<Auth />} />
               {/* Convite, nova senha e "Esqueci minha senha" caem aqui. Rota
                   PUBLICA de proposito: quem chega ainda nao tem senha para
                   logar, so o link ou o codigo do e-mail. */}
               <Route path="/definir-senha" element={<DefinirSenha />} />
               <Route path="/login" element={<Login />} />
+              {/* Troca do email do Gerente pedida pela Revenda (F7). PÚBLICA:
+                  quem clica no link pode ainda não ter login. */}
+              <Route path="/confirmar-email" element={
+                <Suspense fallback={<PageLoadingSkeleton />}>
+                  <ConfirmarEmail />
+                </Suspense>
+              } />
+              {/* Painel da Revenda (F6). A página tem a própria porta: sem
+                  sessão vai ao login; quem não é login de Revenda volta ao
+                  /dashboard. */}
+              <Route path="/revenda" element={
+                <Suspense fallback={<PageLoadingSkeleton />}>
+                  <PainelDaRevenda />
+                </Suspense>
+              } />
               {/* Cadastro pelo site (teste grátis, entrega 2). Com a chave
                   PUBLIC_SIGNUP_ENABLED desligada (src/lib/signup/release.ts),
                   /cadastro e /register levam ao login e a página nem é

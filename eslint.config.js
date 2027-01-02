@@ -17,6 +17,9 @@ const ARQUIVOS_LIBERADOS = [
   // Cor que a pessoa escolhe para etapa e etiqueta, as cores de categoria do
   // chatbot e da automação, e o ajuste que deixa todas legíveis nos dois temas.
   "src/lib/cores/**",
+  // Cores da marca de uma Revenda: a cor que o Superadmin escolhe e o ajuste
+  // de contraste dela (mesma regra de src/lib/cores/tintaLegivel.ts).
+  "src/lib/marca/**",
   // Etapas do funil: lê a cor gravada (nome, código ou classe antiga).
   "src/lib/funnel/corDaEtapa.ts",
   // Campo de cor da etiqueta: o exemplo do campo é um código de cor.

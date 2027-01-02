@@ -3,6 +3,13 @@
  *
  * Hierarchy: superadmin > gerente > gestor > atendente
  *
+ *   - revenda    : (F6, WhiteLabel) login de uma Revenda, FORA das Contas. Cria,
+ *                  edita e suspende as Contas dos clientes dela e cuida da
+ *                  própria marca e domínios, no painel /revenda. Não tem Conta
+ *                  (tenant_id nulo), não entra no painel das Contas e não tem
+ *                  capacidade nenhuma dentro de Conta. Fica fora da ordem dos
+ *                  cargos de Conta (ROLE_ORDER 0): nunca "é pelo menos" atendente.
+ *
  *   - superadmin : platform level (business ops). Not a product role.
  *   - gerente    : top-level SOLD account. Full power over every store in its
  *                  slot group (all-stores scope) + store switcher + cross-store
@@ -24,7 +31,7 @@
  * `profiles_role_modern_only`. `normalizeRole()` keeps accepting legacy values
  * for data in transit (TanStack Query cache, old JWTs) until session rotation.
  */
-export type UserRole = 'superadmin' | 'gerente' | 'gestor' | 'atendente';
+export type UserRole = 'superadmin' | 'gerente' | 'gestor' | 'atendente' | 'revenda';
 
 /** Legacy roles — accepted only for backward-compat during/after transition. */
 export type LegacyUserRole =
@@ -42,6 +49,8 @@ export type AnyUserRole = UserRole | LegacyUserRole;
 export type UserStatus = 'active' | 'suspended' | 'pending' | 'deleted';
 
 export const ROLE_ORDER: Record<UserRole, number> = {
+  // Fora da hierarquia das Contas: roleAtLeast(revenda, qualquer cargo de Conta) é false.
+  revenda: 0,
   atendente: 1,
   gestor: 2,
   gerente: 3,
@@ -70,8 +79,8 @@ const LEGACY_ROLE_MAP: Record<LegacyUserRole, UserRole> = {
  */
 export function normalizeRole(role: AnyUserRole | null | undefined): UserRole | null {
   if (!role) return null;
-  if (role in ROLE_ORDER) return role as UserRole;
-  if (role in LEGACY_ROLE_MAP) return LEGACY_ROLE_MAP[role as LegacyUserRole];
+  if (Object.prototype.hasOwnProperty.call(ROLE_ORDER, role)) return role as UserRole;
+  if (Object.prototype.hasOwnProperty.call(LEGACY_ROLE_MAP, role)) return LEGACY_ROLE_MAP[role as LegacyUserRole];
   return null;
 }
 
@@ -83,6 +92,8 @@ export function roleAtLeast(actual: AnyUserRole | null, minimum: AnyUserRole): b
   const a = normalizeRole(actual);
   const m = normalizeRole(minimum);
   if (!a || !m) return false;
+  // Revenda não participa da ordem: só "é pelo menos" revenda ela mesma.
+  if (a === 'revenda' || m === 'revenda') return a === m;
   return ROLE_ORDER[a] >= ROLE_ORDER[m];
 }
 
@@ -92,6 +103,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   gerente: 'Gerente',
   gestor: 'Gestor',
   atendente: 'Atendente',
+  revenda: 'Revenda',
 };
 
 /** pt-BR label for any role (normalizes legacy first). */
@@ -115,13 +127,14 @@ export const STATUS_LABELS: Record<UserStatus, string> = {
 /** POWER axis: what a user can do. */
 export type RolePower = 'full' | 'operational';
 /** SCOPE axis: over which stores a user acts. */
-export type RoleScope = 'platform' | 'group' | 'store';
+export type RoleScope = 'platform' | 'group' | 'store' | 'revenda';
 
 export const ROLE_POWER: Record<UserRole, RolePower> = {
   superadmin: 'full',
   gerente: 'full',
   gestor: 'full',
   atendente: 'operational',
+  revenda: 'operational',
 };
 
 export const ROLE_SCOPE: Record<UserRole, RoleScope> = {
@@ -129,6 +142,8 @@ export const ROLE_SCOPE: Record<UserRole, RoleScope> = {
   gerente: 'group',
   gestor: 'store',
   atendente: 'store',
+  // As Contas da Revenda, sem entrar em nenhuma.
+  revenda: 'revenda',
 };
 
 export const hasFullPower = (role: AnyUserRole | null | undefined): boolean =>
@@ -254,6 +269,25 @@ export const DEFAULT_CAPABILITIES: Record<UserRole, Record<Capability, boolean>>
     'contacts.delete': false,
     'automations.operate': true,
     'campaigns.view_convos': true,
+    'campaigns.budget': false,
+    'campaigns.dispatch': false,
+    'store.admin': false,
+    'whatsapp.configure': false,
+    'billing.view': false,
+    'billing.manage': false,
+    'stores.switch': false,
+    'stores.compare': false,
+    'platform.ops': false,
+  },
+  // Revenda (F6): nenhuma capacidade dentro de Conta. Espelho em
+  // supabase/functions/_shared/capabilities.ts; no banco, current_capability_role
+  // não conhece 'revenda' e has_capability devolve false para tudo.
+  revenda: {
+    'conversations.handle': false,
+    'contacts.manage': false,
+    'contacts.delete': false,
+    'automations.operate': false,
+    'campaigns.view_convos': false,
     'campaigns.budget': false,
     'campaigns.dispatch': false,
     'store.admin': false,

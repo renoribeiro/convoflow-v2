@@ -1,3 +1,4 @@
+import { comMarca, nomeDaMarca } from '@/lib/marca/atual';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Plus, Smartphone, Wifi, WifiOff, QrCode, Trash2, RefreshCw, Webhook, Activity, AlertCircle, KeyRound, Loader2, Pencil, Instagram, Power, RotateCw, Copy, Info } from 'lucide-react';
@@ -286,7 +287,7 @@ export default function WhatsAppNumbers() {
     }
     toast(
       turnOn
-        ? { title: 'Instagram religado', description: 'As mensagens que chegarem a partir de agora entram no ConvoFlow.' }
+        ? { title: 'Instagram religado', description: comMarca('As mensagens que chegarem a partir de agora entram no ConvoFlow.') }
         : { title: 'Instagram desligado', description: 'O histórico ficou. Mensagens que chegarem enquanto estiver desligada não entram.' },
     );
     queryClient.invalidateQueries({ queryKey: ['whatsapp-instances'] });
@@ -425,7 +426,7 @@ export default function WhatsAppNumbers() {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erro desconhecido';
       logger.error('register-meta-number falhou', { instanceId: instance.id, message });
-      toast({ title: 'Não foi possível registrar o número', description: 'Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.', variant: 'destructive' });
+      toast({ title: 'Não foi possível registrar o número', description: comMarca('Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.'), variant: 'destructive' });
       return false;
     }
   };
@@ -1035,7 +1036,7 @@ export default function WhatsAppNumbers() {
           <>
             <p>
               O número "{desconectarAlvo?.name}"{desconectarAlvo?.phone_number ? ` (${desconectarAlvo.phone_number})` : ''} para de
-              receber e enviar mensagens pelo ConvoFlow até ser conectado de novo.
+              receber e enviar mensagens pelo {nomeDaMarca()} até ser conectado de novo.
             </p>
             <p>Mensagens que chegarem enquanto ele estiver desconectado podem não entrar no sistema.</p>
           </>

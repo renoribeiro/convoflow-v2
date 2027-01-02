@@ -1,4 +1,5 @@
 
+import { comMarca } from '@/lib/marca/atual';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -146,7 +147,7 @@ export const ReportTemplates = ({ onCriar }: ReportTemplatesProps = {}) => {
         onError: (error) => {
           toast({
             title: "Não foi possível excluir",
-            description: "Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow.",
+            description: comMarca("Tente de novo em instantes. Se continuar, fale com o suporte do ConvoFlow."),
             variant: "destructive",
           });
           reject(error);

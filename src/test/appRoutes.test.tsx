@@ -50,6 +50,7 @@ vi.mock('@/pages/LandingPage', padrao('Landing'));
 // abaixo prova que /login abre a mesma tela ("Auth").
 vi.mock('@/pages/Auth', nomeada('Auth', 'Auth'));
 vi.mock('@/pages/DefinirSenha', nomeada('DefinirSenha', 'DefinirSenha'));
+vi.mock('@/pages/ConfirmarEmail', padrao('ConfirmarEmail'));
 vi.mock('@/pages/TermsOfService', padrao('Termos'));
 vi.mock('@/pages/PrivacyPolicy', padrao('Privacidade'));
 vi.mock('@/pages/DataDeletion', padrao('ExclusaoDeDados'));
@@ -213,6 +214,8 @@ describe('App.tsx — rotas públicas', () => {
     // Mesma tela de /auth: uma tela de login só, com "Esqueci minha senha".
     ['/login', 'Auth'],
     ['/definir-senha', 'DefinirSenha'],
+    // Troca do email do Gerente pedida pela Revenda (F7): quem clica pode não ter login.
+    ['/confirmar-email', 'ConfirmarEmail'],
     ['/terms-of-service', 'Termos'],
     ['/privacy-policy', 'Privacidade'],
     ['/exclusao-de-dados', 'ExclusaoDeDados'],

@@ -20,6 +20,7 @@
  * O superadmin não depende de módulo (como sempre foi) e tem todas as
  * capacidades na matriz.
  */
+import { emailDeSuporte, nomeDaMarca } from '@/lib/marca/atual';
 import type { Capability, UserRole } from '@/types/userHierarchy';
 
 /**
@@ -154,6 +155,9 @@ export interface ContextoDeAcesso {
 
 /** A regra, sem React: o mesmo cálculo para menu, guarda, busca e Ajuda. */
 export function acessoATela(t: Tela, ctx: ContextoDeAcesso): AcessoATela {
+  // Revenda (F6): nenhuma tela do painel das Contas, nem as que valem para
+  // todo cargo. O lugar dela é o painel /revenda (a PortaDeEntrada leva lá).
+  if (ctx.papel === 'revenda') return 'sem_capacidade';
   if (t.liberacao && ctx.liberada?.(t.liberacao) !== true) return 'nao_liberada';
   if (t.capacidade && ctx.capacidades[t.capacidade] !== true) return 'sem_capacidade';
   if (t.modulo && ctx.papel !== 'superadmin' && ctx.moduloLigado && !ctx.moduloLigado(t.modulo)) {
@@ -175,12 +179,17 @@ export function telaNoMenu(t: Tela, ctx: ContextoDeAcesso): boolean {
   return acessoATela(t, ctx) === 'liberado';
 }
 
+function escrevaAoSuporte(): string {
+  const email = emailDeSuporte();
+  return email ? `escreva para ${email}` : 'fale com o suporte';
+}
+
 /** Quem a pessoa procura quando não alcança uma tela. Texto de interface. */
 export function aQuemPedir(papel: UserRole | null, motivo: Exclude<AcessoATela, 'liberado'>): string {
   if (motivo === 'nao_liberada') return 'Esta tela ainda não está disponível para a sua Loja.';
   if (motivo === 'modulo_desligado') {
     return papel === 'gerente'
-      ? 'Esta parte do sistema não está ligada na sua Conta. Para ligar, escreva para contato@convoflow.com.br.'
+      ? `Esta parte do sistema não está ligada na sua Conta. Para ligar, ${escrevaAoSuporte()}.`
       : 'Esta parte do sistema não está ligada na sua Conta. Se você precisa dela, fale com o Gerente da sua Conta.';
   }
   switch (papel) {
@@ -189,7 +198,7 @@ export function aQuemPedir(papel: UserRole | null, motivo: Exclude<AcessoATela, 
     case 'gestor':
       return 'Esta tela é do Gerente da sua Conta. Se você precisa de algo aqui, peça a ele.';
     case 'gerente':
-      return 'Esta tela é da equipe do ConvoFlow. Se precisar de ajuda, escreva para contato@convoflow.com.br.';
+      return `Esta tela é da equipe do ${nomeDaMarca()}. Se precisar de ajuda, ${escrevaAoSuporte()}.`;
     default:
       return 'Se você acha que deveria ver esta tela, fale com quem administra a sua Conta.';
   }
